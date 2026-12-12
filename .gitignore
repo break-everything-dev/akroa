@@ -1,0 +1,43 @@
+# Build trees
+/build*/
+/out/
+/cmake-build-*/
+CMakeUserPresets.json
+CMakeLists.txt.user*
+
+# IDEs / editors
+.idea/
+.vscode/
+.qtc_clangd/
+.qtcreator/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Tooling output
+compile_commands.json
+*.qmlc
+*.jsc
+*.pyc
+__pycache__/
+/Testing/
+*.log
+
+# Android
+/android/.gradle/
+/android/build/
+/android/local.properties
+*.keystore
+*.jks
+keystore.properties
+
+# Packaging output
+/dist/
+*.AppImage
+*.apk
+*.aab
+
+# Local scratch (never commit personal media or machine details)
+/scratch/
+/.local/
