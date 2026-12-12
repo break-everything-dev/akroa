@@ -1,0 +1,21 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.mp3 binary
+*.m4a binary
+*.m4b binary
+*.ogg binary
+*.opus binary
+*.flac binary
+*.wav binary
+*.wma binary
+*.mka binary
+*.zip binary
+*.7z binary
+*.tar binary
+*.gz binary
+*.rar binary
+*.jpg binary
+*.png binary
+*.webp binary
+*.ttf binary
+*.otf binary
