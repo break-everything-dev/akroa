@@ -1,0 +1,2 @@
+Pride and Prejudice by Jane Austen.
+A synthetic test fixture: the audio is sine tones.
