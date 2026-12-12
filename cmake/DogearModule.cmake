@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: MIT
+# Helpers that give every module the same shape:
+#
+#   modules/<name>/
+#     CMakeLists.txt             calls dogear_add_module() and dogear_add_test()
+#     include/dogear/<name>/     public headers  (#include <dogear/<name>/X.h>)
+#     src/                       private sources and headers
+#     tests/                     Qt Test sources
+#
+# Each module is a static library `dogear_<name>` with the alias
+# `dogear::<name>`.
+
+function(_dogear_module_enabled name out_var)
+    if("all" IN_LIST DOGEAR_MODULES OR "${name}" IN_LIST DOGEAR_MODULES
+       OR "${name}" STREQUAL "core")
+        set(${out_var} TRUE PARENT_SCOPE)
+    else()
+        set(${out_var} FALSE PARENT_SCOPE)
+    endif()
+endfunction()
+
+# Adds modules/<name> when it exists and is enabled through DOGEAR_MODULES.
+function(dogear_add_module_directory name)
+    _dogear_module_enabled(${name} enabled)
+    if(enabled AND EXISTS "${PROJECT_SOURCE_DIR}/modules/${name}/CMakeLists.txt")
+        add_subdirectory("${PROJECT_SOURCE_DIR}/modules/${name}")
+    endif()
+endfunction()
+
+# Adds a top-level directory (ui, app, ...) when it exists and all modules are
+# being built. Skipped for single-module builds.
+function(dogear_add_optional_subdirectory dir)
+    if("all" IN_LIST DOGEAR_MODULES
+       AND EXISTS "${PROJECT_SOURCE_DIR}/${dir}/CMakeLists.txt")
+        add_subdirectory("${PROJECT_SOURCE_DIR}/${dir}")
+    endif()
+endfunction()
+
+# dogear_add_module(<name>
+#     SOURCES <files...>            sources and private headers
+#     PUBLIC_HEADERS <files...>     headers under include/ (listed so AUTOMOC and IDEs see them)
+#     PUBLIC_LIBRARIES <targets...> usage requirements of the public headers
+#     PRIVATE_LIBRARIES <targets...>)
+function(dogear_add_module name)
+    cmake_parse_arguments(ARG "" ""
+        "SOURCES;PUBLIC_HEADERS;PUBLIC_LIBRARIES;PRIVATE_LIBRARIES" ${ARGN})
+    if(ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "dogear_add_module(${name}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
+    endif()
+
+    set(target dogear_${name})
+    qt_add_library(${target} STATIC ${ARG_SOURCES} ${ARG_PUBLIC_HEADERS})
+    add_library(dogear::${name} ALIAS ${target})
+
+    target_include_directories(${target}
+        PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
+        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(${target}
+        PUBLIC ${ARG_PUBLIC_LIBRARIES}
+        PRIVATE ${ARG_PRIVATE_LIBRARIES})
+    dogear_target_defaults(${target})
+endfunction()
+
+# dogear_add_test(<name>
+#     SOURCES <files...>
+#     LIBRARIES <targets...>
+#     [LABELS <labels...>])        e.g. LABELS network slow
+#
+# Creates a Qt Test executable registered with CTest. Tests run headless and
+# may read fixtures through the DOGEAR_FIXTURES_DIR compile definition.
+function(dogear_add_test name)
+    if(NOT DOGEAR_BUILD_TESTS)
+        return()
+    endif()
+    cmake_parse_arguments(ARG "" "" "SOURCES;LIBRARIES;LABELS" ${ARGN})
+    if(ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "dogear_add_test(${name}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
+    endif()
+
+    qt_add_executable(${name} ${ARG_SOURCES})
+    target_link_libraries(${name} PRIVATE Qt6::Test ${ARG_LIBRARIES})
+    target_compile_definitions(${name} PRIVATE
+        DOGEAR_FIXTURES_DIR="${PROJECT_SOURCE_DIR}/tests/fixtures")
+    dogear_target_defaults(${name})
+
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
+        TIMEOUT 120)
+    if(ARG_LABELS)
+        set_tests_properties(${name} PROPERTIES LABELS "${ARG_LABELS}")
+    endif()
+endfunction()
