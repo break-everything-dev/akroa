@@ -126,6 +126,9 @@ jobs:
             --plugin qt --output appimage
           echo "Multimedia plugins and FFmpeg in the AppImage:"
           find AppDir -path '*plugins/multimedia/*' -o -name 'libav*' -o -name 'libsw*' | sort
+          for want in libffmpegmediaplugin.so libqsqlite.so; do
+            find AppDir -name "$want" | grep -q . || { echo "::error::$want is missing"; exit 1; }
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -136,7 +139,7 @@ jobs:
   windows:
     name: Windows · MSVC · Qt 6.12 · Release
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60    # a cold build (empty sccache) takes ~30 min; warm ~10
     steps:
       - uses: actions/checkout@v4
 
@@ -185,6 +188,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Output "Multimedia plugins and FFmpeg in the folder:"
           Get-ChildItem -Recurse dist/Akroa -Include *multimedia*,av*.dll,sw*.dll | ForEach-Object { $_.FullName }
+          foreach ($want in 'ffmpegmediaplugin.dll', 'qsqlite.dll') {
+            if (-not (Get-ChildItem -Recurse dist/Akroa -Filter $want)) { Write-Error "$want is missing"; exit 1 }
+          }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -232,14 +238,14 @@ jobs:
           path: .deps-cache
           key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/AkroaDependencies.cmake') }}
 
-      - name: Qt for Android plugins and FFmpeg (diagnostic)
-        continue-on-error: true
+      - name: Work around Qt 6.12.1's Android FFmpeg file names
         run: |
-          cd "$QT_ROOT_DIR"
-          ls plugins/sqldrivers plugins/multimedia || true
-          ls -la lib | grep -E 'libav|libsw|FFmpeg' || true
-          grep -l sqldrivers modules/*.json || true
-          ls lib/*Sql*.xml lib/*Multimedia*.xml 2>/dev/null && cat lib/Qt6Sql_*android-dependencies.xml lib/Qt6Multimedia_*android-dependencies.xml || true
+          # The FFmpeg libraries ship as lib/libavutil.so etc., which is what the
+          # FFmpeg plugin links, but Qt6Multimedia's dependency file lists
+          # lib/libavutil_arm64-v8a.so, so androiddeployqt dropped the plugin
+          # ("unmet dependencies") and the APK had no media backend.
+          sed -i -E 's#lib/lib(avcodec|avformat|avutil|swscale|swresample)_arm64-v8a\.so#lib/lib\1.so#' \
+            "$QT_ROOT_DIR"/lib/Qt6Multimedia_arm64-v8a-android-dependencies.xml
 
       - uses: actions/cache@v4
         with:
@@ -272,8 +278,13 @@ jobs:
           find build -name '*.apk'
           apk=$(find build -name '*.apk' | head -n 1)
           cp "$apk" akroa-android-arm64-v8a.apk
-          echo "Native libraries in the APK:"
-          unzip -l akroa-android-arm64-v8a.apk 'lib/*' | awk 'NR>3 {print $4}' | sed '/^$/d'
+          unzip -l akroa-android-arm64-v8a.apk 'lib/*' | awk 'NR>3 {print $4}' | sed '/^$/d' > apk-libs.txt
+          echo "Native libraries in the APK:"; cat apk-libs.txt
+          missing=0
+          for want in multimedia_ffmpegmediaplugin libavcodec.so libavutil.so sqldrivers_qsqlite; do
+            grep -q "$want" apk-libs.txt || { echo "::error::$want is missing from the APK"; missing=1; }
+          done
+          [ "$missing" = 0 ] || { grep -E '"(qml|plugin|extra)' build/app/android-akroa-deployment-settings.json; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
