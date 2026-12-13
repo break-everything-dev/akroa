@@ -187,7 +187,7 @@ private Q_SLOTS:
         const QString base = temp.path() + QStringLiteral("/odd #1 & 100% süß");
         QVERIFY(QDir().mkpath(base));
 
-        const QStringList names = {
+        QStringList names = {
             QStringLiteral("with space.mp3"),
             QStringLiteral("hash#tag.mp3"),
             QStringLiteral("100%.mp3"),
@@ -199,6 +199,11 @@ private Q_SLOTS:
             QString::fromUtf8("emoji 🎧.mp3"),
             QStringLiteral(" leading and trailing .mp3 "),
         };
+#ifdef Q_OS_WIN
+        // Windows cannot store '?' in a file name and drops trailing spaces.
+        names.removeIf(
+            [](const QString &name) { return name.contains(u'?') || name.endsWith(u' '); });
+#endif
         for (const QString &name : names)
             QVERIFY2(writeFile(base + QLatin1Char('/') + name, name.toUtf8()), qPrintable(name));
 
