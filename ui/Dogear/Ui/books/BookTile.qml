@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: MIT
+import QtQuick
+import QtQuick.Templates as T
+import Dogear.Backend
+import Dogear.Ui
+
+// A book in a shelf or grid: cover, title, one line of status. Opens the
+// book page; on pointer devices a play button appears on hover.
+T.AbstractButton {
+    id: tile
+
+    required property int bookId
+    required property string title
+    required property string authors
+    required property url coverUrl
+    required property real progress
+    required property int readingStatus
+    required property bool available
+    required property real remainingMs
+    required property string seriesName
+    required property real seriesSequence
+
+    property real coverSize: 140
+    property string caption: ""
+    property color matte: Theme.bg
+
+    readonly property bool inProgress: readingStatus === ReadingStatus.InProgress
+    readonly property string statusLine: caption !== "" ? caption
+                                       : !available ? qsTr("Files missing")
+                                       : inProgress ? Format.left(remainingMs)
+                                       : readingStatus === ReadingStatus.Finished ? qsTr("Finished")
+                                       : authors
+
+    implicitWidth: coverSize
+    implicitHeight: coverSize + Theme.tileTextHeight
+    hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
+    onClicked: Router.openBook(bookId)
+    Accessible.role: Accessible.Button
+    Accessible.name: title + ", " + authors + ", " + statusLine
+
+    contentItem: Item {
+        Cover {
+            id: cover
+            width: tile.coverSize
+            height: tile.coverSize
+            source: tile.coverUrl
+            title: tile.title
+            author: tile.authors
+            dogEar: tile.inProgress
+            matte: tile.matte
+            decorative: true
+            opacity: tile.available ? 1 : 0.55
+        }
+        Rectangle {
+            visible: !tile.available
+            anchors.left: cover.left
+            anchors.bottom: cover.bottom
+            anchors.margins: Theme.spaceS
+            width: missingRow.implicitWidth + Theme.spaceM
+            height: missingRow.implicitHeight + Theme.spaceXs * 2
+            radius: height / 2
+            color: Theme.surface
+            Row {
+                id: missingRow
+                anchors.centerIn: parent
+                spacing: 4
+                Icon { name: "warning"; size: 16; color: Theme.warning; anchors.verticalCenter: parent.verticalCenter }
+                UiText { text: qsTr("Missing"); role: "caption"; anchors.verticalCenter: parent.verticalCenter }
+            }
+        }
+        IconButton {
+            visible: tile.available && !Adaptive.touch && (tile.hovered || hovered)
+            anchors.right: cover.right
+            anchors.bottom: cover.bottom
+            anchors.margins: Theme.spaceXs
+            kind: "filled"
+            iconName: "play"
+            filledIcon: true
+            text: qsTr("Play %1").arg(tile.title)
+            onClicked: Player.playBook(tile.bookId)
+        }
+        LinearProgress {
+            id: bar
+            visible: tile.inProgress
+            anchors.top: cover.bottom
+            anchors.topMargin: Theme.spaceS
+            width: tile.coverSize
+            implicitHeight: 3
+            value: tile.progress
+        }
+        UiText {
+            id: titleText
+            anchors.top: cover.bottom
+            anchors.topMargin: Theme.spaceS + 7
+            width: tile.coverSize
+            text: tile.title
+            role: "bodyStrong"
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+        }
+        UiText {
+            anchors.top: titleText.bottom
+            anchors.topMargin: 2
+            width: tile.coverSize
+            text: tile.statusLine
+            role: "bodySmall"
+            muted: true
+            maximumLineCount: 1
+            elide: Text.ElideRight
+        }
+    }
+
+    background: Item {
+        FocusRing {
+            radius: Theme.radiusSmall
+            shown: tile.visualFocus
+        }
+    }
+}

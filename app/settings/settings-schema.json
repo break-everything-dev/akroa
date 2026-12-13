@@ -1,0 +1,491 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "id": "playback",
+      "title": "Playback",
+      "summary": "Skipping, speed and picking up where you left off",
+      "icon": "play",
+      "groups": [
+        {
+          "id": "skipping",
+          "title": "Skipping",
+          "settings": [
+            { "key": "playback/skipBackSeconds", "type": "int", "default": 15, "min": 5, "max": 120, "step": 5, "unit": "s",
+              "title": "Skip back", "description": "How far the back button jumps.", "advanced": false, "keywords": ["rewind", "replay"] },
+            { "key": "playback/skipForwardSeconds", "type": "int", "default": 30, "min": 5, "max": 300, "step": 5, "unit": "s",
+              "title": "Skip forward", "description": "How far the forward button jumps.", "advanced": false, "keywords": ["fast forward"] },
+            { "key": "playback/previousChapterRestarts", "type": "bool", "default": true,
+              "title": "Previous chapter restarts the current one first", "description": "When more than 3 seconds into a chapter, the first press goes back to its start.", "advanced": true }
+          ]
+        },
+        {
+          "id": "speed",
+          "title": "Speed",
+          "settings": [
+            { "key": "playback/defaultSpeed", "type": "real", "default": 1.0, "min": 0.5, "max": 4.0, "step": 0.05, "unit": "×",
+              "title": "Speed for new books", "description": "Books you have not played yet start at this speed.", "advanced": false, "keywords": ["tempo", "rate"] },
+            { "key": "playback/speedScope", "type": "choice", "default": "book",
+              "choices": [
+                { "value": "book", "label": "Each book keeps its own speed", "description": "A slow narrator does not speed up every book." },
+                { "value": "global", "label": "One speed for every book" }
+              ],
+              "title": "Speed applies to", "advanced": false },
+            { "key": "playback/speedPresets", "type": "string", "default": "1,1.25,1.5,2", "maxLength": 40, "placeholder": "1,1.25,1.5,2",
+              "title": "Quick speed choices", "description": "Speeds offered as one-tap choices, separated by commas.", "advanced": true }
+          ]
+        },
+        {
+          "id": "resume",
+          "title": "Resuming",
+          "settings": [
+            { "key": "playback/autoRewind", "type": "choice", "default": "smart",
+              "choices": [
+                { "value": "smart", "label": "Smart", "description": "The longer you were away, the more is replayed, up to a minute." },
+                { "value": "fixed", "label": "Always the same amount" },
+                { "value": "off", "label": "Off" }
+              ],
+              "title": "Replay a little when resuming", "description": "Helps you find the thread again after a pause.", "advanced": false, "keywords": ["rewind", "auto-rewind", "recap"] },
+            { "key": "playback/fixedRewindSeconds", "type": "int", "default": 10, "min": 0, "max": 60, "step": 5, "unit": "s",
+              "title": "Amount to replay", "advanced": true, "dependsOn": { "key": "playback/autoRewind", "equals": "fixed" } },
+            { "key": "playback/rewindAfterInterruptionSeconds", "type": "int", "default": 3, "min": 0, "max": 15, "step": 1, "unit": "s",
+              "title": "Replay after an interruption", "description": "After a call or a navigation prompt.", "advanced": true }
+          ]
+        },
+        {
+          "id": "finishing",
+          "title": "Finishing a book",
+          "settings": [
+            { "key": "playback/atBookEnd", "type": "choice", "default": "offerNext",
+              "choices": [
+                { "value": "offerNext", "label": "Stop and offer the next book in the series" },
+                { "value": "stop", "label": "Just stop" }
+              ],
+              "title": "At the end of a book", "advanced": false },
+            { "key": "playback/finishedThresholdSeconds", "type": "duration", "default": 60, "min": 0, "max": 600, "step": 15,
+              "title": "Count as finished within", "description": "Stopping this close to the end marks the book finished, so end credits don’t keep it open.", "advanced": true }
+          ]
+        },
+        {
+          "id": "display",
+          "title": "Player",
+          "settings": [
+            { "key": "playback/scrubberScope", "type": "choice", "default": "chapter",
+              "choices": [
+                { "value": "chapter", "label": "The current chapter", "description": "Safe on long books; the whole book is shown underneath." },
+                { "value": "book", "label": "The whole book" }
+              ],
+              "title": "The position bar covers", "advanced": false, "keywords": ["scrubber", "seek bar"] },
+            { "key": "playback/timeLeftReflectsSpeed", "type": "bool", "default": true,
+              "title": "Time left reflects speed", "description": "At 2×, two hours of book show as one hour left.", "advanced": true }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "sound",
+          "title": "Sound",
+          "summary": "Volume boost, levelling and mono",
+          "icon": "volume",
+          "groups": [
+            {
+              "id": "sound",
+              "title": "Sound",
+              "settings": [
+                { "key": "playback/volumeBoost", "type": "bool", "default": false,
+                  "title": "Volume boost", "description": "Makes quiet recordings louder without distortion.", "advanced": false },
+                { "key": "playback/levelLoudness", "type": "bool", "default": false,
+                  "title": "Even out loudness between chapters", "description": "Useful for recordings with several readers.", "advanced": false },
+                { "key": "playback/mono", "type": "bool", "default": false,
+                  "title": "Mono", "description": "Plays both channels in each ear, for listening with one earbud.", "advanced": false },
+                { "key": "playback/balance", "type": "real", "default": 0, "min": -1, "max": 1, "step": 0.1,
+                  "title": "Balance", "description": "Negative values favour the left ear.", "advanced": true },
+                { "key": "playback/skipSilence", "type": "bool", "default": false,
+                  "title": "Skip silence", "description": "Shortens pauses; this changes the reader’s pacing.", "advanced": true }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sleep",
+      "title": "Sleep timer",
+      "summary": "Fading out, extending and bedtime",
+      "icon": "sleep",
+      "groups": [
+        {
+          "id": "timer",
+          "title": "Timer",
+          "settings": [
+            { "key": "sleep/defaultMinutes", "type": "int", "default": 30, "min": 1, "max": 240, "step": 5, "unit": "min",
+              "title": "Usual duration", "description": "Offered first. Updated each time you start a timer.", "advanced": false },
+            { "key": "sleep/fadeSeconds", "type": "int", "default": 30, "min": 0, "max": 60, "step": 5, "unit": "s",
+              "title": "Fade out over", "description": "A gentle stop, and a cue to extend if you are still awake.", "advanced": false },
+            { "key": "sleep/shakeToExtend", "type": "bool", "default": true, "platforms": ["android"],
+              "title": "Shake to extend", "description": "Works while the timer runs and for two minutes after it ends.", "advanced": false },
+            { "key": "sleep/playButtonExtends", "type": "bool", "default": true,
+              "title": "Play button restarts the timer", "description": "For two minutes after the timer ends, play starts it again.", "advanced": true }
+          ]
+        },
+        {
+          "id": "bedtime",
+          "title": "Bedtime",
+          "settings": [
+            { "key": "sleep/bedtimeAuto", "type": "bool", "default": false,
+              "title": "Start the timer automatically at night", "description": "Only when you start playing between the times below.", "advanced": false },
+            { "key": "sleep/bedtimeStart", "type": "string", "default": "22:00", "maxLength": 5, "placeholder": "22:00",
+              "title": "Night starts at", "advanced": false, "dependsOn": { "key": "sleep/bedtimeAuto", "equals": true } },
+            { "key": "sleep/bedtimeEnd", "type": "string", "default": "06:00", "maxLength": 5, "placeholder": "06:00",
+              "title": "Night ends at", "advanced": false, "dependsOn": { "key": "sleep/bedtimeAuto", "equals": true } },
+            { "key": "sleep/offerSleepMarks", "type": "bool", "default": true,
+              "title": "Offer “where you were when you set the timer”", "description": "Helps you find your place the next day.", "advanced": true },
+            { "key": "sleep/dimPlayer", "type": "bool", "default": true,
+              "title": "Dim the player while a timer runs", "advanced": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "library",
+      "title": "Library",
+      "summary": "Folders, scanning and how books are shown",
+      "icon": "library",
+      "groups": [
+        {
+          "id": "folders",
+          "title": "Folders",
+          "settings": [
+            { "key": "library/folders", "type": "action", "action": "ui.libraryFolders", "buttonText": "Manage",
+              "title": "Library folders", "description": "The folders Dogear looks in. Your files are only read, never changed.", "advanced": false },
+            { "key": "library/rescan", "type": "action", "action": "library.rescan", "buttonText": "Rescan",
+              "title": "Look for new and moved books now", "advanced": true },
+            { "key": "library/rescanOnLaunch", "type": "bool", "default": true,
+              "title": "Look for changes when Dogear starts", "advanced": true },
+            { "key": "library/excludedPatterns", "type": "string", "default": "", "maxLength": 400, "placeholder": "Music, Podcasts",
+              "title": "Skip folders named", "description": "Separate names with commas.", "advanced": true }
+          ]
+        },
+        {
+          "id": "books",
+          "title": "Recognising books",
+          "settings": [
+            { "key": "library/mergeDiscFolders", "type": "bool", "default": true,
+              "title": "Treat CD1, CD2 … folders as one book", "advanced": true },
+            { "key": "library/lookInsideArchives", "type": "bool", "default": true,
+              "title": "Play books inside ZIP, RAR and 7z archives", "description": "Archives are read in place and never unpacked.", "advanced": true }
+          ]
+        },
+        {
+          "id": "display",
+          "title": "Showing books",
+          "settings": [
+            { "key": "library/view", "type": "choice", "default": "grid",
+              "choices": [ { "value": "grid", "label": "Covers" }, { "value": "list", "label": "List" } ],
+              "title": "Library view", "advanced": false },
+            { "key": "library/sort", "type": "choice", "default": "lastPlayed",
+              "choices": [
+                { "value": "lastPlayed", "label": "Recently played" }, { "value": "dateAdded", "label": "Recently added" },
+                { "value": "title", "label": "Title" }, { "value": "author", "label": "Author" },
+                { "value": "series", "label": "Series" }, { "value": "duration", "label": "Length" },
+                { "value": "progress", "label": "Progress" }
+              ],
+              "title": "Sort by", "advanced": false },
+            { "key": "library/ignoreArticles", "type": "bool", "default": true,
+              "title": "Ignore “The” and “A” when sorting titles", "advanced": true }
+          ]
+        },
+        {
+          "id": "missing",
+          "title": "Missing books",
+          "settings": [
+            { "key": "library/showMissing", "type": "bool", "default": true,
+              "title": "Show books whose files are missing", "description": "Their listening history stays until you delete it.", "advanced": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "downloads",
+      "title": "Downloads",
+      "summary": "Mobile data, storage and automatic downloads",
+      "icon": "downloads",
+      "groups": [
+        {
+          "id": "network",
+          "title": "Network",
+          "settings": [
+            { "key": "downloads/wifiOnly", "type": "bool", "default": true,
+              "title": "Download on Wi-Fi only", "description": "Never uses mobile data without asking.", "advanced": false, "keywords": ["mobile data", "metered"] },
+            { "key": "downloads/playWhileDownloading", "type": "bool", "default": true,
+              "title": "Play while downloading", "advanced": true },
+            { "key": "downloads/simultaneous", "type": "int", "default": 2, "min": 1, "max": 5, "step": 1,
+              "title": "Downloads at the same time", "advanced": true }
+          ]
+        },
+        {
+          "id": "storage",
+          "title": "Storage",
+          "settings": [
+            { "key": "downloads/storageBudgetGb", "type": "int", "default": 5, "min": 1, "max": 500, "step": 1, "unit": "GB",
+              "title": "Space for downloads", "description": "Automatic downloads stop at this limit.", "advanced": false },
+            { "key": "downloads/afterFinishing", "type": "choice", "default": "ask",
+              "choices": [ { "value": "ask", "label": "Ask me" }, { "value": "keep", "label": "Keep it" }, { "value": "remove", "label": "Remove the download" } ],
+              "title": "After finishing a downloaded book", "advanced": false }
+          ]
+        },
+        {
+          "id": "automatic",
+          "title": "Automatic downloads",
+          "settings": [
+            { "key": "downloads/autoNextInSeries", "type": "bool", "default": false,
+              "title": "Download the next book in a series", "description": "When you are near the end of a book, on Wi-Fi only.", "advanced": false },
+            { "key": "downloads/autoSuggestions", "type": "bool", "default": false,
+              "title": "Download suggested books", "description": "Up to two books, on Wi-Fi only.", "advanced": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "series",
+      "title": "Series & suggestions",
+      "summary": "What happens at the end of a book",
+      "icon": "series",
+      "groups": [
+        {
+          "id": "series",
+          "title": "Series",
+          "settings": [
+            { "key": "series/offerNext", "type": "bool", "default": true,
+              "title": "Offer the next book in the series", "advanced": false },
+            { "key": "series/autoplayNext", "type": "bool", "default": false,
+              "title": "Play the next book automatically", "description": "Never while a sleep timer is running.", "advanced": false,
+              "dependsOn": { "key": "series/offerNext", "equals": true } }
+          ]
+        },
+        {
+          "id": "suggestions",
+          "title": "Suggestions",
+          "settings": [
+            { "key": "series/suggestionsOnHome", "type": "bool", "default": true,
+              "title": "Show suggestions on Home", "description": "Always below your own books.", "advanced": false },
+            { "key": "series/resetNotInterested", "type": "action", "action": "recommend.resetDismissed", "buttonText": "Reset",
+              "title": "Show dismissed suggestions again", "advanced": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "appearance",
+      "title": "Appearance",
+      "summary": "Theme, colour and text size",
+      "icon": "palette",
+      "groups": [
+        {
+          "id": "theme",
+          "title": "Theme",
+          "settings": [
+            { "key": "appearance/theme", "type": "choice", "default": "system",
+              "choices": [
+                { "value": "system", "label": "Match the device" },
+                { "value": "light", "label": "Light" },
+                { "value": "sepia", "label": "Sepia", "description": "Warm paper tones for long sessions." },
+                { "value": "dark", "label": "Dark" },
+                { "value": "black", "label": "Black", "description": "True black, for OLED screens and night-time." },
+                { "value": "highContrast", "label": "High contrast" }
+              ],
+              "title": "Theme", "advanced": false, "keywords": ["dark mode", "night", "colours"] },
+            { "key": "appearance/darkStyle", "type": "choice", "default": "dark",
+              "choices": [ { "value": "dark", "label": "Dark" }, { "value": "black", "label": "Black" } ],
+              "title": "When the device is dark", "advanced": false,
+              "dependsOn": { "key": "appearance/theme", "equals": "system" } },
+            { "key": "appearance/accent", "type": "choice", "default": "binding",
+              "choices": [
+                { "value": "binding", "label": "Bookcloth green and gilt" },
+                { "value": "oxblood", "label": "Oxblood" },
+                { "value": "ink", "label": "Ink blue" },
+                { "value": "plum", "label": "Plum" }
+              ],
+              "title": "Accent colour", "description": "High contrast uses its own colours.", "advanced": false }
+          ]
+        },
+        {
+          "id": "text",
+          "title": "Text",
+          "settings": [
+            { "key": "appearance/textScale", "type": "choice", "default": 0,
+              "choices": [
+                { "value": 0, "label": "Match the device" }, { "value": 1, "label": "100 %" },
+                { "value": 1.15, "label": "115 %" }, { "value": 1.3, "label": "130 %" },
+                { "value": 1.5, "label": "150 %" }, { "value": 1.75, "label": "175 %" },
+                { "value": 2, "label": "200 %" }
+              ],
+              "title": "Text size", "advanced": false, "keywords": ["font", "large text", "zoom"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "accessibility",
+      "title": "Accessibility",
+      "summary": "Larger controls, motion and screen readers",
+      "icon": "accessibility",
+      "groups": [
+        {
+          "id": "vision",
+          "title": "Seeing and touching",
+          "settings": [
+            { "key": "accessibility/largerPlayerControls", "type": "bool", "default": false,
+              "title": "Larger player controls", "advanced": false },
+            { "key": "accessibility/reduceMotion", "type": "choice", "default": "system",
+              "choices": [ { "value": "system", "label": "Match the device" }, { "value": "on", "label": "Always reduce motion" }, { "value": "off", "label": "Never reduce motion" } ],
+              "title": "Reduce motion", "advanced": false, "keywords": ["animation"] }
+          ]
+        },
+        {
+          "id": "screenReader",
+          "title": "Screen readers",
+          "settings": [
+            { "key": "accessibility/announceChapters", "type": "bool", "default": false,
+              "title": "Announce chapter changes", "description": "Off by default because speech talks over the book.", "advanced": true },
+            { "key": "accessibility/keepUndoUntilDismissed", "type": "bool", "default": false,
+              "title": "Keep “go back” offers until dismissed", "advanced": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "title": "Controls & devices",
+      "summary": "Headset buttons, interruptions and the keyboard",
+      "icon": "headphones",
+      "groups": [
+        {
+          "id": "headset",
+          "title": "Headset and car buttons",
+          "settings": [
+            { "key": "controls/nextPrevious", "type": "choice", "default": "skip",
+              "choices": [ { "value": "skip", "label": "Skip forward and back" }, { "value": "chapter", "label": "Next and previous chapter" } ],
+              "title": "Next and previous buttons", "advanced": false }
+          ]
+        },
+        {
+          "id": "interruptions",
+          "title": "Interruptions",
+          "settings": [
+            { "key": "controls/onNavigationPrompt", "type": "choice", "default": "pause",
+              "choices": [ { "value": "pause", "label": "Pause and replay a moment" }, { "value": "duck", "label": "Lower the volume" } ],
+              "title": "During navigation prompts", "advanced": false, "platforms": ["android"] },
+            { "key": "controls/resumeAfterCalls", "type": "bool", "default": true, "platforms": ["android"],
+              "title": "Resume after calls", "advanced": false }
+          ]
+        },
+        {
+          "id": "window",
+          "title": "Window",
+          "settings": [
+            { "key": "controls/closeWhilePlaying", "type": "choice", "default": "ask", "platforms": ["linux", "windows"],
+              "choices": [ { "value": "ask", "label": "Ask me" }, { "value": "background", "label": "Keep playing in the background" }, { "value": "quit", "label": "Stop and quit" } ],
+              "title": "Closing the window while playing", "advanced": false },
+            { "key": "controls/shortcuts", "type": "action", "action": "ui.shortcuts", "buttonText": "Show", "platforms": ["linux", "windows"],
+              "title": "Keyboard shortcuts", "advanced": false }
+          ]
+        },
+        {
+          "id": "gestures",
+          "title": "Touch gestures",
+          "settings": [
+            { "key": "controls/gestures", "type": "bool", "default": false,
+              "title": "Swipe or double-tap the cover to skip", "description": "Off by default because it is easy to do by accident.", "advanced": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "title": "Privacy",
+      "summary": "Network use and online lookups",
+      "icon": "privacy",
+      "groups": [
+        {
+          "id": "network",
+          "title": "Network",
+          "settings": [
+            { "key": "privacy/offlineMode", "type": "bool", "default": false,
+              "title": "Offline mode", "description": "Stops all network use. Your own books keep playing.", "advanced": false },
+            { "key": "privacy/onlineLookups", "type": "choice", "default": "ask",
+              "choices": [
+                { "value": "ask", "label": "Ask me the first time" },
+                { "value": "on", "label": "Allowed" },
+                { "value": "off", "label": "Never" }
+              ],
+              "title": "Look up missing details and covers online", "description": "Sends book titles to Open Library and Wikidata.", "advanced": false },
+            { "key": "privacy/showLinks", "type": "bool", "default": true,
+              "title": "Show author and book links", "advanced": true }
+          ]
+        },
+        {
+          "id": "history",
+          "title": "History",
+          "settings": [
+            { "key": "privacy/clearHistory", "type": "action", "action": "privacy.clearHistory", "buttonText": "Clear…",
+              "confirm": "Clear every position, finished date and bookmark? Your audiobook files are not touched.",
+              "title": "Clear listening history", "advanced": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Backup & storage",
+      "summary": "Back up your listening history",
+      "icon": "backup",
+      "groups": [
+        {
+          "id": "backup",
+          "title": "Backup",
+          "settings": [
+            { "key": "data/backupNow", "type": "action", "action": "data.backup", "buttonText": "Back up",
+              "title": "Back up now", "description": "Saves positions, bookmarks, history and settings to a file you choose.", "advanced": false },
+            { "key": "data/restore", "type": "action", "action": "data.restore", "buttonText": "Restore…",
+              "confirm": "Replace your current listening history and settings with the backup?",
+              "title": "Restore a backup", "advanced": false },
+            { "key": "data/scheduledBackup", "type": "bool", "default": false,
+              "title": "Back up every week", "advanced": false }
+          ]
+        },
+        {
+          "id": "storage",
+          "title": "Storage",
+          "settings": [
+            { "key": "data/clearCache", "type": "action", "action": "data.clearCache", "buttonText": "Clear",
+              "title": "Clear temporary files", "description": "Removes cover thumbnails and temporary files. Listening data is kept.", "advanced": false },
+            { "key": "data/resetSettings", "type": "action", "action": "settings.resetAll", "buttonText": "Reset…",
+              "confirm": "Reset every setting to its default? Your library and listening history are kept.",
+              "title": "Reset all settings", "advanced": true },
+            { "key": "data/exportLog", "type": "action", "action": "data.exportLog", "buttonText": "Export",
+              "title": "Export a diagnostic log", "description": "Contains no file names or personal details.", "advanced": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "about",
+      "title": "About Dogear",
+      "summary": "Version, licences and help",
+      "icon": "info",
+      "groups": [
+        {
+          "id": "about",
+          "title": "Dogear",
+          "settings": [
+            { "key": "about/shortcuts", "type": "action", "action": "ui.shortcuts", "buttonText": "Show",
+              "title": "Keyboard shortcuts", "advanced": false },
+            { "key": "about/licences", "type": "action", "action": "ui.licences", "buttonText": "Show",
+              "title": "Licences", "description": "Dogear is free software under the MIT licence.", "advanced": false }
+          ]
+        }
+      ]
+    }
+  ]
+}
