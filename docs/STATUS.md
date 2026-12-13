@@ -7,41 +7,24 @@ _Last updated: 2026-12-13 (afternoon UTC)_
 
 ## Delivery plan
 
-The build hit the owner's usage limits twice with eight agents in parallel,
-so work now runs in milestones with fewer agents at a time:
-
-1. **Milestone 1 — an app that runs.** Scan folders and archives, play,
-   resume exactly, mark finished / restart, with the real UI on desktop.
-2. **Milestone 2 — LibriVox.** Browse, stream, download, export, links.
-3. **Milestone 3 — depth.** Online metadata matching, recommendations,
-   Android media session and storage, reviews, CI on all platforms.
-
-## Where we are
-
-| Stage | State |
-|-------|-------|
-| Toolchain, repository | Done |
-| Discovery: listener panel, catalogue, metadata and Qt/Android research | Done — `docs/product/`, `docs/research/` |
-| Architecture, `core` domain model, scaffold, decisions ADR-001..028 | Done |
-| Wave 1 modules | In progress (table below) |
-| Wave 2: `metadata`, `library`, `catalog`, `app`, remaining screens | Not started |
-| Validation, reviews, CI | Not started |
+1. **Milestone 1 — an app that runs** (scan folders and archives, play,
+   resume exactly, mark finished / restart, real UI on desktop): **done**.
+2. **Milestone 2 — LibriVox** (browse, stream, download, export, links):
+   **done** on desktop; live servers not reachable from the build sandbox,
+   so streaming and downloading are tested against recorded responses only.
+3. **Milestone 3 — depth** (recommendations, next in series, automatic
+   downloads): **done**. Still open: Android and Windows platform
+   integration, the independent reviews and the fixes they find.
 
 ## Modules
 
 | Module | State |
 |--------|-------|
-| `core` | Done |
-| `containers` | Done: local files, ZIP (stored and deflated, seekable), 7z/RAR/tar via libarchive, hostile-input limits. Not yet: scratch-file spill for huge solid archives |
-| `storage` | Done: SQLite with crash-safe progress, all repositories, provenance, listener ids |
-| `playback` | Done: engine, player controller, progress tracker, smart rewind, undo, sleep timer, interruptions. Not yet: gapless pre-loading, stream stall retry |
-| `metadata` | Done: tags, sidecars, path parser, grouping, covers, LibriVox recognition, merger. Not yet: TagLib 2.x build verified |
-| `catalog` | Done: LibriVox, Internet Archive, downloads with resume and MD5, byte-identical export, Wikidata links (opt-in). Not yet: free-text search |
-| `recommend` | Partly done: taste profile. Not yet: recommenders, series navigation, auto-download planner |
-| `ui` | Milestone done: design system, shell, Home, Library, Book details, Now Playing, Settings, mock backend. Not yet: Discover, Downloads, Person, Series, Edit screens |
-| `library` | In progress |
-| `app` (real backend, `main()`) | In progress |
-| `platform` (Android service, SAF, MPRIS, SMTC) | Not started |
+| `core`, `containers`, `storage`, `playback`, `metadata`, `library`, `catalog`, `recommend` | Done; see each `docs/handoff/<module>.md` for its "not done yet" list |
+| `ui` | Done: design system, every screen of the contract except Edit details, Library folders and the shortcut sheet |
+| `app` | Done: real backend for every contract type; debug command-line options for testing |
+| `platform` | **Not started**: Android media session + foreground service, Storage Access Framework, insets; Linux MPRIS; Windows SMTC |
+| CI | Linux (Qt 6.4, sanitizers) green; Linux 6.12, Windows and Android builds in progress on branch `ci/platform-builds` |
 
 ## Verified so far
 
