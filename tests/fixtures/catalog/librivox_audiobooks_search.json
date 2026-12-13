@@ -1,0 +1,79 @@
+{
+  "books": [
+    {
+      "id": "4045",
+      "title": "Best Russian Short Stories",
+      "description": "In this collection of Russian stories, editor and compiler Thomas Seltzer selects from a range of the best examples of[TRIMMED]",
+      "url_text_source": "https:\/\/www.gutenberg.org\/etext\/13437",
+      "language": "English",
+      "copyright_year": "1917",
+      "num_sections": "23",
+      "url_rss": "https:\/\/librivox.org\/rss\/4045",
+      "url_zip_file": "https:\/\/archive.org\/compress\/best_russian_shortstories_1010_librivox\/formats=64KBPS MP3&file=\/best_russian_shortstories_1010_librivox.zip",
+      "url_project": "",
+      "url_librivox": "https:\/\/librivox.org\/best-russian-short-stories\/",
+      "url_other": "",
+      "totaltime": "10:33:20",
+      "totaltimesecs": 38000,
+      "authors": [
+        {
+          "id": "18",
+          "first_name": "",
+          "last_name": "Various",
+          "dob": "",
+          "dod": ""
+        }
+      ]
+    },
+    {
+      "id": "4099",
+      "title": "Best Thing in the World",
+      "description": "LibriVox volunteers bring you 16 recordings of <i>The Best Thing in the World<\/i> by  Elizabeth Barrett Browning.[TRIMMED]",
+      "url_text_source": "https:\/\/www.gutenberg.org\/etext\/31015",
+      "language": "English",
+      "copyright_year": "1860",
+      "num_sections": "16",
+      "url_rss": "https:\/\/librivox.org\/rss\/4099",
+      "url_zip_file": "https:\/\/archive.org\/compress\/best_thing_in_the_world_1003_librivox\/formats=64KBPS MP3&file=\/best_thing_in_the_world_1003_librivox.zip",
+      "url_project": "",
+      "url_librivox": "https:\/\/librivox.org\/the-best-thing-in-the-world-by-elizabeth-barrett-browning\/",
+      "url_other": "",
+      "totaltime": "0:15:30",
+      "totaltimesecs": 930,
+      "authors": [
+        {
+          "id": "38",
+          "first_name": "Elizabeth Barrett",
+          "last_name": "Browning",
+          "dob": "1806",
+          "dod": "1861"
+        }
+      ]
+    },
+    {
+      "id": "4180",
+      "title": "Best Man",
+      "description": "Cyril Gordon, a young and handsome secret service agent is running from pursuers who desperately want[TRIMMED]",
+      "url_text_source": "",
+      "language": "English",
+      "copyright_year": "1913",
+      "num_sections": "18",
+      "url_rss": "https:\/\/librivox.org\/rss\/4180",
+      "url_zip_file": "https:\/\/archive.org\/compress\/best_man_1009_librivox\/formats=64KBPS MP3&file=\/best_man_1009_librivox.zip",
+      "url_project": "",
+      "url_librivox": "https:\/\/librivox.org\/the-best-man-by-grace-livingston-hill\/",
+      "url_other": "",
+      "totaltime": "6:33:50",
+      "totaltimesecs": 23630,
+      "authors": [
+        {
+          "id": "743",
+          "first_name": "Grace Livingston",
+          "last_name": "Hill",
+          "dob": "1865",
+          "dod": "1947"
+        }
+      ]
+    }
+  ]
+}

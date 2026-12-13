@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <identifier>example_pride_prejudice_0000_librivox</identifier>
+  <mediatype>audio</mediatype>
+  <collection>librivoxaudio</collection>
+  <collection>audio_bookspoetry</collection>
+  <title>Pride and Prejudice (version 9)</title>
+  <creator>Jane Austen</creator>
+  <description>LibriVox recording of Pride and Prejudice (version 9) by Jane Austen. &lt;br /&gt;Read in English by Example Reader. &lt;br /&gt;&lt;br /&gt;A synthetic description written for this fixture. For more information, see the &lt;a href="https://librivox.org/example-pride-and-prejudice-by-jane-austen/"&gt;catalog page&lt;/a&gt;.</description>
+  <subject>librivox; audiobook; romance</subject>
+  <subject>classics</subject>
+  <subject>regency</subject>
+  <language>eng</language>
+  <licenseurl>http://creativecommons.org/publicdomain/mark/1.0/</licenseurl>
+  <date>2000-01-01</date>
+  <runtime>0:45:32</runtime>
+  <publicdate>2000-01-02 03:04:05</publicdate>
+  <addeddate>2000-01-02 03:04:05</addeddate>
+  <uploader>uploader@example.invalid</uploader>
+  <external-identifier>urn:example:synthetic-0001</external-identifier>
+</metadata>
