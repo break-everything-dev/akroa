@@ -24,8 +24,9 @@ struct ConnectionSettings {
     SynchronousMode synchronous = SynchronousMode::Normal;
     int busyTimeoutMs = 5000;
     int slowQueryThresholdMs = 50;
-    /// Shared by every session of one Database: write transactions in this
-    /// process take it before BEGIN IMMEDIATE, so they queue for each other
+    /// Shared by every session of one Database: write transactions (and
+    /// statements run outside any transaction) in this process take it before
+    /// they write, so they queue for each other
     /// instead of racing SQLite's busy timeout (which is not fair: on slow
     /// storage one writer could wait behind the others until it gave up and
     /// a progress save was refused). The busy timeout still covers other
