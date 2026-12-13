@@ -14,9 +14,13 @@ FocusScope {
 
     property bool docked: false
     readonly property bool horizontal: !docked && width > height * 1.15
+    // Large text in a small window: drop the cover and fold the secondary
+    // actions into More so the transport stays on screen (QA-13).
+    readonly property bool tight: !docked && Theme.textScale > 1.3 && height < 760
     readonly property real margin: Adaptive.compact || docked ? Theme.spaceXl : Theme.spaceXxl
 
     Setting { id: scopeSetting; key: "playback/scrubberScope" }
+    Setting { id: timeAtSpeed; key: "playback/timeLeftReflectsSpeed" }
     readonly property bool bookScope: scopeSetting.value === "book" || Player.chapterCount < 2
     readonly property real rangeStart: bookScope ? 0 : Player.positionMs - Player.chapterPositionMs
     readonly property real rangeEnd: bookScope ? Player.durationMs : rangeStart + Player.chapterDurationMs
@@ -113,6 +117,34 @@ FocusScope {
                 y: moreButton.height
                 x: moreButton.width - width
                 MenuItem {
+                    visible: root.tight
+                    height: visible ? implicitHeight : 0
+                    text: qsTr("Speed, %1").arg(Format.speed(Player.speed))
+                    iconName: "speed"
+                    onTriggered: Router.openSheet("speed", {})
+                }
+                MenuItem {
+                    visible: root.tight
+                    height: visible ? implicitHeight : 0
+                    text: root.sleeping ? qsTr("Sleep timer, %1 left").arg(Format.clock(Player.sleepRemainingMs)) : qsTr("Sleep timer")
+                    iconName: "sleep"
+                    onTriggered: Router.openSheet("sleep", {})
+                }
+                MenuItem {
+                    visible: root.tight
+                    height: visible ? implicitHeight : 0
+                    text: qsTr("Chapters")
+                    iconName: "chapters"
+                    onTriggered: Router.openSheet("chapters", {})
+                }
+                MenuItem {
+                    visible: root.tight
+                    height: visible ? implicitHeight : 0
+                    text: qsTr("Add a bookmark")
+                    iconName: "bookmark"
+                    onTriggered: Player.addBookmark("")
+                }
+                MenuItem {
                     text: qsTr("Book details")
                     iconName: "book"
                     onTriggered: Router.openBook(Player.bookId)
@@ -138,7 +170,7 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        contentHeight: Math.max(height, controls.implicitHeight + (root.horizontal ? 0 : 160) + root.margin)
+        contentHeight: Math.max(height, controls.implicitHeight + (root.horizontal || root.tight ? 0 : 160) + root.margin)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         interactive: contentHeight > height + 1
@@ -155,6 +187,7 @@ FocusScope {
 
             Item {
                 id: coverSlot
+                visible: !root.tight
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: 120
@@ -195,9 +228,9 @@ FocusScope {
                 UiText {
                     Layout.fillWidth: true
                     text: Player.chapterCount > 1 ? Player.chapterTitle : Player.title
-                    role: root.docked || Adaptive.shortHeight ? "title" : "headline"
+                    role: root.docked || root.tight || Adaptive.shortHeight ? "title" : "headline"
                     wrapMode: Text.Wrap
-                    maximumLineCount: Theme.textScale > 1.3 ? 8 : 3
+                    maximumLineCount: root.tight ? 4 : (Theme.textScale > 1.3 ? 8 : 3)
                     elide: Text.ElideRight
                     Accessible.role: Accessible.Heading
                 }
@@ -208,6 +241,7 @@ FocusScope {
                                                   : (Player.narrators !== "" ? qsTr("Read by %1").arg(Player.narrators) : "")
                     muted: true
                     wrapMode: Text.Wrap
+                    visible: !root.tight && text !== ""
                     maximumLineCount: Theme.textScale > 1.3 ? 6 : 2
                     elide: Text.ElideRight
                 }
@@ -218,13 +252,25 @@ FocusScope {
                     Layout.fillWidth: true
                     interactive: false
                     color: Theme.surfaceAlt
-                    contentItem: RowLayout {
-                        spacing: Theme.spaceM
-                        Icon { name: "error"; color: Theme.danger; Layout.alignment: Qt.AlignTop }
-                        UiText {
+                    contentItem: ColumnLayout {
+                        spacing: Theme.spaceS
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: Player.errorText
-                            wrapMode: Text.Wrap
+                            spacing: Theme.spaceM
+                            Icon { name: "error"; color: Theme.danger; Layout.alignment: Qt.AlignTop }
+                            UiText {
+                                Layout.fillWidth: true
+                                text: Player.errorText
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        Button {
+                            objectName: "skipFailedButton"
+                            visible: Player.errorCanSkip
+                            kind: "tonal"
+                            iconName: "next-chapter"
+                            text: qsTr("Skip to the next part")
+                            onClicked: Player.skipFailedTrack()
                         }
                     }
                 }
@@ -262,7 +308,8 @@ FocusScope {
                         elide: Text.ElideRight
                     }
                     UiText {
-                        text: Format.signedClock(-(root.rangeEnd - seek.displayMs))
+                        // Chapter time left, at the current speed like the book's (QA-17).
+                        text: Format.signedClock(-(root.rangeEnd - seek.displayMs) / (timeAtSpeed.value === false ? 1 : Player.speed))
                         role: "caption"
                         muted: true
                     }
@@ -356,6 +403,7 @@ FocusScope {
 
                 // Secondary actions, one tap each (2 × 2 when text is large).
                 GridLayout {
+                    visible: !root.tight
                     Layout.fillWidth: true
                     Layout.topMargin: Theme.spaceS
                     columns: Theme.textScale > 1.3 ? 2 : 4

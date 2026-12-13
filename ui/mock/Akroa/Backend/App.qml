@@ -37,6 +37,9 @@ QtObject {
     function openExternal(link) {
         _post(NoticeKind.Info, qsTr("Opening %1 in your browser").arg(link), "", null)
     }
+    function showInFileManager(location) {
+        _post(NoticeKind.Info, qsTr("Showing %1 in the file manager").arg(location), "", null)
+    }
     function pickFolder(purpose) {
         _pickTimer.purpose = purpose
         _pickTimer.start()

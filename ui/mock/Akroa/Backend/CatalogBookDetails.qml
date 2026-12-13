@@ -29,6 +29,7 @@ QtObject {
     property int status: LoadStatus.Idle
     property string errorText: ""
 
+    function retry() { _fill() }
     function stream(sectionIndex) { Player.playCatalogBook(providerId, bookKey, sectionIndex) }
     function download(allowMetered) { Downloads._start(providerId, bookKey, allowMetered === true) }
     function cancelDownload() {
@@ -53,6 +54,11 @@ QtObject {
         downloadProgress = r.downloadProgress
     }
     function _fill() {
+        if (!Catalog.online) {
+            status = LoadStatus.Error
+            errorText = qsTr("Akroa can’t reach LibriVox right now. Check your connection and try again.")
+            return
+        }
         const e = Catalog._entry(bookKey)
         if (!e) {
             status = bookKey !== "" ? LoadStatus.Error : LoadStatus.Idle

@@ -22,6 +22,7 @@ QtObject {
     property bool buffering: false
     property bool loading: false
     property string errorText: ""
+    property bool errorCanSkip: false
     property real positionMs: 0
     property real durationMs: 0
     readonly property real progress: durationMs > 0 ? positionMs / durationMs : 0
@@ -175,6 +176,11 @@ QtObject {
                 _jump(bookmarks._get(i).positionMs)
         }
     }
+    function skipFailedTrack() {
+        errorText = ""
+        errorCanSkip = false
+        nextChapter()
+    }
     function playNextInSeries() {
         if (nextInSeries.available)
             playBook(nextInSeries.bookId)
@@ -222,6 +228,11 @@ QtObject {
         if (list.count > 0) {
             _load(list._get(0).bookId)
             playing = MockScenario.argument("--playing", "no") !== "no"
+            if (MockScenario.name === "problems") {
+                errorText = qsTr("Chapter %1 (%2 - %3.mp3) could not be played. Your place is saved.")
+                            .arg(chapterIndex + 1).arg(String(chapterIndex + 1).padStart(2, "0")).arg(chapterTitle)
+                errorCanSkip = true
+            }
         }
         else {
             hasBook = false
@@ -242,6 +253,7 @@ QtObject {
         durationMs = b.durationMs
         speed = b.speed || 1
         errorText = b.available ? "" : qsTr("The files of “%1” can’t be found. Your place is saved.").arg(b.title)
+        errorCanSkip = false
         chapters._clear()
         _starts = b.chapters.map(c => c.startMs)
         chapterCount = b.chapters.length

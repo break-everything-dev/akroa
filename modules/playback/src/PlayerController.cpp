@@ -442,8 +442,11 @@ PlayerController::ResumePlan PlayerController::planResume(const QDateTime &now)
 
 void PlayerController::seek(qint64 positionMs)
 {
+    // A deliberate seek lands exactly where the listener asked, even at the
+    // very end. It cannot finish the book by itself: finishing needs ten
+    // seconds heard after a jump. Only skips are kept off the end (below).
     if (m_hasBook)
-        manualJump(clampSeekTarget(positionMs));
+        manualJump(std::clamp<qint64>(positionMs, 0, durationMs()));
 }
 
 void PlayerController::skipForward()
@@ -588,8 +591,8 @@ void PlayerController::offerUndo(qint64 originMs, const QDateTime &now)
 
 qint64 PlayerController::clampSeekTarget(qint64 targetMs) const
 {
-    // A seek or skip never lands in the last few seconds: a slip of the
-    // finger must not end (and finish) the book before it can be undone.
+    // A skip never lands in the last few seconds: repeated taps on "forward"
+    // must not run a book off its end before the listener can undo it.
     const qint64 total = durationMs();
     const qint64 upper = total - m_config.seekEndGuardForMs(total);
     qint64 target = targetMs;

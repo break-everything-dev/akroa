@@ -70,6 +70,12 @@ FocusScope {
                 }
             }
 
+            ScanFailureBanner {
+                Layout.fillWidth: true
+                Layout.leftMargin: Adaptive.pageMargin
+                Layout.rightMargin: Adaptive.pageMargin
+            }
+
             // Missing books: one quiet, non-modal banner (OB-10).
             Card {
                 visible: Library.missingPromptPending && Library.missingBooks.count > 0
@@ -121,7 +127,7 @@ FocusScope {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(implicitHeight, flick.height * 0.75)
                 logo: true
-                title: qsTr("Your audiobooks, and where you left off")
+                title: qsTr("Your audiobooks, and where you left\u00a0off")
                 message: qsTr("Akroa plays audiobooks from your own folders and remembers your place in every one.")
                 footnote: qsTr("Akroa only reads your files. It never changes them.")
                 Button {

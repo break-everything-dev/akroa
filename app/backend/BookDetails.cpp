@@ -11,6 +11,7 @@
 #include <akroa/playback/PlayerController.h>
 #include <akroa/storage/BookRepository.h>
 #include <akroa/storage/BookmarkRepository.h>
+#include <akroa/storage/LibraryRootRepository.h>
 #include <akroa/storage/ProgressRepository.h>
 #include <akroa/storage/ProvenanceRepository.h>
 
@@ -147,7 +148,12 @@ void BookDetails::refresh()
     const Book &b = r.book;
     const std::optional<Progress> progress = m_context->progress().load(id).valueOr(std::nullopt);
     const RowContext rc = m_context->rowContext();
-    const QVariantMap row = bookRow(b, progress, b.availability == Availability::Present, rc);
+    const bool offline = b.libraryRootId.isValid()
+        && !m_context->roots().status(b.libraryRootId).valueOr({}).reachable;
+    const QVariantMap row = bookRow(b, progress, offline, rc);
+    m_offline = offline;
+    m_formatText = formatText(b, r.tracks);
+    m_locationHint = locationHint(b);
 
     m_title = b.title;
     m_subtitle = b.subtitle;
@@ -161,6 +167,7 @@ void BookDetails::refresh()
     m_progress = row.value(u"progress"_s).toDouble();
     m_readingStatus = row.value(u"readingStatus"_s).toInt();
     m_available = row.value(u"available"_s).toBool();
+    m_canShowInFileManager = b.rootUrl.isLocalFile() && m_available && !m_offline;
     m_sourceKind = row.value(u"sourceKind"_s).toInt();
     m_isDownload = false;
     m_addedAt = row.value(u"addedAt"_s);

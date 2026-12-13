@@ -169,8 +169,13 @@ function books(coverBase) {
             language: r[15], year: r[16], genres: r[17], description: r[18],
             speed: 1.0, sourceKind: r[0] % 5 === 0 ? 1 : (r[0] % 7 === 0 ? 2 : 0),
             isDownload: r[0] === 16 || r[0] === 20,
-            bookmarks: [], tags: r[17].map(function (g, i) { return { tagId: r[0] * 10 + i, kind: "genre", name: g } })
+            bookmarks: [], tags: r[17].map(function (g, i) { return { tagId: r[0] * 10 + i, kind: "genre", name: g } }),
+            rootId: r[0] >= 24 && r[0] <= 26 ? 2 : 1
         }
+        const files = chapters.length
+        b.formatText = ["MP3 \u00b7 " + files + " files", "ZIP archive \u00b7 " + files + " MP3 files", "M4B \u00b7 1 file", "Stream"][b.sourceKind]
+        b.locationHint = (b.rootId === 2 ? "Archive drive/" : "Audiobooks/") + b.authors.split(", ")[0] + (b.sourceKind === 1 ? "/" + b.title + ".zip" : "")
+        b.sizeBytes = Math.round(b.durationMs / 1000 * 8000)
         if (b.status === 2)
             b.positionMs = b.durationMs
         if (b.id === 7) {
