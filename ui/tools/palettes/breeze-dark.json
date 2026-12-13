@@ -1,0 +1,8 @@
+{
+    "window": "#202326", "windowText": "#fcfcfc",
+    "base": "#141618", "alternateBase": "#1d1f22", "text": "#fcfcfc", "placeholderText": "#a1a9b1",
+    "button": "#292c30", "buttonText": "#fcfcfc",
+    "highlight": "#3daee9", "highlightedText": "#fcfcfc",
+    "light": "#40454b", "midlight": "#33373c", "mid": "#24272a", "dark": "#101113", "shadow": "#000000",
+    "toolTipBase": "#292c30", "toolTipText": "#fcfcfc", "link": "#1d99f3", "linkVisited": "#9b59b6"
+}

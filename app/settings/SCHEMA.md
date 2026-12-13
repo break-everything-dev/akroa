@@ -34,6 +34,7 @@ categories with a few plain choices each; an experienced user can switch on
               "advanced": false,        // true = hidden until "Show advanced settings" is on
               "platforms": ["android", "linux", "windows"],   // optional; default all
               "dependsOn": { "key": "playback/someToggle", "equals": true },   // optional; disables the row otherwise
+                                        // ("notEquals": value is also accepted: enabled unless the key has that value)
               "restartRequired": false, // optional
               "keywords": ["jump", "seek"],   // optional; extra words settings search matches
               "buttonText": "Rescan now",      // action type only: the button label
@@ -56,7 +57,7 @@ categories with a few plain choices each; an experienced user can switch on
 | `int`, `real` | `min`, `max`, `step`, `unit` | number | Stepper or slider |
 | `duration` | `min`, `max`, `step` (all in seconds) | int seconds | Duration picker |
 | `string` | `maxLength`, `placeholder` | string | Text field |
-| `choice` | `choices: [{ "value": …, "label": "…", "description"?: "…" }]` | the chosen `value` | Radio list / dropdown |
+| `choice` | `choices: [{ "value": …, "label": "…", "description"?: "…", "platforms"?: […] }]` (a choice with `platforms` is offered only there) | the chosen `value` | Radio list / dropdown |
 | `color` | — | `"#rrggbb"` | Colour swatches |
 | `action` | `action: "<id>"`, `buttonText`, optional `confirm` — no stored value | — | Button; the backend runs the named action via `Settings.runAction(id)` (e.g. `library.rescan`, `storage.clearCache`); asks first when `confirm` is set |
 

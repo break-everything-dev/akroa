@@ -27,6 +27,19 @@ Controls: the 29 files in `controls/` (Templates-based; Sheet adapts bottom shee
   disabled opacity, ≥ 48 dp, `Accessible.*`, `Theme` tokens only.
 - **Theme/accent**: add to `Theme.bases` / `Theme.accents` (light + dark), to
   `themeModes`/`accentNames` and the schema choices; `tst_contrast` checks it.
+  Then regenerate `tests/theme-golden.js` (every palette, checked unchanged by
+  `tst_systemcolours`) — only when a palette is meant to change.
+- **System colours** (`systemColors`): `Theme.systemColoursFor()` maps
+  `SystemPalette` to the roles (rules in ux-spec §8); not in `themeModes`.
+  `Theme.systemColoursAdjusted` drives the note in `SettingRow`. Tests set
+  the application palette through `MockPalette` (Akroa.MockSupport);
+  `uishot --palette tools/palettes/<scheme>.json` does the same for shots.
+  Schema: choices may carry `platforms`, `dependsOn` may use `notEquals`
+  (both UI-only; `app/settings/SCHEMA.md` still to be updated by its owner).
+  Later: Android Material You (Qt's palette there is not the wallpaper
+  colours; needs a backend `App` property). On Windows with Qt < 6.6 the
+  highlight is the classic system highlight, not the Settings accent
+  (`SystemPalette.accent` is 6.6+).
 - **Icon**: add to `ICONS` in `ui/tools/make-assets.py`, run `--only icons`. An icon
   font (Phosphor subset) beat SVG/PathSvg: tintable, crisp at any density, no image
   decoding, ~37 KB for two weights, identical on 6.4 and Android.
@@ -45,7 +58,8 @@ columns at 720 dp and Settings to two panes at 740 dp. Insets come from
   lint `cmake --build build/agent-ui --target all_qmllint`.
 - `tools/ui-screenshots.sh [--full]` → `build/ui-shots/`. One shot: `uishot --size
   412x915 --theme dark --route sheet:sleep --out x.png` (`--scenario empty|missing`,
-  `--text-scale 2`, `--rtl`, `--input touch`, `--playing`); no `--out` = live window.
+  `--text-scale 2`, `--rtl`, `--input touch`, `--playing`, `--palette file.json`
+  with `--theme systemColors`); no `--out` = live window.
 - Mock args: `--scenario=`, `--set=KEY=VALUE`, `--system-scheme=dark`,
   `--platform=android`, `--inset-top=24`, `--pitch-correction=off`.
 

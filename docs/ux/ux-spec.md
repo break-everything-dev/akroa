@@ -129,6 +129,31 @@ or dark by OS). Accents: bookcloth green/gilt (default), oxblood, ink blue,
 plum — each tuned per light/dark; high contrast ignores the accent. Sheets
 and dialogs stay inside the theme's range (no bright surface in dark themes).
 
+**System colours** (Linux and Windows) applies the desktop's colour scheme
+(KDE colour scheme, Windows colours — Qt's palette, active group) to
+Akroa's design; it follows scheme changes live. Light or dark comes from
+the scheme's window colour (luminance below 0.179, where black and white
+text contrast equally, is dark). Mapping: window → bg; base → surface
+(a 1.04:1 tone of bg instead if base matches bg or sits on the other side
+of mid-grey); alternateBase → surfaceAlt (≥ 1.08:1 from surface and bg,
+else a tone of surface); windowText → text; text halfway to placeholderText
+→ textMuted; highlight → accent (and focus ring, dog-ear fold);
+highlightedText → onAccent; the first of mid / midlight / light / dark that
+is 1.25–3:1 against bg and surface → outline (else a tone of surface);
+outline taken to 3:1 → outlineStrong. Derived: accentSoft = surface tinted
+with up to 20 % highlight (less if text needs it), onAccentSoft = text
+halfway to accent; danger / success / warning (and onDanger) = Akroa's own
+light or dark values; inverseSurface = text 8 % towards bg, inverseText =
+bg, inverseAccent = highlight; scrim neutral black. Generated covers keep
+their cloth colours (they are content, like cover art). **Never unreadable:**
+every foreground is checked against each background it is used on with the
+rules of §9 and, if short, moved towards black (light backgrounds) or white
+(dark) until it passes. Only when the scheme's own body text (window text)
+had to move does Settings say "Some colours were adjusted to stay readable."
+under the theme; darkening a light highlight for use as text, or choosing a
+dark icon on it, is routine (stock Breeze needs both) and stays silent. The accent choice is disabled (kept, not reset) while System
+colours is on.
+
 ## 9. Accessibility rules
 - Contrast: text ≥ 4.5:1, ≥ 7:1 in high contrast, boundaries ≥ 3:1 — every
   role pair in every theme/accent is checked by `ui/tests/tst_contrast.qml`.
