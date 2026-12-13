@@ -10,6 +10,8 @@
 #include "ModuleLibraryScanner.h"
 #include "PlaceholderBackends.h"
 #include "PlayerBackend.h"
+#include "RecommendationModels.h"
+#include "RecommendationService.h"
 #include "SettingsBackend.h"
 #include "SettingsStore.h"
 
@@ -61,6 +63,7 @@ AppContext::~AppContext()
     // then what playback and the scanner use.
     m_downloads.reset();
     m_catalog.reset();
+    m_recommendationService.reset();
     m_downloadManager.reset();
     m_links.reset();
     m_libriVox.reset();
@@ -116,6 +119,11 @@ Result<void> AppContext::init(Options &options)
         m_appBackend->post(qmlenums::NoticeKind::Warning, m_startupNotice);
     if (options.restoreLastBook)
         m_playerBackend->restoreLastBook();
+    // LR-MIS-5: removed books can be restored for 30 days, then they go.
+    constexpr int BinDays = 30;
+    if (auto purged = m_books->purgeBinned(m_clock.nowUtc().addDays(-BinDays)); !purged)
+        qCWarning(lcApp) << "Purging removed books failed:" << purged.error();
+    m_recommendationService->refresh();
     return ok();
 }
 
@@ -164,11 +172,12 @@ void AppContext::createModules()
 
 void AppContext::createBackends()
 {
+    m_recommendationService = std::make_unique<RecommendationService>(*this);
     m_appBackend = std::make_unique<AppBackend>(*this);
     m_settingsBackend = std::make_unique<SettingsBackend>(*this);
     m_playerBackend = std::make_unique<PlayerBackend>(*this);
     m_libraryBackend = std::make_unique<LibraryBackend>(*this);
-    m_recommendations = std::make_unique<RecommendationsBackend>();
+    m_recommendations = std::make_unique<RecommendationsBackend>(*this);
     m_catalog = std::make_unique<CatalogBackend>(*this);
     m_downloads = std::make_unique<DownloadsBackend>(*this);
 }
@@ -217,6 +226,12 @@ void AppContext::wire()
         if (auto collected = m_covers->collectGarbage(m_clock.nowUtc()); !collected)
             qCWarning(lcApp) << "Cover clean-up failed:" << collected.error();
     });
+    RecommendationService *recommendations = m_recommendationService.get();
+    connect(m_scanner.get(), &LibraryScanner::finished, recommendations,
+            &RecommendationService::refresh);
+    connect(this, &AppContext::libraryChanged, recommendations, &RecommendationService::refresh);
+    connect(m_tracker.get(), &playback::ProgressTracker::progressSaved, recommendations,
+            &RecommendationService::planAutoDownloads);
     m_changeTimer.setSingleShot(true);
     m_changeTimer.setInterval(ChangeCoalesceMs);
     connect(&m_changeTimer, &QTimer::timeout, this, &AppContext::libraryChanged);
