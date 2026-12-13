@@ -12,7 +12,10 @@ qt_add_qml_module(akroa_mock_support
     DEPENDENCIES QtQml QtQml.Models
     SOURCES
         MockListModel.h
-        MockListModel.cpp)
-target_include_directories(akroa_mock_support PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+        MockListModel.cpp
+        MockPalette.h
+        MockPalette.cpp)
+# Public: uishot uses MockPalette directly for --palette.
+target_include_directories(akroa_mock_support PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(akroa_mock_support PRIVATE Qt6::Quick)
 akroa_target_defaults(akroa_mock_support)
