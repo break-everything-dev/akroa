@@ -293,3 +293,9 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
   colours from Qt's application palette (`SystemPalette`); `appearance/accent`
   is disabled, not reset, while it is chosen. `SettingsStore` already accepts
   the value (it validates against `choices`).
+* v5 — `App.desktopPalette` (object, role → colour: window, windowText,
+  base, alternateBase, text, placeholderText, button, buttonText, highlight,
+  highlightedText, light, midlight, mid, dark), notifying on every
+  application palette change. The System colours theme reads it instead of
+  QML's `SystemPalette`, which on Qt 6.12 takes a new palette without
+  notifying bindings. The mock serves the same shape from `MockPalette.roles`.

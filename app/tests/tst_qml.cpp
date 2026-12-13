@@ -9,11 +9,15 @@
 #include "BookListModel.h"
 #include "LibraryBackend.h"
 #include "LibraryScanner.h"
+#include "SettingsStore.h"
 
 #include <akroa/catalog/FakeHttpClient.h>
 
 #include <QDir>
+#include <QGuiApplication>
+#include <QPalette>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQuickWindow>
 #include <QSettings>
 #include <QSignalSpy>
@@ -108,6 +112,44 @@ private Q_SLOTS:
             QTest::qWait(SettleMs);
         }
         QCOMPARE(m_http->requests().size(), 0);
+    }
+
+    void systemColoursFollowALivePaletteChange()
+    {
+        // The desktop colour scheme can change while the app runs (System
+        // Settings on KDE). On Qt 6.12, QML's SystemPalette did not notify
+        // its bindings; the theme now reads App.desktopPalette instead.
+        const QPalette original = QGuiApplication::palette();
+        QVERIFY(m_context->settings().setValue(u"appearance/theme"_s, u"systemColors"_s));
+        {
+            QQmlApplicationEngine engine;
+            engine.addImportPath(u"qrc:/qt/qml"_s);
+            engine.load(QUrl(u"qrc:/qt/qml/Akroa/Ui/Main.qml"_s));
+            QVERIFY(!engine.rootObjects().isEmpty());
+            QQmlComponent probeComponent(&engine);
+            probeComponent.setData("import QtQuick\nimport Akroa.Ui\n"
+                                   "QtObject { property color bg: Theme.bg; "
+                                   "property color text: Theme.text }",
+                                   QUrl());
+            const std::unique_ptr<QObject> probe(probeComponent.create());
+            QVERIFY2(probe, qPrintable(probeComponent.errorString()));
+
+            const auto applyScheme = [&](const char *window, const char *windowText) {
+                QPalette palette = original;
+                palette.setColor(QPalette::Window, QColor::fromString(QLatin1StringView(window)));
+                palette.setColor(QPalette::WindowText,
+                                 QColor::fromString(QLatin1StringView(windowText)));
+                QGuiApplication::setPalette(palette);
+            };
+            applyScheme("#1d2b3a", "#e8eef4");
+            QTRY_COMPARE(probe->property("bg").value<QColor>(), QColor(u"#1d2b3a"_s));
+            QCOMPARE(probe->property("text").value<QColor>(), QColor(u"#e8eef4"_s));
+            applyScheme("#f4efe6", "#2a2620");
+            QTRY_COMPARE(probe->property("bg").value<QColor>(), QColor(u"#f4efe6"_s));
+            QCOMPARE(probe->property("text").value<QColor>(), QColor(u"#2a2620"_s));
+        }
+        QGuiApplication::setPalette(original);
+        m_context->settings().reset(u"appearance/theme"_s);
     }
 
     void mainLoadsAndEveryRouteOpensWithoutWarnings()
