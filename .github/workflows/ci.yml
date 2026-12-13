@@ -108,6 +108,9 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           id=io.github.break_everything_dev.dogear
           mkdir -p ../icon && cp packaging/icons/dogear.svg "../icon/$id.svg"
+          # Only the SQLite driver is used; the others need client libraries
+          # (Mimer, MySQL, PostgreSQL, ODBC) that linuxdeploy cannot bundle.
+          rm -f "$QT_ROOT_DIR"/plugins/sqldrivers/libqsql{mimer,mysql,psql,odbc}.so
           export APPIMAGE_EXTRACT_AND_RUN=1
           export QMAKE="$QT_ROOT_DIR/bin/qmake"
           export QML_SOURCES_PATHS="$PWD/ui/Dogear"
@@ -207,7 +210,7 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
-          host: linux
+          host: all_os        # Qt >= 6.7 publishes Android packages there
           target: android
           arch: android_arm64_v8a
           modules: qtmultimedia
