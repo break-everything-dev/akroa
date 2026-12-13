@@ -193,6 +193,9 @@ Session::Session(const ConnectionSettings &settings, QString connectionName)
 
 Session::~Session()
 {
+    // A thread that ends inside a write transaction must not leave the other
+    // writers waiting; SQLite rolls the transaction back when the handle closes.
+    releaseWriterLock();
     // Order matters: statements first, then our handle, then the registry
     // entry; otherwise Qt reports the connection as still in use.
     m_cache.clear();
@@ -302,11 +305,22 @@ Result<void> Session::runControl(const QString &sql, QLatin1StringView operation
 Result<void> Session::begin(TransactionMode mode)
 {
     if (m_depth == 0) {
-        // IMMEDIATE takes the write lock now, where the busy timeout applies.
-        // A deferred transaction that later tries to write fails at once when
-        // another writer got in between.
-        AKROA_TRY(runControl(mode == TransactionMode::Write ? u"BEGIN IMMEDIATE"_s : u"BEGIN"_s,
-                              "begin transaction"_L1));
+        // Writers of this process queue on the shared lock first (see
+        // ConnectionSettings::writerLock), then IMMEDIATE takes SQLite's
+        // write lock, where the busy timeout applies to other processes. A
+        // deferred transaction that later tries to write would fail at once
+        // when another writer got in between.
+        if (mode == TransactionMode::Write && m_settings.writerLock) {
+            m_settings.writerLock->lock();
+            m_holdsWriterLock = true;
+        }
+        if (const Result<void> begun =
+                runControl(mode == TransactionMode::Write ? u"BEGIN IMMEDIATE"_s : u"BEGIN"_s,
+                           "begin transaction"_L1);
+            !begun) {
+            releaseWriterLock();
+            return begun.error();
+        }
         m_outerMode = mode;
     } else {
         if (mode == TransactionMode::Write && m_outerMode == TransactionMode::Read) {
@@ -333,7 +347,17 @@ Result<void> Session::commit()
         return committed;
     }
     --m_depth;
+    if (m_depth == 0)
+        releaseWriterLock();
     return ok();
+}
+
+void Session::releaseWriterLock()
+{
+    if (m_holdsWriterLock) {
+        m_holdsWriterLock = false;
+        m_settings.writerLock->unlock();
+    }
 }
 
 void Session::rollback()
@@ -357,6 +381,8 @@ void Session::rollback()
     if (!undone)
         qCDebug(lcStorage) << "rollback reported:" << undone.error().message;
     --m_depth;
+    if (m_depth == 0)
+        releaseWriterLock();
 }
 
 // ---------------------------------------------------------------------------

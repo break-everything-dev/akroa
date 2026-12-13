@@ -57,12 +57,9 @@ class TestConcurrency : public QObject
 private Q_SLOTS:
     void writersAndReadersOnSeveralThreadsNeverFail()
     {
-#ifdef Q_OS_WIN
-        // With ~50 ms flushes per FULL commit on the runner, SQLite's unfair
-        // busy handler can keep one writer waiting past the 5 s busy timeout.
-        QSKIP("Fails on the Windows CI runner with 'database is locked' (slow flushes); "
-              "see the CI pull request notes");
-#endif
+        // FULL on purpose: slow flushes (~50 ms on the Windows runner) once made
+        // SQLite's unfair busy handler refuse a writer after the 5 s timeout.
+        // In-process writers now queue on the Database's writer lock.
         const auto database = temporaryDatabase(SynchronousMode::Full);
         const BookId first = insertBareBook(*database, u"First"_s);
         const BookId second = insertBareBook(*database, u"Second"_s);
