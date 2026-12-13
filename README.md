@@ -32,4 +32,6 @@ are in [`docs/BUILDING.md`](docs/BUILDING.md).
 
 ## Licence
 
-MIT. See [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE). Release builds also contain third-party
+components under their own licences (Qt, FFmpeg, TagLib, libarchive and
+others); see [`NOTICE`](NOTICE).
