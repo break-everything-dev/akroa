@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Dogear
+GenericName=Audiobook Player
+Comment=Listen to audiobooks and always keep your place
+Exec=dogear
+Icon=io.github.break_everything_dev.dogear
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=audiobook;audio;book;player;librivox;
