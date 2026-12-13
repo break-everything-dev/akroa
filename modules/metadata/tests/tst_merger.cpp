@@ -54,7 +54,8 @@ QList<Evidence> folderBookEvidence(qint64 *durationMs)
     for (int i = 1; i <= 3; ++i) {
         const QString name = u"0%1 - Chapter %1.mp3"_s.arg(i);
         QFile file(fixture(FolderBook + name));
-        file.open(QIODevice::ReadOnly);
+        if (!file.open(QIODevice::ReadOnly))
+            continue; // read() would fail too; the caller checks the count
         const Result<FileTags> tags = TagReader::read(file, name);
         if (tags.ok()) {
             files.append(tags.value());
