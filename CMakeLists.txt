@@ -12,6 +12,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(DogearOptions)
 include(DogearCompiler)
 include(DogearModule)
+include(DogearDependencies)   # TagLib, libarchive, zlib (ADR-025)
 
 # Qt 6.4 is the floor (what Ubuntu 24.04 LTS ships). Release builds use a
 # newer Qt; see docs/DECISIONS.md (ADR-002).
