@@ -256,6 +256,12 @@ Result<void> Session::applyConnectionPragmas()
 Result<WriteOutcome> Session::execute(const QString &sql, const QVariantList &bindings,
                                       QLatin1StringView operation, StatementCache cache)
 {
+    // A statement outside any transaction commits on its own (the progress
+    // save is one such statement), so it must queue on the writer lock too;
+    // otherwise a stream of them can keep a waiting transaction behind
+    // SQLite's busy handler until it gives up.
+    const bool autocommit = m_depth == 0 && !m_holdsWriterLock;
+    QMutexLocker<QMutex> writer(autocommit ? m_settings.writerLock.get() : nullptr);
     Lease lease(*this, sql, cache);
     DOGEAR_TRY(lease.run(bindings, operation));
     WriteOutcome outcome;
