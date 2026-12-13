@@ -1,0 +1,14 @@
+# LeakSanitizer suppressions for third-party libraries only.
+# These libraries keep process-lifetime allocations (plugin registries,
+# device monitors, type systems) that they never free at exit. A leak whose
+# stack passes through Akroa code must never be suppressed here.
+leak:libglib-2.0.so
+leak:libgobject-2.0.so
+leak:libgstreamer-1.0.so
+leak:libgstbase-1.0.so
+leak:libgstaudio-1.0.so
+leak:libgstpbutils-1.0.so
+leak:libpulse.so
+leak:libpulsecommon
+leak:libfontconfig.so
+leak:libdbus-1.so
