@@ -45,9 +45,9 @@ const Suffix KnownSuffixes[] = {
 };
 
 const ArchiveFormat AllFormats[] = {
-    ArchiveFormat::Zip,     ArchiveFormat::SevenZip, ArchiveFormat::Rar4,
-    ArchiveFormat::Rar5,    ArchiveFormat::Tar,      ArchiveFormat::TarGzip,
-    ArchiveFormat::TarBzip2, ArchiveFormat::TarXz,   ArchiveFormat::TarZstd,
+    ArchiveFormat::Zip,      ArchiveFormat::SevenZip, ArchiveFormat::Rar4,
+    ArchiveFormat::Rar5,     ArchiveFormat::Tar,      ArchiveFormat::TarGzip,
+    ArchiveFormat::TarBzip2, ArchiveFormat::TarXz,    ArchiveFormat::TarZstd,
 };
 
 bool startsWith(QByteArrayView head, QByteArrayView magic)

@@ -7,6 +7,7 @@
 
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <thread>
@@ -98,7 +99,10 @@ QByteArray tarArchive(const QList<std::pair<QByteArray, QByteArray>> &files)
         put(136, octal(1577836800, 11)); // 2020-01-01T00:00:00Z
         put(148, QByteArray(8, ' '));
         header[156] = '0';
-        put(257, QByteArray("ustar\0" "00", 8));
+        put(257,
+            QByteArray("ustar\0"
+                       "00",
+                       8));
         quint32 sum = 0;
         for (const char byte : std::as_const(header))
             sum += uchar(byte);
@@ -115,10 +119,10 @@ const QDateTime FixtureTime = QDateTime::fromSecsSinceEpoch(1577836800).toUTC();
 
 } // namespace
 
-#define OPEN_OR_SKIP(reader, archive)                                                             \
-    if (!isFormatSupported(formatFromFileName(archive)))                                          \
-        QSKIP("This build cannot read this format");                                              \
-    const Result<ArchiveReader> reader = test::openArchiveFile(test::archivePath(archive));       \
+#define OPEN_OR_SKIP(reader, archive)                                                              \
+    if (!isFormatSupported(formatFromFileName(archive)))                                           \
+        QSKIP("This build cannot read this format");                                               \
+    const Result<ArchiveReader> reader = test::openArchiveFile(test::archivePath(archive));        \
     QVERIFY2(reader.ok(), reader.ok() ? "" : qPrintable(reader.error().message))
 
 class TestArchiveReader : public QObject
@@ -154,8 +158,8 @@ private Q_SLOTS:
     void cleanupTestCase()
     {
         QVERIFY(m_before.files.size() > 20);
-        const QStringList differences
-            = m_before.differencesTo(test::TreeSnapshot::take(test::mediaDir()));
+        const QStringList differences =
+            m_before.differencesTo(test::TreeSnapshot::take(test::mediaDir()));
         QVERIFY2(differences.isEmpty(), qPrintable(differences.join(QLatin1Char('\n'))));
     }
 
@@ -456,8 +460,8 @@ private Q_SLOTS:
 
     void refusesWhatIsNotAnArchive()
     {
-        const auto corrupt
-            = test::openArchiveFile(test::archivePath(QStringLiteral("corrupt.zip")));
+        const auto corrupt =
+            test::openArchiveFile(test::archivePath(QStringLiteral("corrupt.zip")));
         QVERIFY(!corrupt.ok());
         QCOMPARE(corrupt.error().code, ErrorCode::Corrupt);
 
@@ -474,8 +478,7 @@ private Q_SLOTS:
         auto writable = std::make_unique<QBuffer>();
         writable->setData(test::readFile(test::archivePath(QStringLiteral("pride-stored.zip"))));
         QVERIFY(writable->open(QIODevice::ReadWrite));
-        QCOMPARE(ArchiveReader::open(std::move(writable)).error().code,
-                 ErrorCode::InvalidArgument);
+        QCOMPARE(ArchiveReader::open(std::move(writable)).error().code, ErrorCode::InvalidArgument);
 
         // An empty archive is a valid archive.
         const auto empty = test::openArchiveBytes(test::ZipBuilder().build());
@@ -524,7 +527,7 @@ private Q_SLOTS:
     {
         Config config;
         config.deflateIndexSpanBytes = 256 * KibiByte;
-        config.memoryBudgetBytes = 512 * KibiByte; // Room for 16 access points.
+        config.memoryBudgetBytes = 512 * KibiByte;  // Room for 16 access points.
         const qint64 expectedSpan = 384 * KibiByte; // 6 MiB / 16
         const qint64 memoryBound = config.memoryBudgetBytes + DeflateDevice::WorkingMemoryBytes;
 
@@ -670,10 +673,11 @@ private Q_SLOTS:
         constexpr qint64 ChunkBytes = 64 * KibiByte; // StreamDevice decodes in chunks of this size.
         Config config;
         config.memoryBudgetBytes = 128 * KibiByte;
+        config.maxRedecodeBytes = 0;
         const QByteArray big = test::noiseBytes(MebiByte);
-        const auto reader = test::openArchiveBytes(
-            tarArchive({{"small.txt", "hello"}, {"big.mp3", big}}), config,
-            QStringLiteral("book.tar"));
+        const auto reader =
+            test::openArchiveBytes(tarArchive({{"small.txt", "hello"}, {"big.mp3", big}}), config,
+                                   QStringLiteral("book.tar"));
         QVERIFY2(reader.ok(), reader.ok() ? "" : qPrintable(reader.error().message));
         QCOMPARE(reader->entries().size(), 2);
         QVERIFY(!reader->entry(QStringLiteral("big.mp3"))->hasCheapRandomAccess);
@@ -689,7 +693,9 @@ private Q_SLOTS:
         QVERIFY(device.seek(850'000));
         QCOMPARE(device.read(100), big.mid(850'000, 100));
         // Backwards beyond it: a clean refusal, and the device stays usable.
-        QVERIFY(!device.seek(0));
+        // (Position 0 itself would be allowed: in a plain tar getting back
+        // to the start of an entry costs no decoding.)
+        QVERIFY(!device.seek(1000));
         QCOMPARE(lastErrorOf(device)->code, ErrorCode::Unsupported);
         QCOMPARE(device.pos(), qint64(850'100));
         QCOMPARE(device.read(10), big.mid(850'100, 10));
@@ -701,12 +707,90 @@ private Q_SLOTS:
                  qPrintable(QString::number(diagnostics.peakBufferedBytes)));
         QVERIFY(diagnostics.bufferedBytes <= config.memoryBudgetBytes);
 
+        // With re-decoding allowed, the same seek starts over instead.
+        config.maxRedecodeBytes = MebiByte;
+        const auto again =
+            test::openArchiveBytes(tarArchive({{"small.txt", "hello"}, {"big.mp3", big}}), config,
+                                   QStringLiteral("book.tar"));
+        QVERIFY(again.ok());
+        auto restarted = again->openEntry(QStringLiteral("big.mp3"));
+        QVERIFY(restarted.ok());
+        QVERIFY(restarted.value()->seek(big.size() - 128));
+        QCOMPARE(restarted.value()->read(128), big.right(128));
+        QVERIFY(restarted.value()->seek(0));
+        QCOMPARE(restarted.value()->read(1000), big.left(1000));
+        QCOMPARE(diagnosticsOf(*restarted.value()).decoderRestarts, 1);
+
         // An entry that fits the budget seeks freely.
         auto small = reader->openEntry(QStringLiteral("small.txt"));
         QVERIFY(small.ok());
         QCOMPARE(small.value()->readAll(), QByteArrayLiteral("hello"));
         QVERIFY(small.value()->seek(1));
         QCOMPARE(small.value()->read(3), QByteArrayLiteral("ell"));
+    }
+
+    void refusesEncryptedArchives()
+    {
+        if (!test::hasTool(QStringLiteral("zip")))
+            QSKIP("The zip tool is not installed");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(test::writeFile(temp.filePath(QStringLiteral("01.mp3")), test::noiseBytes(5000)));
+        QVERIFY(test::runTool(QStringLiteral("zip"),
+                              {QStringLiteral("-q"), QStringLiteral("-P"), QStringLiteral("secret"),
+                               QStringLiteral("locked.zip"), QStringLiteral("01.mp3")},
+                              temp.path()));
+        const auto zip = test::openArchiveFile(temp.filePath(QStringLiteral("locked.zip")));
+        QVERIFY(zip.ok());
+        QVERIFY(zip->entry(QStringLiteral("01.mp3"))->isEncrypted);
+        QCOMPARE(zip->openEntry(QStringLiteral("01.mp3")).error().code,
+                 ErrorCode::PermissionDenied);
+
+        if (!test::hasTool(QStringLiteral("7z")) || !isFormatSupported(ArchiveFormat::SevenZip))
+            return;
+        const QStringList quiet = {QStringLiteral("-bso0"), QStringLiteral("-bsp0")};
+        QVERIFY(
+            test::runTool(QStringLiteral("7z"),
+                          QStringList{QStringLiteral("a"), QStringLiteral("-psecret")} + quiet
+                              + QStringList{QStringLiteral("locked.7z"), QStringLiteral("01.mp3")},
+                          temp.path()));
+        const auto sevenZip = test::openArchiveFile(temp.filePath(QStringLiteral("locked.7z")));
+        QVERIFY(sevenZip.ok());
+        QVERIFY(sevenZip->entry(QStringLiteral("01.mp3"))->isEncrypted);
+        QCOMPARE(sevenZip->openEntry(QStringLiteral("01.mp3")).error().code,
+                 ErrorCode::PermissionDenied);
+
+        QVERIFY(test::runTool(
+            QStringLiteral("7z"),
+            QStringList{QStringLiteral("a"), QStringLiteral("-psecret"), QStringLiteral("-mhe=on")}
+                + quiet + QStringList{QStringLiteral("hidden.7z"), QStringLiteral("01.mp3")},
+            temp.path()));
+        const auto hidden = test::openArchiveFile(temp.filePath(QStringLiteral("hidden.7z")));
+        QVERIFY(!hidden.ok());
+        QCOMPARE(hidden.error().code, ErrorCode::PermissionDenied);
+    }
+
+    void readsNonAsciiNamesInSevenZip()
+    {
+        if (!test::hasTool(QStringLiteral("7z")) || !isFormatSupported(ArchiveFormat::SevenZip))
+            QSKIP("Needs the 7z tool and 7z support");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const QString name = QString::fromUtf8("Größe – 01.mp3");
+        QVERIFY(test::writeFile(temp.filePath(name), "data"));
+        QVERIFY(
+            test::runTool(QStringLiteral("7z"),
+                          {QStringLiteral("a"), QStringLiteral("-bso0"), QStringLiteral("-bsp0"),
+                           QStringLiteral("names.7z"), QStringLiteral("*.mp3")},
+                          temp.path()));
+        const auto reader = test::openArchiveFile(temp.filePath(QStringLiteral("names.7z")));
+        QVERIFY(reader.ok());
+        QCOMPARE(reader->entries().size(), 1);
+        if (reader->entries().constFirst().path != name)
+            QSKIP("The 7z tool stored a mangled name (it depends on the locale)");
+        auto opened = reader->openEntry(name);
+        QVERIFY(opened.ok());
+        QCOMPARE(opened.value()->readAll(), QByteArrayLiteral("data"));
     }
 
     void readsNonAsciiNamesWhateverTheLocale()

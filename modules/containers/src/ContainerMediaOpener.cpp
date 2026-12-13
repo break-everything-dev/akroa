@@ -78,10 +78,10 @@ std::shared_ptr<const ArchiveDirectory>
 ContainerMediaOpener::cachedDirectory(const FileEntry &archive, const QString &innerPath) const
 {
     const QMutexLocker locker(&m_mutex);
-    const auto found = std::find_if(m_cache.begin(), m_cache.end(),
-                                    [&](const CachedDirectory &cached) {
-                                        return cached.isFor(archive, innerPath);
-                                    });
+    const auto found =
+        std::find_if(m_cache.begin(), m_cache.end(), [&](const CachedDirectory &cached) {
+            return cached.isFor(archive, innerPath);
+        });
     if (found == m_cache.end())
         return nullptr;
     if (!found->isCurrentFor(archive)) {
@@ -100,9 +100,8 @@ void ContainerMediaOpener::remember(const FileEntry &archive, const QString &inn
                                     int capacity) const
 {
     const QMutexLocker locker(&m_mutex);
-    std::erase_if(m_cache, [&](const CachedDirectory &cached) {
-        return cached.isFor(archive, innerPath);
-    });
+    std::erase_if(m_cache,
+                  [&](const CachedDirectory &cached) { return cached.isFor(archive, innerPath); });
     if (capacity <= 0)
         return;
     CachedDirectory cached;
@@ -119,9 +118,8 @@ void ContainerMediaOpener::remember(const FileEntry &archive, const QString &inn
 void ContainerMediaOpener::forget(const FileEntry &archive, const QString &innerPath) const
 {
     const QMutexLocker locker(&m_mutex);
-    std::erase_if(m_cache, [&](const CachedDirectory &cached) {
-        return cached.isFor(archive, innerPath);
-    });
+    std::erase_if(m_cache,
+                  [&](const CachedDirectory &cached) { return cached.isFor(archive, innerPath); });
 }
 
 Result<ArchiveReader> ContainerMediaOpener::readerFor(std::unique_ptr<QIODevice> device,
@@ -131,8 +129,8 @@ Result<ArchiveReader> ContainerMediaOpener::readerFor(std::unique_ptr<QIODevice>
 {
     const QString name = innerPath.isEmpty() ? archive.name : innerPath;
     if (std::shared_ptr<const ArchiveDirectory> directory = cachedDirectory(archive, innerPath)) {
-        Result<ArchiveReader> attached
-            = ArchiveReader::attach(std::move(device), std::move(directory), config);
+        Result<ArchiveReader> attached =
+            ArchiveReader::attach(std::move(device), std::move(directory), config);
         if (attached) {
             const QMutexLocker locker(&m_mutex);
             ++m_statistics.hits;
@@ -161,9 +159,9 @@ Result<std::unique_ptr<QIODevice>> ContainerMediaOpener::open(const MediaLocator
                              QStringLiteral("Remote media is opened by the audio engine; "
                                             "use directUrl()"));
         }
-        return makeError(ErrorCode::Unsupported,
-                         QStringLiteral("No file access for URL scheme '%1'")
-                             .arg(locator.container.scheme()));
+        return makeError(
+            ErrorCode::Unsupported,
+            QStringLiteral("No file access for URL scheme '%1'").arg(locator.container.scheme()));
     }
     if (!locator.isArchiveEntry())
         return m_files.openRead(locator.container);
@@ -177,13 +175,13 @@ Result<std::unique_ptr<QIODevice>> ContainerMediaOpener::open(const MediaLocator
     // at each level the longest part of the remaining path that names a
     // file entry is opened.
     Result<std::unique_ptr<QIODevice>> device = m_files.openRead(locator.container);
-    QString innerPath;                       // Path of the archive `device` is, within the file.
-    QString remaining = locator.entryPath;   // What is still to be resolved inside it.
+    QString innerPath;                     // Path of the archive `device` is, within the file.
+    QString remaining = locator.entryPath; // What is still to be resolved inside it.
     for (int depth = 0; depth <= MaxNestingDepth; ++depth) {
         if (!device)
             return device.error();
-        Result<ArchiveReader> reader
-            = readerFor(std::move(device).value(), archive.value(), innerPath, config);
+        Result<ArchiveReader> reader =
+            readerFor(std::move(device).value(), archive.value(), innerPath, config);
         if (!reader)
             return reader.error();
         if (reader->entry(remaining))
@@ -206,9 +204,9 @@ Result<std::unique_ptr<QIODevice>> ContainerMediaOpener::open(const MediaLocator
         innerPath = innerPath.isEmpty() ? head : innerPath + QLatin1Char('/') + head;
         remaining = remaining.mid(split + 1);
     }
-    return makeError(ErrorCode::Unsupported,
-                     QStringLiteral("Archives are nested more than %1 levels deep")
-                         .arg(MaxNestingDepth));
+    return makeError(
+        ErrorCode::Unsupported,
+        QStringLiteral("Archives are nested more than %1 levels deep").arg(MaxNestingDepth));
 }
 
 } // namespace akroa::containers

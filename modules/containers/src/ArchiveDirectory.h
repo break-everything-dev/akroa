@@ -34,8 +34,9 @@ struct ArchiveDirectory {
     qint64 sourceSizeBytes = 0; ///< Size of the archive when it was parsed.
     QList<ArchiveEntry> entries;
     std::vector<EntryRecord> records; ///< Parallel to entries.
-    QHash<QString, int> indexByPath;  ///< For duplicate paths the last entry wins, as when extracting.
-    int skippedEntries = 0;           ///< Entries left out: unusable path or unsupported kind.
+    QHash<QString, int>
+        indexByPath;        ///< For duplicate paths the last entry wins, as when extracting.
+    int skippedEntries = 0; ///< Entries left out: unusable path or unsupported kind.
 
     void add(ArchiveEntry entry, const EntryRecord &record)
     {
