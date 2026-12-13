@@ -10,7 +10,8 @@ target_compile_definitions(tst_ui PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT
 target_link_libraries(tst_ui PRIVATE
     Qt6::QuickTest Qt6::Quick
     dogear_ui dogear_uiplugin
-    dogear_mock_backend dogear_mock_backendplugin)
+    dogear_mock_backend dogear_mock_backendplugin
+    dogear_mock_support dogear_mock_supportplugin)
 dogear_target_defaults(tst_ui)
 
 add_test(NAME tst_ui COMMAND tst_ui)

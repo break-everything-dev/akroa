@@ -89,14 +89,14 @@ Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             name: item.modelData.icon
                             filled: item.current
-                            color: item.current ? Theme.onAccentSoft : Theme.textMuted
+                            color: item.current ? Theme.textOnAccentSoft : Theme.textMuted
                         }
                         UiText {
                             id: label
                             anchors.verticalCenter: parent.verticalCenter
                             text: item.text
                             role: item.current ? "bodyStrong" : "body"
-                            color: item.current ? Theme.onAccentSoft : Theme.text
+                            color: item.current ? Theme.textOnAccentSoft : Theme.text
                         }
                     }
                     // Rail: icon pill over a small label.
@@ -115,7 +115,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 name: item.modelData.icon
                                 filled: item.current
-                                color: item.current ? Theme.onAccentSoft : Theme.textMuted
+                                color: item.current ? Theme.textOnAccentSoft : Theme.textMuted
                             }
                             FocusRing {
                                 radius: parent.radius + 3

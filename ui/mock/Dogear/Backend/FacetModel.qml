@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
+import Dogear.MockSupport
 
 // Mock of FacetModel (authors, narrators, series, genres …).
-ListModel {
+MockListModel {
     id: model
 
     property int kind: FacetKind.Authors
@@ -12,7 +13,7 @@ ListModel {
     onFilterTextChanged: _rebuild()
 
     function _rebuild() {
-        clear()
+        _clear()
         const counts = {}
         const covers = {}
         Library._books.filter(b => !b.removed).forEach(function (b) {
@@ -30,7 +31,7 @@ ListModel {
         const needle = filterText.toLowerCase()
         Object.keys(counts).sort().forEach(function (n, i) {
             if (needle === "" || n.toLowerCase().indexOf(needle) >= 0)
-                append({ facetId: i + 1, name: n, bookCount: counts[n], coverUrl: covers[n] || "" })
+                _append({ facetId: i + 1, name: n, bookCount: counts[n], coverUrl: covers[n] || "" })
         })
     }
 

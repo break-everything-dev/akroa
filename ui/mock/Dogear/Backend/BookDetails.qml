@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
+import Dogear.MockSupport
 import "SampleData.js" as SampleData
 
 // Mock of BookDetails: everything the book page shows about one book.
@@ -34,13 +35,13 @@ QtObject {
     property var genres: []
     property var topics: []
     property string ageGroup
-    readonly property ListModel tags: ListModel {}
-    readonly property ListModel authorsModel: ListModel {}
-    readonly property ListModel narratorsModel: ListModel {}
+    readonly property var tags: MockListModel {}
+    readonly property var authorsModel: MockListModel {}
+    readonly property var narratorsModel: MockListModel {}
     property int seriesId
-    readonly property ListModel chapters: ListModel {}
-    readonly property ListModel bookmarks: ListModel {}
-    readonly property ListModel links: ListModel {}
+    readonly property var chapters: MockListModel {}
+    readonly property var bookmarks: MockListModel {}
+    readonly property var links: MockListModel {}
     property var fieldSources: ({})
     property int timesFinished
     property var startedAt
@@ -89,28 +90,28 @@ QtObject {
         startedAt = b.status !== ReadingStatus.NotStarted ? b.addedAt : undefined
         finishedAt = b.status === ReadingStatus.Finished ? b.lastPlayedAt : undefined
         hasCustomCover = !!b.coverChosen
-        tags.clear()
-        b.tags.forEach(t => tags.append(t))
-        authorsModel.clear()
-        b.authorIds.forEach(id => authorsModel.append({ personId: id, name: SampleData.personName(id) }))
-        narratorsModel.clear()
-        b.narratorIds.forEach(id => narratorsModel.append({ personId: id, name: SampleData.personName(id) }))
-        chapters.clear()
+        tags._clear()
+        b.tags.forEach(t => tags._append(t))
+        authorsModel._clear()
+        b.authorIds.forEach(id => authorsModel._append({ personId: id, name: SampleData.personName(id) }))
+        narratorsModel._clear()
+        b.narratorIds.forEach(id => narratorsModel._append({ personId: id, name: SampleData.personName(id) }))
+        chapters._clear()
         const playing = Player.hasBook && Player.bookId === b.id
         b.chapters.forEach(function (c, i) {
-            chapters.append({ index: i, title: c.title, startMs: c.startMs, durationMs: c.durationMs,
+            chapters._append({ index: i, title: c.title, startMs: c.startMs, durationMs: c.durationMs,
                               isCurrent: playing ? i === Player.chapterIndex
                                                  : b.positionMs >= c.startMs && b.positionMs < c.startMs + c.durationMs && b.status === ReadingStatus.InProgress,
                               isPlayed: c.startMs + c.durationMs <= b.positionMs })
         })
-        bookmarks.clear()
-        b.bookmarks.forEach(m => bookmarks.append(m))
-        links.clear()
+        bookmarks._clear()
+        b.bookmarks.forEach(m => bookmarks._append(m))
+        links._clear()
         if (b.language === "English") {
             const slug = b.title.replace(/ /g, "_")
-            links.append({ kind: LinkKind.Wikipedia, url: "https://en.wikipedia.org/wiki/" + slug, label: qsTr("Wikipedia") })
-            links.append({ kind: LinkKind.ProjectGutenberg, url: "https://www.gutenberg.org/ebooks/search/?query=" + encodeURIComponent(b.title), label: qsTr("Read the text on Project Gutenberg") })
-            links.append({ kind: LinkKind.LibriVox, url: "https://librivox.org/search?q=" + encodeURIComponent(b.title), label: qsTr("LibriVox catalogue page") })
+            links._append({ kind: LinkKind.Wikipedia, url: "https://en.wikipedia.org/wiki/" + slug, label: qsTr("Wikipedia") })
+            links._append({ kind: LinkKind.ProjectGutenberg, url: "https://www.gutenberg.org/ebooks/search/?query=" + encodeURIComponent(b.title), label: qsTr("Read the text on Project Gutenberg") })
+            links._append({ kind: LinkKind.LibriVox, url: "https://librivox.org/search?q=" + encodeURIComponent(b.title), label: qsTr("LibriVox catalogue page") })
         }
         fieldSources = {
             title: qsTr("from file tags"), authors: qsTr("from file tags"),

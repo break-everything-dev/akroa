@@ -25,7 +25,8 @@ TestCase {
     readonly property var routes: [
         "home", "library", "book:7", "book:24", "book:17", "player", "sheet:speed", "sheet:sleep",
         "sheet:chapters", "sheet:bookmarks", "settings", "settings:playback", "settings:sound",
-        "settings:appearance", "discover", "downloads", "person", "series", "edit"
+        "settings:appearance", "discover", "downloads", "person", "person:104", "series", "series:1",
+        "catalog:treasure-island", "catalog:pride-and-prejudice", "catalog:jane-eyre:download", "edit"
     ]
 
     function test_routes_data() {

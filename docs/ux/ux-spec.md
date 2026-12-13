@@ -51,9 +51,9 @@ pane) → pop → go Home → leave the app (Android). Height class `shortHeight
 | Speed / Sleep / Chapters+Bookmarks sheets | see §5 | built |
 | Settings | Generated from schema; search; advanced switch; per-setting and per-page reset; two panes when wide | built |
 | Choice / Confirm / Missing-books sheets | Choice setting; destructive confirmations; OB-10 decision (Keep is default) | built |
-| Discover, catalogue book page | LibriVox browse/search, stream or download | placeholder → 2nd engineer |
-| Downloads | Queue, progress, pause/resume, export | placeholder → 2nd engineer |
-| Person, Series | Author/narrator page with links; series in order with gaps | placeholder → 2nd engineer |
+| Discover, catalogue book page | LibriVox search (title starts / surname) and browse; sections stream; download with size and the mobile-data choice (default: wait for Wi-Fi) | built |
+| Downloads | Storage used vs budget, progress, pause/resume/cancel/retry, export a copy | built |
+| Person, Series | Person: links, own and free books; Series: order, up next, gaps with free copies | built |
 | Edit details | Field editor, cover choice, swap author/narrator | placeholder → 2nd engineer |
 | Library folders, Shortcuts sheet, Licences, Go to time | management and reference | placeholder / not started |
 

@@ -204,7 +204,7 @@ FocusScope {
                 UiText {
                     Layout.fillWidth: true
                     Layout.topMargin: -Theme.spaceXs
-                    text: Player.chapterCount > 1 ? qsTr("%1, by %2").arg(Player.title).arg(Player.authors)
+                    text: Player.chapterCount > 1 ? (Player.authors !== "" ? qsTr("%1, by %2").arg(Player.title).arg(Player.authors) : Player.title)
                                                   : (Player.narrators !== "" ? qsTr("Read by %1").arg(Player.narrators) : "")
                     muted: true
                     wrapMode: Text.Wrap
@@ -309,7 +309,7 @@ FocusScope {
                         BusyIndicator {
                             anchors.centerIn: parent
                             size: Theme.playButton
-                            color: Theme.onAccent
+                            color: Theme.textOnAccent
                             running: Player.loading || Player.buffering
                         }
                     }

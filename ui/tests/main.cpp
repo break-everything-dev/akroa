@@ -11,6 +11,7 @@
 
 Q_IMPORT_QML_PLUGIN(Dogear_UiPlugin)
 Q_IMPORT_QML_PLUGIN(Dogear_BackendPlugin)
+Q_IMPORT_QML_PLUGIN(Dogear_MockSupportPlugin)
 
 namespace {
 

@@ -12,6 +12,7 @@ ColumnLayout {
     property var model
     property bool seriesCaptions: false
     property string actionText: ""
+    property Component delegate: null     // default: BookTile for local books
     readonly property real coverSize: Adaptive.compact ? 124 : 148
 
     signal actionClicked()
@@ -43,7 +44,11 @@ ColumnLayout {
         Accessible.name: shelf.title
         T.ScrollBar.horizontal: ScrollBar {}
 
-        delegate: BookTile {
+        delegate: shelf.delegate !== null ? shelf.delegate : bookTile
+    }
+    Component {
+        id: bookTile
+        BookTile {
             coverSize: shelf.coverSize
             caption: shelf.seriesCaptions && seriesName !== ""
                      ? qsTr("Book %1 of %2").arg(seriesSequence).arg(seriesName) : ""

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma Singleton
 import QtQuick
+import Dogear.MockSupport
 import "SampleData.js" as SampleData
 
 // Mock of the Library singleton. Members starting with "_" are mock
@@ -14,14 +15,14 @@ QtObject {
     property real scanProgress: -1
     property string scanStatusText: ""
     property bool missingPromptPending: false
-    readonly property ListModel roots: ListModel {}
-    readonly property ListModel continueListening: ListModel {}
-    readonly property ListModel recentlyAdded: ListModel {}
-    readonly property ListModel recentlyFinished: ListModel {}
-    readonly property ListModel missingBooks: ListModel {}
+    readonly property var roots: MockListModel {}
+    readonly property var continueListening: MockListModel {}
+    readonly property var recentlyAdded: MockListModel {}
+    readonly property var recentlyFinished: MockListModel {}
+    readonly property var missingBooks: MockListModel {}
 
     function addRoot(location) {
-        roots.append({ rootId: roots.count + 1, url: String(location), displayName: "Audiobooks",
+        roots._append({ rootId: roots.count + 1, url: String(location), displayName: "Audiobooks",
                        bookCount: 0, lastScanAt: new Date(), isDownloads: false, reachable: true })
         if (_books.length === 0)
             _pending = SampleData.books(_coverBase)
@@ -29,8 +30,8 @@ QtObject {
     }
     function removeRoot(rootId) {
         for (let i = 0; i < roots.count; ++i) {
-            if (roots.get(i).rootId === rootId) {
-                roots.remove(i)
+            if (roots._get(i).rootId === rootId) {
+                roots._remove(i)
                 break
             }
         }
@@ -150,9 +151,9 @@ QtObject {
         scanning = false
         _pending = []
         _books = s === "empty" ? [] : SampleData.books(_coverBase)
-        roots.clear()
+        roots._clear()
         if (s !== "empty")
-            roots.append({ rootId: 1, url: "file:///home/listener/Audiobooks", displayName: "Audiobooks",
+            roots._append({ rootId: 1, url: "file:///home/listener/Audiobooks", displayName: "Audiobooks",
                            bookCount: _books.length, lastScanAt: new Date(), isDownloads: false, reachable: true })
         missingPromptPending = s === "missing"
         _refresh()
@@ -196,9 +197,7 @@ QtObject {
         }
     }
     function _fill(model, list) {
-        model.clear()
-        for (let i = 0; i < list.length; ++i)
-            model.append(_roles(list[i]))
+        model._setRows(list.map(_roles))
     }
     function _fold(s) {
         return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()

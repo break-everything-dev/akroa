@@ -60,7 +60,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 name: item.modelData.icon
                                 filled: item.current
-                                color: item.current ? Theme.onAccentSoft : Theme.textMuted
+                                color: item.current ? Theme.textOnAccentSoft : Theme.textMuted
                             }
                         }
                         Text {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
+import Dogear.MockSupport
 
 // Mock of BookListModel: a filtered, sorted list of local books.
-ListModel {
+MockListModel {
     id: model
 
     property string filterText: ""
@@ -40,9 +41,7 @@ ListModel {
             descending: descending, personId: personId, seriesId: seriesId,
             includeMissing: includeMissing, missingOnly: missingOnly
         })
-        clear()
-        for (let i = 0; i < rows.length; ++i)
-            append(rows[i])
+        _setRows(rows)
         status = rows.length > 0 ? LoadStatus.Ready : LoadStatus.Empty
     }
 
