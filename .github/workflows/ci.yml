@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Continuous integration. Linux against the Qt 6.4 floor (Ubuntu 24.04
+# packages) runs today; Windows, Android and the release-Qt job are added
+# when their platform code lands (see docs/STATUS.md).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-qt-floor:
+    name: Linux · Qt 6.4 (distro) · tests + sanitizers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build cmake g++ clang-format \
+            qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev \
+            qt6-multimedia-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools qt6-5compat-dev \
+            libqt6sql6-sqlite libgl1-mesa-dev libxkbcommon-dev libvulkan-dev \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtquick-dialogs \
+            qml6-module-qtquick-shapes qml6-module-qtqml-workerscript qml6-module-qtmultimedia \
+            qml6-module-qt5compat-graphicaleffects qml6-module-qttest qml6-module-qtcore \
+            libtag1-dev libarchive-dev zlib1g-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+            gstreamer1.0-libav zip p7zip-full
+
+      - name: Configure (warnings are errors, ASan + UBSan)
+        run: cmake --preset asan
+
+      - name: Build
+        run: cmake --build --preset asan
+
+      - name: Test
+        run: ctest --preset asan --output-on-failure
+
+      - name: Formatting
+        run: |
+          git ls-files '*.cpp' '*.h' | xargs clang-format --dry-run --Werror
