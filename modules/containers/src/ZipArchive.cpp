@@ -20,11 +20,11 @@ namespace {
 
 // --- Format constants (APPNOTE section numbers in brackets) -----------------
 
-constexpr quint32 LocalHeaderSignature = 0x04034b50;     // [4.3.7]
-constexpr quint32 CentralHeaderSignature = 0x02014b50;   // [4.3.12]
-constexpr quint32 EndRecordSignature = 0x06054b50;       // [4.3.16]
-constexpr quint32 Zip64EndRecordSignature = 0x06064b50;  // [4.3.14]
-constexpr quint32 Zip64LocatorSignature = 0x07064b50;    // [4.3.15]
+constexpr quint32 LocalHeaderSignature = 0x04034b50;    // [4.3.7]
+constexpr quint32 CentralHeaderSignature = 0x02014b50;  // [4.3.12]
+constexpr quint32 EndRecordSignature = 0x06054b50;      // [4.3.16]
+constexpr quint32 Zip64EndRecordSignature = 0x06064b50; // [4.3.14]
+constexpr quint32 Zip64LocatorSignature = 0x07064b50;   // [4.3.15]
 
 constexpr qint64 LocalHeaderBytes = 30;
 constexpr qint64 CentralHeaderBytes = 46;
@@ -39,10 +39,10 @@ constexpr qsizetype EndRecordCommentLengthOffset = 20;
 /// possible comment searched.
 constexpr qint64 QuickTailBytes = 1024;
 
-constexpr quint16 Saturated16 = 0xFFFF;     // "see the ZIP64 field instead"
+constexpr quint16 Saturated16 = 0xFFFF; // "see the ZIP64 field instead"
 constexpr quint32 Saturated32 = 0xFFFFFFFF;
 
-constexpr quint16 FlagEncrypted = 1U << 0;        // [4.4.4]
+constexpr quint16 FlagEncrypted = 1U << 0; // [4.4.4]
 constexpr quint16 FlagStrongEncryption = 1U << 6;
 constexpr quint16 FlagUtf8Names = 1U << 11;
 constexpr quint16 FlagMaskedHeaders = 1U << 13;
@@ -144,8 +144,8 @@ std::optional<qint64> findEndRecord(QByteArrayView tail, qint64 tailOffset, qint
     for (qsizetype i = tail.size() - EndRecordBytes; i >= 0; --i) {
         if (qFromLittleEndian<quint32>(tail.data() + i) != EndRecordSignature)
             continue;
-        const qint64 commentBytes
-            = qFromLittleEndian<quint16>(tail.data() + i + EndRecordCommentLengthOffset);
+        const qint64 commentBytes =
+            qFromLittleEndian<quint16>(tail.data() + i + EndRecordCommentLengthOffset);
         const qint64 recordEnd = tailOffset + i + EndRecordBytes + commentBytes;
         if (recordEnd == fileSize)
             return tailOffset + i;
@@ -196,8 +196,8 @@ Result<std::optional<DirectoryLocation>> readZip64Location(ByteSource &source, c
     const qint64 locatorOffset = endRecordOffset - Zip64LocatorBytes;
     if (locatorOffset < 0)
         return std::optional<DirectoryLocation>();
-    const Result<QByteArray> locatorBytes
-        = readNearEnd(source, tail, locatorOffset, Zip64LocatorBytes);
+    const Result<QByteArray> locatorBytes =
+        readNearEnd(source, tail, locatorOffset, Zip64LocatorBytes);
     if (!locatorBytes)
         return locatorBytes.error();
     FieldReader locator(locatorBytes.value());
@@ -216,8 +216,8 @@ Result<std::optional<DirectoryLocation>> readZip64Location(ByteSource &source, c
     for (const qint64 recordOffset : candidates) {
         if (recordOffset < 0 || recordOffset > locatorOffset - Zip64EndRecordBytes)
             continue;
-        const Result<QByteArray> recordBytes
-            = readNearEnd(source, tail, recordOffset, Zip64EndRecordBytes);
+        const Result<QByteArray> recordBytes =
+            readNearEnd(source, tail, recordOffset, Zip64EndRecordBytes);
         if (!recordBytes)
             return recordBytes.error();
         FieldReader record(recordBytes.value());
@@ -233,8 +233,7 @@ Result<std::optional<DirectoryLocation>> readZip64Location(ByteSource &source, c
         if (!record.ok() || !entryCount || !directoryBytes || !directoryOffset)
             return corrupt(QStringLiteral("bad ZIP64 end record"));
         if (thisDisk != 0 || directoryDisk != 0 || entriesOnThisDisk != quint64(*entryCount)) {
-            return unsupported(
-                QStringLiteral("Split (multi-disk) ZIP archives are not supported"));
+            return unsupported(QStringLiteral("Split (multi-disk) ZIP archives are not supported"));
         }
         DirectoryLocation location;
         location.recordedOffset = *directoryOffset;
@@ -270,8 +269,8 @@ Result<DirectoryLocation> locateDirectory(ByteSource &source)
     if (!record.ok())
         return corrupt(QStringLiteral("bad end of central directory"));
 
-    Result<std::optional<DirectoryLocation>> zip64
-        = readZip64Location(source, tail.value(), endRecordOffset);
+    Result<std::optional<DirectoryLocation>> zip64 =
+        readZip64Location(source, tail.value(), endRecordOffset);
     if (!zip64)
         return zip64.error();
     if (zip64.value())
@@ -300,8 +299,7 @@ struct LoadedDirectory {
 
 bool startsWithCentralHeader(QByteArrayView bytes)
 {
-    return bytes.size() >= 4
-        && qFromLittleEndian<quint32>(bytes.data()) == CentralHeaderSignature;
+    return bytes.size() >= 4 && qFromLittleEndian<quint32>(bytes.data()) == CentralHeaderSignature;
 }
 
 Result<LoadedDirectory> loadDirectory(ByteSource &source, const DirectoryLocation &location,
@@ -318,8 +316,7 @@ Result<LoadedDirectory> loadDirectory(ByteSource &source, const DirectoryLocatio
                 .arg(location.bytes)
                 .arg(config.maxDirectoryBytes));
     }
-    if (location.bytes > location.end
-        || location.entryCount > location.bytes / CentralHeaderBytes)
+    if (location.bytes > location.end || location.entryCount > location.bytes / CentralHeaderBytes)
         return corrupt(QStringLiteral("central directory size does not fit the archive"));
 
     LoadedDirectory loaded;
@@ -415,9 +412,9 @@ ExtraFields readExtraFields(CentralRecord &record)
             field.skip(1);
             const quint32 nameCrc = field.u32();
             const QByteArrayView utf8 = field.take(field.remaining());
-            const quint32 actualCrc
-                = quint32(::crc32(0, reinterpret_cast<const Bytef *>(record.rawName.data()),
-                                  uInt(record.rawName.size())));
+            const quint32 actualCrc =
+                quint32(::crc32(0, reinterpret_cast<const Bytef *>(record.rawName.data()),
+                                uInt(record.rawName.size())));
             // The CRC ties the field to this name; a tool that renamed the
             // entry without knowing the field leaves a stale one behind.
             if (version == 1 && field.ok() && nameCrc == actualCrc && isValidUtf8(utf8))
@@ -447,8 +444,7 @@ ExtraFields readExtraFields(CentralRecord &record)
 QDateTime dosDateTime(quint16 dosDate, quint16 dosTime)
 {
     constexpr int DosEpochYear = 1980;
-    const QDate date(((dosDate >> 9) & 0x7F) + DosEpochYear, (dosDate >> 5) & 0x0F,
-                     dosDate & 0x1F);
+    const QDate date(((dosDate >> 9) & 0x7F) + DosEpochYear, (dosDate >> 5) & 0x0F, dosDate & 0x1F);
     const QTime time((dosTime >> 11) & 0x1F, (dosTime >> 5) & 0x3F, (dosTime & 0x1F) * 2);
     return utcDateTime(date, time);
 }
@@ -562,8 +558,8 @@ Result<void> addEntry(CentralRecord record, qint64 baseOffset, ArchiveDirectory 
     entry.compressionMethod = methodName(record.method);
     entry.isEncrypted = extra.aesEncrypted || record.method == MethodAes
         || (record.flags & (FlagEncrypted | FlagStrongEncryption | FlagMaskedHeaders));
-    entry.hasCheapRandomAccess
-        = !entry.isDirectory && !entry.isEncrypted && record.method == MethodStored;
+    entry.hasCheapRandomAccess =
+        !entry.isDirectory && !entry.isEncrypted && record.method == MethodStored;
 
     EntryRecord internal;
     internal.zipMethod = record.method;
@@ -597,8 +593,7 @@ Result<qint64> locateEntryData(ByteSource &source, const EntryRecord &record,
     if (flags & (FlagEncrypted | FlagStrongEncryption))
         return makeError(ErrorCode::PermissionDenied, QStringLiteral("Entry is encrypted"));
 
-    const qint64 dataOffset
-        = record.localHeaderOffset + LocalHeaderBytes + nameBytes + extraBytes;
+    const qint64 dataOffset = record.localHeaderOffset + LocalHeaderBytes + nameBytes + extraBytes;
     if (compressedBytes > source.size() || dataOffset > source.size() - compressedBytes)
         return corrupt(QStringLiteral("entry data extends past the end of the archive"));
     return dataOffset;
@@ -634,8 +629,8 @@ Result<ArchiveDirectory> readDirectory(ByteSource &source, const Config &config)
         Result<CentralRecord> record = readCentralRecord(reader);
         if (!record)
             return record.error();
-        if (const Result<void> added
-            = addEntry(std::move(record).value(), loaded->baseOffset, directory);
+        if (const Result<void> added =
+                addEntry(std::move(record).value(), loaded->baseOffset, directory);
             !added)
             return added.error();
     }
@@ -653,12 +648,12 @@ Result<std::unique_ptr<QIODevice>> openEntry(const std::shared_ptr<ByteSource> &
     const ArchiveEntry &entry = directory.entries.at(index);
     const EntryRecord &record = directory.records.at(size_t(index));
     if (entry.isEncrypted) {
-        return makeError(ErrorCode::PermissionDenied,
-                         QStringLiteral("Entry is encrypted; encrypted archives are not supported"));
+        return makeError(
+            ErrorCode::PermissionDenied,
+            QStringLiteral("Entry is encrypted; encrypted archives are not supported"));
     }
 
-    const Result<qint64> dataOffset
-        = locateEntryData(*source, record, entry.compressedSizeBytes);
+    const Result<qint64> dataOffset = locateEntryData(*source, record, entry.compressedSizeBytes);
     if (!dataOffset)
         return dataOffset.error();
 
@@ -669,16 +664,15 @@ Result<std::unique_ptr<QIODevice>> openEntry(const std::shared_ptr<ByteSource> &
         return std::unique_ptr<QIODevice>(
             std::make_unique<SubrangeDevice>(source, dataOffset.value(), entry.sizeBytes));
     case MethodDeflate:
-        if (const Result<void> allowed
-            = checkDecodeLimits(entry.sizeBytes, entry.compressedSizeBytes, config);
+        if (const Result<void> allowed =
+                checkDecodeLimits(entry.sizeBytes, entry.compressedSizeBytes, config);
             !allowed)
             return allowed.error();
         return std::unique_ptr<QIODevice>(std::make_unique<DeflateDevice>(
             source, dataOffset.value(), entry.compressedSizeBytes, entry.sizeBytes, config));
     default:
-        return unsupported(
-            QStringLiteral("ZIP compression method '%1' is not supported")
-                .arg(entry.compressionMethod));
+        return unsupported(QStringLiteral("ZIP compression method '%1' is not supported")
+                               .arg(entry.compressionMethod));
     }
 }
 

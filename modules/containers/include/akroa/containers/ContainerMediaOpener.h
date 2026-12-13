@@ -84,9 +84,9 @@ private:
 
     const FileAccess &m_files;
     mutable QMutex m_mutex;
-    Config m_config;                                 // guarded by m_mutex
-    mutable std::vector<CachedDirectory> m_cache;    // guarded by m_mutex, most recent first
-    mutable CacheStatistics m_statistics;            // guarded by m_mutex
+    Config m_config;                              // guarded by m_mutex
+    mutable std::vector<CachedDirectory> m_cache; // guarded by m_mutex, most recent first
+    mutable CacheStatistics m_statistics;         // guarded by m_mutex
 };
 
 } // namespace akroa::containers

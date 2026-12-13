@@ -5,8 +5,7 @@
 
 namespace akroa::containers {
 
-SubrangeDevice::SubrangeDevice(std::shared_ptr<ByteSource> source, qint64 offset,
-                               qint64 sizeBytes)
+SubrangeDevice::SubrangeDevice(std::shared_ptr<ByteSource> source, qint64 offset, qint64 sizeBytes)
     : ArchiveEntryDevice(sizeBytes)
     , m_source(std::move(source))
     , m_offset(offset)

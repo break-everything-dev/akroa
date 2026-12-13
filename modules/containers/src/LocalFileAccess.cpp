@@ -61,8 +61,7 @@ Error openError(const QFile &file, const QFileInfo &info)
         return makeError(ErrorCode::NotFound, QStringLiteral("File does not exist"));
     if (file.error() == QFileDevice::PermissionsError || !info.isReadable())
         return makeError(ErrorCode::PermissionDenied, QStringLiteral("File is not readable"));
-    return makeError(ErrorCode::Io,
-                     QStringLiteral("Cannot open file: %1").arg(file.errorString()));
+    return makeError(ErrorCode::Io, QStringLiteral("Cannot open file: %1").arg(file.errorString()));
 }
 
 } // namespace

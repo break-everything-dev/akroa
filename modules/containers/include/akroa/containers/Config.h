@@ -32,6 +32,13 @@ struct Config {
     /// RESERVED, not used yet. Upper bound for all scratch files together.
     qint64 scratchCapBytes = 2 * GibiByte;
 
+    /// 7z, RAR, tar: a backward seek to data no longer kept in memory
+    /// decodes the entry again from the start when that costs at most this
+    /// many decoded bytes (the target position plus, except in a plain tar,
+    /// the declared size of everything stored before the entry). 0: such a
+    /// seek fails with ErrorCode::Unsupported.
+    qint64 maxRedecodeBytes = 256 * MebiByte;
+
     /// Wanted distance, in uncompressed bytes, between two access points of
     /// a deflated ZIP entry's seek index. A seek decodes at most about this
     /// much. Grows automatically for entries so large that the index would

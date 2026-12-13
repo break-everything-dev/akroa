@@ -36,8 +36,8 @@ private Q_SLOTS:
 
     void cleanupTestCase()
     {
-        const QStringList differences
-            = m_before.differencesTo(test::TreeSnapshot::take(test::mediaDir()));
+        const QStringList differences =
+            m_before.differencesTo(test::TreeSnapshot::take(test::mediaDir()));
         QVERIFY2(differences.isEmpty(), qPrintable(differences.join(QLatin1Char('\n'))));
     }
 
@@ -161,9 +161,8 @@ private Q_SLOTS:
         const auto plain = opener.open(MediaLocator::fromUrl(stream));
         QVERIFY(!plain.ok());
         QCOMPARE(plain.error().code, ErrorCode::Unsupported);
-        const auto inside = opener.open(
-            MediaLocator::archiveEntry(QUrl(QStringLiteral("https://example.org/a.zip")),
-                                       QStringLiteral("01.mp3")));
+        const auto inside = opener.open(MediaLocator::archiveEntry(
+            QUrl(QStringLiteral("https://example.org/a.zip")), QStringLiteral("01.mp3")));
         QVERIFY(!inside.ok());
         QCOMPARE(inside.error().code, ErrorCode::Unsupported);
     }
@@ -184,10 +183,9 @@ private Q_SLOTS:
                      .error()
                      .code,
                  ErrorCode::NotFound);
-        QCOMPARE(opener.open(MediaLocator::archiveEntry(zip, QStringLiteral("nope.mp3")))
-                     .error()
-                     .code,
-                 ErrorCode::NotFound);
+        QCOMPARE(
+            opener.open(MediaLocator::archiveEntry(zip, QStringLiteral("nope.mp3"))).error().code,
+            ErrorCode::NotFound);
         QCOMPARE(opener
                      .open(MediaLocator::archiveEntry(
                          QUrl::fromLocalFile(test::archivePath(QStringLiteral("corrupt.zip"))),
