@@ -19,6 +19,30 @@ enum class MetadataSource {
     Inferred,     ///< Heuristics of last resort.
 };
 
+/// How strongly a source's value is trusted: higher replaces lower, equal may
+/// replace equal (OB-16). User is the strongest, Inferred the weakest. The one
+/// definition shared by `metadata` and `storage`.
+[[nodiscard]] constexpr int strength(MetadataSource source) noexcept
+{
+    switch (source) {
+    case MetadataSource::User:
+        return 7;
+    case MetadataSource::Sidecar:
+        return 6;
+    case MetadataSource::Catalog:
+        return 5;
+    case MetadataSource::EmbeddedTags:
+        return 4;
+    case MetadataSource::OnlineLookup:
+        return 3;
+    case MetadataSource::Path:
+        return 2;
+    case MetadataSource::Inferred:
+        return 1;
+    }
+    return 0;
+}
+
 /// Names of the metadata fields that carry provenance. Keep in sync with the
 /// storage schema and the metadata merger.
 namespace field {

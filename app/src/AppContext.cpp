@@ -2,19 +2,26 @@
 #include "AppContext.h"
 
 #include "AppBackend.h"
+#include "CatalogBackend.h"
 #include "ConfigMapping.h"
+#include "DownloadsBackend.h"
 #include "LibraryBackend.h"
 #include "Logging.h"
+#include "ModuleLibraryScanner.h"
 #include "PlaceholderBackends.h"
 #include "PlayerBackend.h"
 #include "SettingsBackend.h"
 #include "SettingsStore.h"
-#include "SimpleLibraryScanner.h"
 
+#include <dogear/catalog/DownloadManager.h>
+#include <dogear/catalog/LibriVoxProvider.h>
+#include <dogear/catalog/LinkResolver.h>
+#include <dogear/catalog/NetworkHttpClient.h>
 #include <dogear/containers/CompositeFileAccess.h>
 #include <dogear/containers/ContainerMediaOpener.h>
 #include <dogear/containers/LocalFileAccess.h>
 #include <dogear/core/ports/MediaSession.h>
+#include <dogear/library/CoverStore.h>
 #include <dogear/playback/PlayerController.h>
 #include <dogear/playback/ProgressTracker.h>
 #include <dogear/playback/QtMultimediaEngine.h>
@@ -54,6 +61,10 @@ AppContext::~AppContext()
     // then what playback and the scanner use.
     m_downloads.reset();
     m_catalog.reset();
+    m_downloadManager.reset();
+    m_links.reset();
+    m_libriVox.reset();
+    m_http.reset();
     m_recommendations.reset();
     m_playerBackend.reset();
     m_libraryBackend.reset();
@@ -96,6 +107,8 @@ Result<void> AppContext::init(Options &options)
     if (auto opened = openDatabase(); !opened)
         return opened;
     createModules();
+    createCatalog(options);
+    ensureDownloadsRoot();
     s_current = this;
     createBackends();
     wire();
@@ -142,8 +155,11 @@ void AppContext::createModules()
     m_tracker = std::make_unique<playback::ProgressTracker>(*m_progress, m_clock);
     m_player = std::make_unique<playback::PlayerController>(*m_engine, *m_tracker, m_clock);
     applySettings(u"playback/"_s);
-    m_scanner = std::make_unique<SimpleLibraryScanner>(*m_files, *m_database, m_clock,
-                                                       containers::Config{});
+    library::LibraryConfig libraryConfig;
+    libraryConfig.coverDirectory = coversDirectory();
+    m_covers = std::make_unique<library::CoverStore>(*m_files, *m_database, libraryConfig);
+    m_scanner = std::make_unique<ModuleLibraryScanner>(*m_files, *m_database, *m_covers,
+                                                       libraryConfig, m_clock);
 }
 
 void AppContext::createBackends()
@@ -153,7 +169,7 @@ void AppContext::createBackends()
     m_playerBackend = std::make_unique<PlayerBackend>(*this);
     m_libraryBackend = std::make_unique<LibraryBackend>(*this);
     m_recommendations = std::make_unique<RecommendationsBackend>();
-    m_catalog = std::make_unique<CatalogBackend>();
+    m_catalog = std::make_unique<CatalogBackend>(*this);
     m_downloads = std::make_unique<DownloadsBackend>(*this);
 }
 
@@ -194,13 +210,69 @@ void AppContext::wire()
             &AppContext::notifyLibraryChanged);
     connect(m_scanner.get(), &LibraryScanner::libraryChanged, this,
             &AppContext::notifyLibraryChanged);
+    connect(m_scanner.get(), &LibraryScanner::finished, this, [this](const ScanSummary &s) {
+        if (s.cancelled)
+            return;
+        // Idle moment: drop cover files no book uses any more.
+        if (auto collected = m_covers->collectGarbage(m_clock.nowUtc()); !collected)
+            qCWarning(lcApp) << "Cover clean-up failed:" << collected.error();
+    });
     m_changeTimer.setSingleShot(true);
     m_changeTimer.setInterval(ChangeCoalesceMs);
     connect(&m_changeTimer, &QTimer::timeout, this, &AppContext::libraryChanged);
 }
 
+void AppContext::createCatalog(Options &options)
+{
+    m_http =
+        options.http ? std::move(options.http) : std::make_unique<catalog::NetworkHttpClient>();
+    catalog::LibriVoxConfig libriVoxConfig;
+    if (options.libriVoxRequestIntervalMs >= 0)
+        libriVoxConfig.minRequestIntervalMs = options.libriVoxRequestIntervalMs;
+    m_libriVox = std::make_unique<catalog::LibriVoxProvider>(*m_http, libriVoxConfig);
+    m_links = std::make_unique<catalog::LinkResolver>(*m_http, linkResolverConfigFrom(*m_settings));
+    catalog::DownloadConfig config;
+    config.directory = QUrl::fromLocalFile(downloadsDirectory()); // ADR-017: persistent
+    config.maxConcurrent = downloadConcurrency(*m_settings);
+    config.budgetBytes = downloadBudgetBytes(*m_settings);
+    config.allowedNow = [this]() { return downloadsAllowedNow(*m_settings); };
+    QDir().mkpath(downloadsDirectory());
+    m_downloadManager =
+        std::make_unique<catalog::DownloadManager>(*m_http, m_clock, std::move(config));
+    if (auto restored = m_downloadManager->restore(); !restored)
+        qCWarning(lcApp) << "The download queue could not be restored:" << restored.error();
+}
+
+void AppContext::ensureDownloadsRoot()
+{
+    const QUrl url = QUrl::fromLocalFile(downloadsDirectory());
+    if (const auto known = m_roots->findByUrl(url); known && known.value()) {
+        m_downloadsRoot = known.value()->id;
+        return;
+    }
+    LibraryRoot root;
+    root.url = url;
+    root.displayName = tr("Downloads");
+    root.managedDownloads = true;
+    if (auto added = m_roots->add(root))
+        m_downloadsRoot = added.value().id;
+    else
+        qCWarning(lcApp) << "The downloads folder could not be registered:" << added.error();
+}
+
+QString AppContext::downloadsDirectory() const
+{
+    return QDir(m_dataDirectory).filePath(u"downloads"_s);
+}
+
 void AppContext::applySettings(const QString &key)
 {
+    if (affectsCatalog(key) && m_downloadManager) {
+        m_downloadManager->setBudgetBytes(downloadBudgetBytes(*m_settings));
+        m_downloadManager->setMaxConcurrent(downloadConcurrency(*m_settings));
+        m_downloadManager->reschedule();
+        m_links->setConfig(linkResolverConfigFrom(*m_settings));
+    }
     if (!affectsPlayback(key))
         return;
     const playback::PlaybackConfig config = playbackConfigFrom(*m_settings);
