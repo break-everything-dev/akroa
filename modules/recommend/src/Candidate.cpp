@@ -31,8 +31,8 @@ Candidate candidateFromBook(const Book &book)
     candidate.aliases = aliasKeys(book.externalIds);
     candidate.bookId = book.id;
     candidate.features = extractFeatures(book);
-    candidate.downloaded = book.sourceKind != BookSourceKind::Stream
-        && book.availability == Availability::Present;
+    candidate.downloaded =
+        book.sourceKind != BookSourceKind::Stream && book.availability == Availability::Present;
     return candidate;
 }
 

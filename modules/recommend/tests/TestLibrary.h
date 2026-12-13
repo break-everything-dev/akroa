@@ -115,8 +115,8 @@ inline QList<Candidate> austen()
     return {
         book(QStringLiteral("austen-sense"), QStringLiteral("Sense and Sensibility"), author,
              Romance, 1811, 12.5),
-        book(QStringLiteral("austen-pride"), QStringLiteral("Pride and Prejudice"), author,
-             Romance, 1813, 11.5),
+        book(QStringLiteral("austen-pride"), QStringLiteral("Pride and Prejudice"), author, Romance,
+             1813, 11.5),
         book(QStringLiteral("austen-mansfield"), QStringLiteral("Mansfield Park"), author, Romance,
              1814, 15.0),
         book(QStringLiteral("austen-emma"), QStringLiteral("Emma"), author, Romance, 1815, 14.5),
@@ -169,53 +169,46 @@ inline QList<Candidate> seriesBooks(const QString &keyPrefix, const QString &ser
 
 inline QList<Candidate> holmes()
 {
-    return seriesBooks(QStringLiteral("holmes"), QStringLiteral("Sherlock Holmes"),
-                       QStringLiteral("Arthur Conan Doyle"), Mystery,
-                       {
-                           {QStringLiteral("1"), QStringLiteral("A Study in Scarlet"), 1887, 4.5},
-                           {QStringLiteral("2"), QStringLiteral("The Sign of the Four"), 1890, 4.3},
-                           {QStringLiteral("3"),
-                            QStringLiteral("The Adventures of Sherlock Holmes"), 1892, 11.0},
-                           {QStringLiteral("4"), QStringLiteral("The Memoirs of Sherlock Holmes"),
-                            1894, 8.5},
-                           {QStringLiteral("5"), QStringLiteral("The Hound of the Baskervilles"),
-                            1902, 6.5},
-                           {QStringLiteral("6"), QStringLiteral("The Return of Sherlock Holmes"),
-                            1905, 11.5},
-                       });
+    return seriesBooks(
+        QStringLiteral("holmes"), QStringLiteral("Sherlock Holmes"),
+        QStringLiteral("Arthur Conan Doyle"), Mystery,
+        {
+            {QStringLiteral("1"), QStringLiteral("A Study in Scarlet"), 1887, 4.5},
+            {QStringLiteral("2"), QStringLiteral("The Sign of the Four"), 1890, 4.3},
+            {QStringLiteral("3"), QStringLiteral("The Adventures of Sherlock Holmes"), 1892, 11.0},
+            {QStringLiteral("4"), QStringLiteral("The Memoirs of Sherlock Holmes"), 1894, 8.5},
+            {QStringLiteral("5"), QStringLiteral("The Hound of the Baskervilles"), 1902, 6.5},
+            {QStringLiteral("6"), QStringLiteral("The Return of Sherlock Holmes"), 1905, 11.5},
+        });
 }
 
 inline QList<Candidate> anne()
 {
-    return seriesBooks(QStringLiteral("anne"), QStringLiteral("Anne of Green Gables"),
-                       QStringLiteral("L. M. Montgomery"), Children,
-                       {
-                           {QStringLiteral("1"), QStringLiteral("Anne of Green Gables"), 1908, 9.5},
-                           {QStringLiteral("2"), QStringLiteral("Anne of Avonlea"), 1909, 8.5},
-                           {QStringLiteral("3"), QStringLiteral("Anne of the Island"), 1915, 7.5},
-                           {QStringLiteral("4"), QStringLiteral("Anne of Windy Poplars"), 1936,
-                            9.0},
-                           {QStringLiteral("5"), QStringLiteral("Anne's House of Dreams"), 1917,
-                            8.0},
-                           {QStringLiteral("6"), QStringLiteral("Anne of Ingleside"), 1939, 9.5},
-                           {QStringLiteral("7"), QStringLiteral("Rainbow Valley"), 1919, 7.5},
-                       });
+    return seriesBooks(
+        QStringLiteral("anne"), QStringLiteral("Anne of Green Gables"),
+        QStringLiteral("L. M. Montgomery"), Children,
+        {
+            {QStringLiteral("1"), QStringLiteral("Anne of Green Gables"), 1908, 9.5},
+            {QStringLiteral("2"), QStringLiteral("Anne of Avonlea"), 1909, 8.5},
+            {QStringLiteral("3"), QStringLiteral("Anne of the Island"), 1915, 7.5},
+            {QStringLiteral("4"), QStringLiteral("Anne of Windy Poplars"), 1936, 9.0},
+            {QStringLiteral("5"), QStringLiteral("Anne's House of Dreams"), 1917, 8.0},
+            {QStringLiteral("6"), QStringLiteral("Anne of Ingleside"), 1939, 9.5},
+            {QStringLiteral("7"), QStringLiteral("Rainbow Valley"), 1919, 7.5},
+        });
 }
 
 inline QList<Candidate> oz()
 {
-    return seriesBooks(QStringLiteral("oz"), QStringLiteral("Oz"), QStringLiteral("L. Frank Baum"),
-                       Fantasy,
-                       {
-                           {QStringLiteral("1"), QStringLiteral("The Wonderful Wizard of Oz"), 1900,
-                            3.9},
-                           {QStringLiteral("2"), QStringLiteral("The Marvelous Land of Oz"), 1904,
-                            4.5},
-                           {QStringLiteral("3"), QStringLiteral("Ozma of Oz"), 1907, 4.0},
-                           {QStringLiteral("4"), QStringLiteral("Dorothy and the Wizard in Oz"),
-                            1908, 4.2},
-                           {QStringLiteral("5"), QStringLiteral("The Road to Oz"), 1909, 4.1},
-                       });
+    return seriesBooks(
+        QStringLiteral("oz"), QStringLiteral("Oz"), QStringLiteral("L. Frank Baum"), Fantasy,
+        {
+            {QStringLiteral("1"), QStringLiteral("The Wonderful Wizard of Oz"), 1900, 3.9},
+            {QStringLiteral("2"), QStringLiteral("The Marvelous Land of Oz"), 1904, 4.5},
+            {QStringLiteral("3"), QStringLiteral("Ozma of Oz"), 1907, 4.0},
+            {QStringLiteral("4"), QStringLiteral("Dorothy and the Wizard in Oz"), 1908, 4.2},
+            {QStringLiteral("5"), QStringLiteral("The Road to Oz"), 1909, 4.1},
+        });
 }
 
 /// Everything above in one catalogue.

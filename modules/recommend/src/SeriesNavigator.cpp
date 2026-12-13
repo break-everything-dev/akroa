@@ -86,7 +86,8 @@ bool isPreferred(const Entry &left, const Entry &right)
         return leftInProgress;
     if (left.book->downloaded != right.book->downloaded)
         return left.book->downloaded;
-    const double leftSpan = left.sequence.isValid() ? left.sequence.last - left.sequence.first : 0.0;
+    const double leftSpan =
+        left.sequence.isValid() ? left.sequence.last - left.sequence.first : 0.0;
     const double rightSpan =
         right.sequence.isValid() ? right.sequence.last - right.sequence.first : 0.0;
     if (leftSpan != rightSpan)
@@ -325,8 +326,8 @@ void navigateByEstimate(SeriesNavigation &navigation, const QList<Entry> &entrie
             navigation.nextUnfinishedKey = stop.preferred->book->key;
     }
 
-    navigation.basis =
-        stops.at(currentIndex).year > 0 ? SeriesOrderBasis::PublicationYear : SeriesOrderBasis::Title;
+    navigation.basis = stops.at(currentIndex).year > 0 ? SeriesOrderBasis::PublicationYear
+                                                       : SeriesOrderBasis::Title;
     navigation.confidence = SeriesConfidence::Low;
     navigation.position = static_cast<int>(currentIndex) + 1;
     navigation.knownCount = static_cast<int>(stops.size());
@@ -370,7 +371,8 @@ SeriesSequence SeriesSequence::parse(const QString &text)
 {
     // Optional words, a number, and optionally a range end: "Book 1 - 3".
     static const QRegularExpression pattern(
-        QStringLiteral(R"(^\D*?(\d+(?:[.,]\d+)?)(?:\s*(?:[-\x{2013}\x{2014}]|to)\s*(\d+(?:[.,]\d+)?))?)"),
+        QStringLiteral(
+            R"(^\D*?(\d+(?:[.,]\d+)?)(?:\s*(?:[-\x{2013}\x{2014}]|to)\s*(\d+(?:[.,]\d+)?))?)"),
         QRegularExpression::CaseInsensitiveOption);
 
     const auto toNumber = [](QString digits) {
@@ -450,9 +452,9 @@ QList<SeriesNavigation> SeriesNavigator::navigate(const SeriesBook &current,
             navigateByEstimate(navigation, entries);
 
         navigation.isLastKnown = navigation.nextKey.isEmpty();
-        navigation.endOfBookAction = endOfBookAction(!navigation.nextKey.isEmpty(),
-                                                     navigation.confidence, state,
-                                                     &navigation.endOfBookReason);
+        navigation.endOfBookAction =
+            endOfBookAction(!navigation.nextKey.isEmpty(), navigation.confidence, state,
+                            &navigation.endOfBookReason);
         navigations.append(navigation);
     }
 

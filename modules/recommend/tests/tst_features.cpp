@@ -21,7 +21,8 @@ private Q_SLOTS:
                  normalizedKey(QStringLiteral("l.m.  MONTGOMERY")));
         QCOMPARE(normalizedKey(QStringLiteral("Charlotte Brontë")),
                  normalizedKey(QStringLiteral("Charlotte Bronte")));
-        QCOMPARE(normalizedKey(QStringLiteral("Science-Fiction")), QStringLiteral("sciencefiction"));
+        QCOMPARE(normalizedKey(QStringLiteral("Science-Fiction")),
+                 QStringLiteral("sciencefiction"));
         QVERIFY(normalizedKey(QStringLiteral(" - ")).isEmpty());
         QVERIFY(normalizedKey(QStringLiteral("Jane Austen"))
                 != normalizedKey(QStringLiteral("Jane Eyre")));
@@ -92,7 +93,8 @@ private Q_SLOTS:
 
         const FeatureSet set = featureSet(features);
         QCOMPARE(set.of(FeatureDimension::Author).size(), 1);
-        QCOMPARE(set.of(FeatureDimension::Author).constFirst().label, QStringLiteral("Jane Austen"));
+        QCOMPARE(set.of(FeatureDimension::Author).constFirst().label,
+                 QStringLiteral("Jane Austen"));
         QCOMPARE(set.of(FeatureDimension::Genre).size(), 2);
         QCOMPARE(set.of(FeatureDimension::Genre).at(0).key, QStringLiteral("classics"));
         QCOMPARE(set.of(FeatureDimension::Genre).at(1).key, QStringLiteral("romance"));

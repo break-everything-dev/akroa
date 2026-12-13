@@ -33,14 +33,13 @@ constexpr std::array<DimensionName, FeatureDimensionCount> DimensionNames = {{
 
 void sortUnique(QList<FeatureValue> &values)
 {
-    std::sort(values.begin(), values.end(), [](const FeatureValue &left, const FeatureValue &right) {
-        return left.key != right.key ? left.key < right.key : left.label < right.label;
-    });
-    const auto last =
-        std::unique(values.begin(), values.end(),
-                    [](const FeatureValue &left, const FeatureValue &right) {
-                        return left.key == right.key;
-                    });
+    std::sort(values.begin(), values.end(),
+              [](const FeatureValue &left, const FeatureValue &right) {
+                  return left.key != right.key ? left.key < right.key : left.label < right.label;
+              });
+    const auto last = std::unique(
+        values.begin(), values.end(),
+        [](const FeatureValue &left, const FeatureValue &right) { return left.key == right.key; });
     values.erase(last, values.end());
 }
 
