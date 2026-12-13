@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
-# Continuous integration. Linux against the Qt 6.4 floor (Ubuntu 24.04
-# packages) runs today; Windows, Android and the release-Qt job are added
-# when their platform code lands (see docs/STATUS.md).
+# Continuous integration (docs/BUILDING.md):
+#   linux-qt-floor     Ubuntu 24.04's Qt 6.4 + system libraries, ASan/UBSan, format
+#   linux-release-qt   Qt 6.12 + pinned libraries, tests, AppImage
+#   windows            MSVC + Qt 6.12 + pinned libraries, tests, windeployqt folder
+#   android            Qt 6.12 for arm64-v8a, debug-signed APK
 name: CI
 
 on:
@@ -12,6 +14,9 @@ on:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  QT_VERSION: '6.12.1'
 
 jobs:
   linux-qt-floor:
@@ -49,3 +54,203 @@ jobs:
       - name: Formatting
         run: |
           git ls-files '*.cpp' '*.h' | xargs clang-format --dry-run --Werror
+
+  linux-release-qt:
+    name: Linux · Qt 6.12 · Release + AppImage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtmultimedia
+          cache: true
+
+      - name: Install build tools and the libraries Qt's plugins load
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build zlib1g-dev libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libegl1 libfontconfig1 libpulse0
+
+      - uses: actions/cache@v4
+        with:
+          path: .deps-cache
+          key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/DogearDependencies.cmake') }}
+
+      - name: Configure (pinned TagLib/libarchive)
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DDOGEAR_USE_SYSTEM_DEPS=OFF -DDOGEAR_DEPS_DOWNLOAD_DIR=.deps-cache
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test (no audio device on the runner, so no multimedia tests)
+        run: ctest --test-dir build --output-on-failure -LE 'network|multimedia' -j4
+
+      - name: AppImage (linuxdeploy + Qt plugin)
+        run: |
+          set -eu
+          mkdir -p ../tools && cd ../tools
+          for tool in linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \
+                      linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage; do
+            wget -q "https://github.com/linuxdeploy/$tool"
+          done
+          chmod +x ./*.AppImage
+          cd "$GITHUB_WORKSPACE"
+          id=io.github.break_everything_dev.dogear
+          mkdir -p ../icon && cp packaging/icons/dogear.svg "../icon/$id.svg"
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export QML_SOURCES_PATHS="$PWD/ui/Dogear"
+          export LD_LIBRARY_PATH="$QT_ROOT_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export OUTPUT=Dogear-x86_64.AppImage
+          ../tools/linuxdeploy-x86_64.AppImage --appdir AppDir \
+            --executable build/app/dogear \
+            --desktop-file "packaging/linux/$id.desktop" --icon-file "../icon/$id.svg" \
+            --plugin qt --output appimage
+          echo "Multimedia plugins and FFmpeg in the AppImage:"
+          find AppDir -path '*plugins/multimedia/*' -o -name 'libav*' -o -name 'libsw*' | sort
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dogear-linux-x86_64-appimage
+          path: Dogear-x86_64.AppImage
+          if-no-files-found: error
+
+  windows:
+    name: Windows · MSVC · Qt 6.12 · Release
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtmultimedia
+          cache: true
+
+      - uses: actions/cache@v4
+        with:
+          path: .deps-cache
+          key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/DogearDependencies.cmake') }}
+
+      - name: Configure (pinned TagLib/libarchive/zlib)
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDOGEAR_DEPS_DOWNLOAD_DIR=.deps-cache
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test (no multimedia tests)
+        run: ctest --test-dir build --output-on-failure -LE "network|multimedia" -j4
+
+      - name: Deploy with windeployqt
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/Dogear | Out-Null
+          Copy-Item build/app/dogear.exe dist/Dogear/
+          windeployqt --release --qmldir ui/Dogear dist/Dogear/dogear.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Output "Multimedia plugins and FFmpeg in the folder:"
+          Get-ChildItem -Recurse dist/Dogear -Include *multimedia*,av*.dll,sw*.dll | ForEach-Object { $_.FullName }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dogear-windows-x64
+          path: dist/Dogear
+          if-no-files-found: error
+
+  android:
+    name: Android · Qt 6.12 · arm64-v8a APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ANDROID_NDK_VERSION: '30.0.16248370'   # the NDK Qt 6.12 is built with (ADR-023)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK platform and NDK
+        run: |
+          set -eu
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" --install "platforms;android-37" > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
+          if "$sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" > ndk.log 2>&1; then
+            echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          else
+            tail -5 ndk.log
+            echo "::warning::NDK $ANDROID_NDK_VERSION unavailable, using $ANDROID_NDK_LATEST_HOME"
+            echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          fi
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: android
+          arch: android_arm64_v8a
+          modules: qtmultimedia
+          cache: true
+
+      - uses: actions/cache@v4
+        with:
+          path: .deps-cache
+          key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/DogearDependencies.cmake') }}
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ env.QT_VERSION }}-${{ hashFiles('android/**') }}
+          restore-keys: gradle-${{ env.QT_VERSION }}-
+
+      - name: Configure
+        run: |
+          set -eu
+          host="${QT_HOST_PATH:-$(dirname "$QT_ROOT_DIR")/gcc_64}"
+          echo "Target Qt: $QT_ROOT_DIR  host Qt: $host  NDK: $ANDROID_NDK_ROOT"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="$host" \
+            -DANDROID_SDK_ROOT="$ANDROID_HOME" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
+            -DQT_ANDROID_DEPLOYMENT_TYPE=Debug \
+            -DDOGEAR_BUILD_TESTS=OFF -DDOGEAR_DEPS_DOWNLOAD_DIR=.deps-cache
+
+      - name: Build the APK (debug-signed; release signing needs secrets, TODO)
+        run: cmake --build build --target dogear_make_apk
+
+      - name: Collect the APK
+        run: |
+          set -eu
+          find build -name '*.apk'
+          apk=$(find build -name '*.apk' | head -n 1)
+          cp "$apk" dogear-android-arm64-v8a.apk
+          echo "Native libraries in the APK:"
+          unzip -l dogear-android-arm64-v8a.apk 'lib/*' | awk 'NR>3 {print $4}' | sed '/^$/d'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dogear-android-arm64-v8a-apk
+          path: dogear-android-arm64-v8a.apk
+          if-no-files-found: error
