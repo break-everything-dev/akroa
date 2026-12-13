@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <dogear/catalog/LinkResolver.h>
 #include <dogear/playback/PlaybackConfig.h>
 
 #include <QString>
@@ -16,5 +17,16 @@ class SettingsStore;
 
 /// Whether a change of @p key can change playbackConfigFrom().
 [[nodiscard]] bool affectsPlayback(const QString &key);
+
+/// Download budget in bytes (`downloads/storageBudgetGb`).
+[[nodiscard]] qint64 downloadBudgetBytes(const SettingsStore &settings);
+[[nodiscard]] int downloadConcurrency(const SettingsStore &settings);
+/// Whether downloads may run now. Desktop connections count as unmetered,
+/// so `downloads/wifiOnly` does not stop them there; offline mode does.
+[[nodiscard]] bool downloadsAllowedNow(const SettingsStore &settings);
+/// Third-party link lookups only with the listener's consent (ADR-018).
+[[nodiscard]] catalog::LinkResolverConfig linkResolverConfigFrom(const SettingsStore &settings);
+/// Whether a change of @p key can change any of the catalogue settings above.
+[[nodiscard]] bool affectsCatalog(const QString &key);
 
 } // namespace dogear::app

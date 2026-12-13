@@ -52,6 +52,12 @@ TrackPosition BookTimeline::toTrackPosition(qint64 globalMs) const
 
     const qint64 clamped = std::clamp<qint64>(globalMs, 0, m_total);
     if (clamped >= m_total) {
+        // Tracks of unknown duration after all known content start at the
+        // end: the first of them is where listening goes on.
+        for (int i = 0; i < trackCount(); ++i) {
+            if (m_durations.at(i) <= 0 && m_starts.at(i) >= m_total)
+                return TrackPosition{i, 0};
+        }
         const int last = trackCount() - 1;
         return TrackPosition{last, m_durations.at(last)};
     }
@@ -74,13 +80,19 @@ qint64 BookTimeline::toGlobalMs(TrackPosition position) const
 
 qint64 BookTimeline::resolve(const Progress &progress, const QStringList &trackFingerprints) const
 {
+    return toGlobalMs(resolvePosition(progress, trackFingerprints));
+}
+
+TrackPosition BookTimeline::resolvePosition(const Progress &progress,
+                                            const QStringList &trackFingerprints) const
+{
     if (isEmpty())
-        return 0;
+        return {};
 
     if (!progress.trackFingerprint.isEmpty()) {
         const qsizetype found = trackFingerprints.indexOf(progress.trackFingerprint);
         if (found >= 0 && found < trackCount())
-            return toGlobalMs(static_cast<int>(found), progress.trackPositionMs);
+            return keptOffset(static_cast<int>(found), progress.trackPositionMs);
     }
 
     const bool pairInRange = progress.trackIndex >= 0 && progress.trackIndex < trackCount()
@@ -89,10 +101,24 @@ qint64 BookTimeline::resolve(const Progress &progress, const QStringList &trackF
     if (pairInRange) {
         const qint64 fromPair = toGlobalMs(progress.trackIndex, progress.trackPositionMs);
         if (std::abs(fromPair - progress.positionMs) <= AgreementToleranceMs)
-            return fromPair;
+            return keptOffset(progress.trackIndex, progress.trackPositionMs);
     }
+    // A track of unknown length cannot be checked against the global
+    // position; trust the stored pair rather than land in another track.
+    const bool fileUnchecked = progress.trackFingerprint.isEmpty() || trackFingerprints.isEmpty();
+    if (fileUnchecked && progress.trackIndex >= 0 && progress.trackIndex < trackCount()
+        && m_durations.at(progress.trackIndex) <= 0 && progress.trackPositionMs >= 0)
+        return TrackPosition{progress.trackIndex, progress.trackPositionMs};
 
-    return std::clamp<qint64>(progress.positionMs, 0, m_total);
+    return toTrackPosition(std::clamp<qint64>(progress.positionMs, 0, m_total));
+}
+
+TrackPosition BookTimeline::keptOffset(int trackIndex, qint64 offsetMs) const
+{
+    const qint64 duration = m_durations.at(trackIndex);
+    if (duration <= 0)
+        return TrackPosition{trackIndex, std::max<qint64>(0, offsetMs)};
+    return TrackPosition{trackIndex, std::clamp<qint64>(offsetMs, 0, duration)};
 }
 
 QList<Chapter> BookTimeline::chaptersFromTracks(const QList<Track> &tracks)

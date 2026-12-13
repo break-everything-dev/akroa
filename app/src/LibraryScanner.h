@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <dogear/core/Ids.h>
+
 #include <QList>
 #include <QMetaType>
 #include <QObject>
@@ -12,22 +14,20 @@ namespace dogear::app {
 struct ScanSummary {
     int rootsScanned = 0; ///< Reachable roots that were walked.
     int rootsOffline = 0; ///< Roots that could not be reached (ADR-019: not missing).
-    int booksSeen = 0;    ///< Distinct books found on reachable roots.
-    int added = 0;        ///< New records.
+    int booksSeen = 0;    ///< Books found on reachable roots.
+    int added = 0;        ///< New records (duplicates included).
     int relocated = 0;    ///< Known books found at another place or revived.
     int updated = 0;      ///< Known places whose files changed.
-    int duplicates = 0;   ///< Further copies of a book already seen in this scan.
+    int duplicates = 0;   ///< New records identical to a book that is still elsewhere.
     int newlyMissing = 0; ///< Books marked missing by this scan (OB-10).
-    int unreadable = 0;   ///< Archives or files that could not be read.
+    int unreadable = 0;   ///< Archives, folders or files that could not be read.
     bool cancelled = false;
 };
 
-/// Finds books under the library roots stored in the database and
-/// reconciles them with the stored records (ARCHITECTURE §5 "Scan").
-///
-/// The seam between the app and whoever scans: today SimpleLibraryScanner,
-/// later the `library` module. Implementations work off the GUI thread and
-/// emit every signal on the thread the scanner lives in.
+/// The app's seam to whoever scans the library roots stored in the
+/// database (ARCHITECTURE §5 "Scan"): ModuleLibraryScanner adapts the
+/// `library` module. Implementations work off the GUI thread and emit every
+/// signal on the thread the scanner lives in.
 class LibraryScanner : public QObject
 {
     Q_OBJECT
@@ -36,9 +36,10 @@ public:
     using QObject::QObject;
     ~LibraryScanner() override = default;
 
-    /// Scans every enabled root. A call while a scan runs is remembered and
-    /// runs once the current scan has finished.
-    virtual void start() = 0;
+    /// Scans @p roots (empty: every enabled root); @p force re-reads books
+    /// whose files look unchanged. A call while a scan runs is merged into
+    /// one more scan after it.
+    virtual void start(const QList<LibraryRootId> &roots = {}, bool force = false) = 0;
     /// Asks the running scan to stop soon; finished() still follows.
     virtual void cancel() = 0;
     [[nodiscard]] virtual bool isRunning() const = 0;
@@ -49,6 +50,8 @@ Q_SIGNALS:
     void progressed(double fraction, const QString &statusText);
     /// Book records were added or changed; may come often during a scan.
     void libraryChanged();
+    /// The books this scan found gone, as one batch for the OB-10 prompt.
+    void missingBooksFound(const QList<dogear::BookId> &books);
     void finished(const dogear::app::ScanSummary &summary);
 };
 

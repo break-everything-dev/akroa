@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <dogear/core/BookTimeline.h>
+#include <dogear/core/Metadata.h>
 
 #include <QTest>
 
@@ -111,6 +112,66 @@ private Q_SLOTS:
         QCOMPARE(timeline.toTrackPosition(1000), expected);
     }
 
+    void unknownDurationsStartAtTheFirstTrack()
+    {
+        // Nothing is known yet: 0:00 is the first track, not the end of the book.
+        const BookTimeline timeline(tracksWithDurations({0, 0, 0}));
+        const TrackPosition first{0, 0};
+        QCOMPARE(timeline.toTrackPosition(0), first);
+        QCOMPARE(timeline.resolve(Progress{}, fingerprintsOf(tracksWithDurations({0, 0, 0}))), 0);
+    }
+
+    void endOfKnownContentContinuesInTheFirstUnknownTrack()
+    {
+        const BookTimeline partly(tracksWithDurations({1000, 0, 0}));
+        const TrackPosition second{1, 0};
+        QCOMPARE(partly.toTrackPosition(1000), second);
+        QCOMPARE(partly.toTrackPosition(99999), second);
+        const BookTimeline known(tracksWithDurations({1000, 2000}));
+        const TrackPosition end{1, 2000};
+        QCOMPARE(known.toTrackPosition(3000), end);
+    }
+
+    void resolveKeepsTheOffsetInATrackOfUnknownDuration()
+    {
+        // 700 ms into the third file, whose length was never learned.
+        const QList<Track> tracks = tracksWithDurations({1000, 0, 0});
+        Progress progress;
+        progress.positionMs = 1700;
+        progress.trackIndex = 2;
+        progress.trackPositionMs = 700;
+        progress.trackFingerprint = QStringLiteral("fp2");
+        BookTimeline timeline(tracks);
+        const TrackPosition expected{2, 700};
+        QCOMPARE(timeline.resolvePosition(progress, fingerprintsOf(tracks)), expected);
+
+        // Once the durations are learned, the global position follows.
+        timeline.setTrackDuration(1, 2000);
+        timeline.setTrackDuration(2, 3000);
+        QCOMPARE(timeline.toGlobalMs(expected), 1000 + 2000 + 700);
+
+        // Without fingerprints the stored pair is trusted for an unknown track.
+        Progress paired = progress;
+        paired.trackFingerprint.clear();
+        paired.positionMs = 9999;
+        const BookTimeline unknown(tracks);
+        QCOMPARE(unknown.resolvePosition(paired), expected);
+    }
+
+    void resolvePositionAgreesWithResolveForKnownTracks()
+    {
+        const QList<Track> tracks = tracksWithDurations({1000, 2000, 3000});
+        Progress progress;
+        progress.positionMs = 1400;
+        progress.trackIndex = 1;
+        progress.trackPositionMs = 400;
+        progress.trackFingerprint = QStringLiteral("fp1");
+        const BookTimeline timeline(tracks);
+        const TrackPosition expected{1, 400};
+        QCOMPARE(timeline.resolvePosition(progress, fingerprintsOf(tracks)), expected);
+        QCOMPARE(timeline.toGlobalMs(expected), timeline.resolve(progress, fingerprintsOf(tracks)));
+    }
+
     void learningADurationShiftsLaterTracks()
     {
         BookTimeline timeline(tracksWithDurations({1000, 0, 3000}));
@@ -183,6 +244,18 @@ private Q_SLOTS:
         QCOMPARE(chapters.at(1).startMs, 1000);
         QCOMPARE(chapters.at(1).endMs, 3000);
         QCOMPARE(chapters.at(1).source, ChapterSource::FileBoundary);
+    }
+
+    void metadataStrengthFollowsTheDocumentedOrder()
+    {
+        // Lives here to avoid one more test executable for one function.
+        const QList<MetadataSource> weakestFirst = {
+            MetadataSource::Inferred,     MetadataSource::Path,    MetadataSource::OnlineLookup,
+            MetadataSource::EmbeddedTags, MetadataSource::Catalog, MetadataSource::Sidecar,
+            MetadataSource::User};
+        for (qsizetype i = 1; i < weakestFirst.size(); ++i)
+            QVERIFY(strength(weakestFirst.at(i)) > strength(weakestFirst.at(i - 1)));
+        static_assert(strength(MetadataSource::User) > strength(MetadataSource::Sidecar));
     }
 
     void chapterIndexAt()

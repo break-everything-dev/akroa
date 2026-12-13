@@ -56,8 +56,8 @@ class PlayerBackend : public QObject
     Q_PROPERTY(QString chapterTitle READ chapterTitle NOTIFY chapterChanged)
     Q_PROPERTY(double chapterPositionMs READ chapterPositionMs NOTIFY positionChanged)
     Q_PROPERTY(double chapterDurationMs READ chapterDurationMs NOTIFY chapterChanged)
-    Q_PROPERTY(dogear::app::RoleListModel *chapters READ chapters CONSTANT)
-    Q_PROPERTY(dogear::app::RoleListModel *bookmarks READ bookmarks CONSTANT)
+    Q_PROPERTY(QVariant chapters READ chaptersVariant CONSTANT)
+    Q_PROPERTY(QVariant bookmarks READ bookmarksVariant CONSTANT)
     Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
     Q_PROPERTY(double minSpeed READ minSpeed NOTIFY speedChanged)
     Q_PROPERTY(double maxSpeed READ maxSpeed NOTIFY speedChanged)
@@ -98,7 +98,15 @@ public:
     [[nodiscard]] double chapterPositionMs() const;
     [[nodiscard]] double chapterDurationMs() const;
     [[nodiscard]] RoleListModel *chapters() const { return m_chapters; }
+    [[nodiscard]] QVariant chaptersVariant() const
+    {
+        return QVariant::fromValue<QObject *>(chapters());
+    }
     [[nodiscard]] RoleListModel *bookmarks() const { return m_bookmarks; }
+    [[nodiscard]] QVariant bookmarksVariant() const
+    {
+        return QVariant::fromValue<QObject *>(bookmarks());
+    }
     [[nodiscard]] double speed() const;
     void setSpeed(double speed);
     [[nodiscard]] double minSpeed() const;

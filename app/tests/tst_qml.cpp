@@ -10,6 +10,8 @@
 #include "LibraryBackend.h"
 #include "LibraryScanner.h"
 
+#include <dogear/catalog/FakeHttpClient.h>
+
 #include <QDir>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -52,6 +54,7 @@ class QmlTest : public QObject
 private:
     QTemporaryDir m_dir;
     std::unique_ptr<AppContext> m_context;
+    dogear::catalog::FakeHttpClient *m_http = nullptr;
     int m_bookId = 0;
 
 private Q_SLOTS:
@@ -68,6 +71,9 @@ private Q_SLOTS:
         options.dataDirectory = m_dir.filePath(u"data"_s);
         options.settings =
             std::make_unique<QSettings>(m_dir.filePath(u"settings.ini"_s), QSettings::IniFormat);
+        auto http = std::make_unique<dogear::catalog::FakeHttpClient>(); // never the network
+        m_http = http.get();
+        options.http = std::move(http);
         auto created = AppContext::create(std::move(options));
         QVERIFY(created);
         m_context = std::move(created).value();
@@ -85,6 +91,23 @@ private Q_SLOTS:
     {
         qInstallMessageHandler(g_previousHandler);
         m_context.reset();
+    }
+
+    void localScreensMakeNoCatalogueRequests()
+    {
+        // ADR-018: the network is used only for what the listener asked for.
+        QCOMPARE(m_http->requests().size(), 0); // start-up and scan
+        QQmlApplicationEngine engine;
+        engine.addImportPath(u"qrc:/qt/qml"_s);
+        engine.load(QUrl(u"qrc:/qt/qml/Dogear/Ui/Main.qml"_s));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject *window = engine.rootObjects().constFirst();
+        for (const QString &route :
+             {u"home"_s, u"library"_s, u"book:%1"_s.arg(m_bookId), u"player"_s, u"settings"_s}) {
+            QMetaObject::invokeMethod(window, "openRoute", Q_ARG(QVariant, route));
+            QTest::qWait(SettleMs);
+        }
+        QCOMPARE(m_http->requests().size(), 0);
     }
 
     void mainLoadsAndEveryRouteOpensWithoutWarnings()

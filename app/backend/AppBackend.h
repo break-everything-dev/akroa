@@ -33,7 +33,7 @@ class AppBackend : public QObject
     Q_PROPERTY(bool canPickFolders READ canPickFolders CONSTANT)
     Q_PROPERTY(bool hasSystemMediaControls READ hasSystemMediaControls CONSTANT)
     Q_PROPERTY(bool firstRun READ firstRun NOTIFY firstRunChanged)
-    Q_PROPERTY(dogear::app::RoleListModel *notices READ notices CONSTANT)
+    Q_PROPERTY(QVariant notices READ noticesVariant CONSTANT)
     Q_PROPERTY(QString systemColorScheme READ systemColorScheme NOTIFY systemChanged)
     Q_PROPERTY(bool systemHighContrast READ systemHighContrast NOTIFY systemChanged)
     Q_PROPERTY(bool systemReducedMotion READ systemReducedMotion NOTIFY systemChanged)
@@ -57,6 +57,10 @@ public:
     [[nodiscard]] bool hasSystemMediaControls() const { return false; }
     [[nodiscard]] bool firstRun() const;
     [[nodiscard]] RoleListModel *notices() const { return m_notices; }
+    [[nodiscard]] QVariant noticesVariant() const
+    {
+        return QVariant::fromValue<QObject *>(notices());
+    }
     [[nodiscard]] QString systemColorScheme() const;
     [[nodiscard]] bool systemHighContrast() const { return false; }
     [[nodiscard]] bool systemReducedMotion() const { return false; }
