@@ -19,10 +19,13 @@ T.ItemDelegate {
     required property bool available
     required property real remainingMs
     required property real durationMs
+    required property bool offline
+    required property string locationHint
 
     property color matte: Theme.bg
     readonly property bool inProgress: readingStatus === ReadingStatus.InProgress
-    readonly property string statusLine: !available ? qsTr("Files missing")
+    readonly property string statusLine: offline ? qsTr("Storage offline")
+                                       : !available ? qsTr("Files missing")
                                        : inProgress ? Format.left(remainingMs)
                                        : readingStatus === ReadingStatus.Finished ? qsTr("Finished")
                                        : Format.shortDuration(durationMs)
@@ -68,13 +71,21 @@ T.ItemDelegate {
                 muted: true
                 elide: Text.ElideRight
             }
+            UiText {
+                Layout.fillWidth: true
+                visible: row.locationHint !== ""
+                text: row.locationHint
+                role: "caption"
+                muted: true
+                elide: Text.ElideMiddle
+            }
             RowLayout {
                 spacing: Theme.spaceS
                 Icon {
-                    visible: !row.available || row.readingStatus === ReadingStatus.Finished
-                    name: row.available ? "check-circle" : "warning"
+                    visible: row.offline || !row.available || row.readingStatus === ReadingStatus.Finished
+                    name: row.offline ? "offline" : (row.available ? "check-circle" : "warning")
                     size: 16
-                    color: row.available ? Theme.success : Theme.warning
+                    color: row.offline ? Theme.textMuted : (row.available ? Theme.success : Theme.warning)
                 }
                 LinearProgress {
                     visible: row.inProgress
@@ -90,7 +101,7 @@ T.ItemDelegate {
             }
         }
         IconButton {
-            visible: row.available
+            visible: row.available && !row.offline
             iconName: "play"
             filledIcon: true
             kind: "tonal"

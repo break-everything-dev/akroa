@@ -83,7 +83,7 @@ QtObject {
         if (!e) return
         const d = Object.assign({ downloadId: _nextId++, providerId: providerId, bookKey: bookKey, bookId: 0,
                                   title: e.title, authors: e.authors.map(a => a.name).join(", "), coverUrl: e.coverUrl,
-                                  receivedBytes: 0, totalBytes: e.sizeBytes, progress: 0, bytesPerSecond: 0, errorText: "" },
+                                  receivedBytes: 0, totalBytes: e.sizeBytes > 0 ? e.sizeBytes : 1.6 * 1073741824, progress: 0, bytesPerSecond: 0, errorText: "" },
                                 _wifiBlocked(allowMetered) ? _waiting() : { state: DownloadState.Downloading, statusText: "" })
         _list = _list.concat([d])
         _publish()

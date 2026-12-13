@@ -99,5 +99,7 @@ private:
 
 /// "English" → "en": LibriVox names languages in English; recommend needs BCP 47.
 [[nodiscard]] QString bcp47FromLanguageName(const QString &name);
+/// Primary language subtags of the device's UI languages ("en" when unknown).
+[[nodiscard]] QStringList deviceLanguages();
 
 } // namespace akroa::app

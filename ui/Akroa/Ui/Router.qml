@@ -20,6 +20,7 @@ QtObject {
     // Emitted by the shell once the target page is showing.
     signal searchFieldFocusRequested()
     signal settingsCategoryRequested(string categoryId)
+    signal libraryFiltersRequested()
 
     // destination: "home" | "library" | "discover" | "downloads" | "settings"
     function navigate(destination: string) { navigateRequested(destination) }

@@ -23,6 +23,7 @@ MockListModel {
             else if (kind === FacetKind.Series) names = b.seriesName ? [b.seriesName] : []
             else if (kind === FacetKind.Genres) names = b.genres
             else if (kind === FacetKind.Languages) names = [b.language]
+            else if (kind === FacetKind.Tags) names = b.tags.map(t => t.name)
             names.forEach(function (n) {
                 counts[n] = (counts[n] || 0) + 1
                 if (!covers[n] && b.coverUrl) covers[n] = b.coverUrl

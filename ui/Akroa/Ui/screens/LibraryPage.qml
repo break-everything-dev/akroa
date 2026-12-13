@@ -11,6 +11,26 @@ FocusScope {
     id: page
 
     property int statusFilter: -1      // -1 all, ReadingStatus value, or -2 missing
+    property int facetKind: -1
+    property string facetValue: ""
+    property int sourceFilter: -1
+    property bool includeMissing: true
+    readonly property bool filtered: search.text !== "" || statusFilter !== -1 || facetKind >= 0 || sourceFilter !== -1 || !includeMissing
+    readonly property int extraFilters: (facetKind >= 0 ? 1 : 0) + (sourceFilter !== -1 ? 1 : 0) + (includeMissing ? 0 : 1)
+    readonly property var facetLabels: ({ [FacetKind.Authors]: qsTr("Author"), [FacetKind.Narrators]: qsTr("Read by"),
+                                          [FacetKind.Series]: qsTr("Series"), [FacetKind.Genres]: qsTr("Genre"),
+                                          [FacetKind.Languages]: qsTr("Language"), [FacetKind.Tags]: qsTr("Tag") })
+
+    function openFilters() {
+        Router.openSheet("libraryFilters", {
+            facetKind: page.facetKind, facetValue: page.facetValue, sourceFilter: page.sourceFilter,
+            includeMissing: page.includeMissing,
+            apply: function (changes) {
+                for (const key in changes)
+                    page[key] = changes[key]
+            }
+        })
+    }
     readonly property bool grid: viewSetting.value !== "list"
     readonly property var sortOptions: [
         { value: "lastPlayed", label: qsTr("Recently played"), sort: BookSort.LastPlayed, descending: true },
@@ -26,6 +46,7 @@ FocusScope {
     Connections {
         target: Router
         function onSearchFieldFocusRequested() { search.forceActiveFocus() }
+        function onLibraryFiltersRequested() { page.openFilters() }
     }
 
     Setting { id: viewSetting; key: "library/view" }
@@ -36,7 +57,10 @@ FocusScope {
         filterText: search.text
         readingStatusFilter: page.statusFilter >= 0 ? page.statusFilter : -1
         missingOnly: page.statusFilter === -2
-        includeMissing: true
+        includeMissing: page.includeMissing || page.statusFilter === -2
+        facetKind: page.facetKind
+        facetValue: page.facetValue
+        sourceFilter: page.sourceFilter
         sort: page.currentSort.sort
         descending: page.currentSort.descending
     }
@@ -54,6 +78,9 @@ FocusScope {
             Layout.topMargin: Theme.spaceL
             spacing: Theme.spaceM
 
+            ScanFailureBanner {
+                Layout.fillWidth: true
+            }
             RowLayout {
                 Layout.fillWidth: true
                 UiText {
@@ -63,7 +90,8 @@ FocusScope {
                     Accessible.role: Accessible.Heading
                 }
                 UiText {
-                    text: Format.plural(Library.bookCount, qsTr("%1 book"), qsTr("%1 books"))
+                    text: page.filtered ? qsTr("%1 of %2").arg(books.count).arg(Format.plural(Library.bookCount, qsTr("%1 book"), qsTr("%1 books")))
+                                        : Format.plural(Library.bookCount, qsTr("%1 book"), qsTr("%1 books"))
                     role: "bodySmall"
                     muted: true
                 }
@@ -113,10 +141,48 @@ FocusScope {
                     text: page.grid ? qsTr("Show as a list") : qsTr("Show as covers")
                     onClicked: viewSetting.value = page.grid ? "list" : "grid"
                 }
+                IconButton {
+                    id: libraryMore
+                    iconName: "more"
+                    text: qsTr("More library options")
+                    onClicked: libraryMenu.open()
+                    Menu {
+                        id: libraryMenu
+                        y: libraryMore.height
+                        x: libraryMore.width - width
+                        MenuItem { text: qsTr("Filters…"); iconName: "filter"; onTriggered: page.openFilters() }
+                        MenuItem { text: qsTr("Library folders"); iconName: "folder"; onTriggered: Router.push(Qt.resolvedUrl("LibraryFoldersPage.qml"), {}) }
+                        MenuItem { text: qsTr("Rescan all folders"); iconName: "restart"; enabled: !Library.scanning; onTriggered: Library.rescan() }
+                    }
+                }
             }
-            Flow {
+            // One line of chips that scrolls sideways, so no chip is ever left
+            // alone on a second row (QA-24).
+            Flickable {
                 Layout.fillWidth: true
+                Layout.preferredHeight: chipRow.height
+                contentWidth: chipRow.width
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                Row {
+                id: chipRow
                 spacing: Theme.spaceS
+                Chip {
+                    iconName: "filter"
+                    checkable: false
+                    checked: page.extraFilters > 0
+                    text: page.extraFilters > 0 ? qsTr("Filters (%1)").arg(page.extraFilters) : qsTr("Filters")
+                    onClicked: page.openFilters()
+                }
+                Chip {
+                    visible: page.facetKind >= 0
+                    checkable: false
+                    checked: true
+                    text: qsTr("%1: %2").arg(page.facetLabels[page.facetKind] || "").arg(page.facetValue)
+                    Accessible.description: qsTr("Activate to remove this filter")
+                    onClicked: { page.facetKind = -1; page.facetValue = "" }
+                }
                 Repeater {
                     model: [
                         { value: -1, label: qsTr("All") },
@@ -133,6 +199,7 @@ FocusScope {
                         checked: page.statusFilter === modelData.value
                         onClicked: page.statusFilter = modelData.value
                     }
+                }
                 }
             }
             RowLayout {

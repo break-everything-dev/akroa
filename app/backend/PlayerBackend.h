@@ -47,6 +47,7 @@ class PlayerBackend : public QObject
     Q_PROPERTY(bool buffering READ buffering NOTIFY stateChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY stateChanged)
     Q_PROPERTY(QString errorText READ errorText NOTIFY stateChanged)
+    Q_PROPERTY(bool errorCanSkip READ errorCanSkip NOTIFY stateChanged)
     Q_PROPERTY(double positionMs READ positionMs NOTIFY positionChanged)
     Q_PROPERTY(double durationMs READ durationMs NOTIFY positionChanged)
     Q_PROPERTY(double progress READ progress NOTIFY positionChanged)
@@ -124,7 +125,11 @@ public:
     [[nodiscard]] QVariant nextInSeries() const;
 
     /// Loads @p id paused at its resume position. `NotFound` for an unknown book.
-    Result<void> loadBook(BookId id);
+    /// A finished book opens where it was; @p relisten opens it at 0:00 as a
+    /// re-listen (with the old place one undo away).
+    Result<void> loadBook(BookId id, bool relisten = false);
+    /// The failed track can be skipped to the next one (QA-7).
+    [[nodiscard]] bool errorCanSkip() const;
     /// Loads the book played last, paused (start-up, LR-RES-4). Quiet on failure.
     void restoreLastBook();
     /// Closes the current book (after saving) and forgets it as "last played".
@@ -154,6 +159,7 @@ public:
     Q_INVOKABLE void removeBookmark(int bookmarkId);
     Q_INVOKABLE void goToBookmark(int bookmarkId);
     Q_INVOKABLE void playNextInSeries();
+    Q_INVOKABLE void skipFailedTrack();
 
 Q_SIGNALS:
     void bookChanged();
@@ -194,6 +200,7 @@ private:
     bool m_filesMissing = false;
     double m_sleepDurationMs = 0;
     QVariant m_nextInSeries;
+    bool m_relistening = false;   ///< This load is a re-listen of a finished book.
     bool m_sleepTimerRan = false; ///< A sleep timer ran in this listening session (ADR-021).
     int m_autoplayedInARow = 0;
 };

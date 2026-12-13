@@ -32,6 +32,7 @@ T.ApplicationWindow {
     property bool playerOpen: false
     readonly property bool playerDocked: Adaptive.expanded && Player.hasBook
     property var activeSheet: null
+    readonly property real dockWidth: Math.round(Math.min(460, Math.max(360, window.width * 0.3)))
 
     Binding { target: Adaptive; property: "windowWidth"; value: window.width }
     Binding { target: Adaptive; property: "windowHeight"; value: window.height }
@@ -117,7 +118,8 @@ T.ApplicationWindow {
     }
     function openSheet(name, props) {
         const sheets = { speed: speedSheet, sleep: sleepSheet, chapters: chaptersSheet, bookmarks: chaptersSheet,
-                         choice: choiceSheet, confirm: confirmSheet, missing: missingSheet }
+                         choice: choiceSheet, confirm: confirmSheet, missing: missingSheet,
+                         shortcuts: shortcutsSheet, libraryFilters: libraryFilterSheet }
         const component = sheets[name]
         if (!component) {
             console.warn("Main: unknown sheet", name)
@@ -172,6 +174,14 @@ T.ApplicationWindow {
             pushPage(catalogBookPage, { providerId: "librivox", bookKey: parts[1] || "treasure-island",
                                         autoDownload: parts[2] === "download" })
             break
+        case "folders":
+            navigate("library")
+            pushPage(libraryFoldersPage, {})
+            break
+        case "filters":
+            navigate("library")
+            Router.libraryFiltersRequested()
+            break
         case "edit":
             Router.openEditDetails(Player.bookId || 1)
             break
@@ -183,44 +193,43 @@ T.ApplicationWindow {
     function changeSpeed(delta) {
         Player.speed = Math.round(Math.max(Player.minSpeed, Math.min(Player.maxSpeed, Player.speed + delta)) * 100) / 100
     }
-    // Unmodified keys that bubble up unhandled from the focused control.
+    // Keys that bubble up unhandled from the focused control, dispatched
+    // through Keymap (the same table the shortcut sheet lists).
     function handleKey(event) {
         event.accepted = false
         if (event.key === Qt.Key_Back || event.key === Qt.Key_Escape) {
             event.accepted = goBack()
             return
         }
-        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+        if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier))
             return
-        const book = Player.hasBook
-        switch (event.key) {
-        case Qt.Key_Space: case Qt.Key_MediaTogglePlayPause: case Qt.Key_MediaPlay: case Qt.Key_MediaPause:
-            if (book) Player.toggle()
-            break
-        case Qt.Key_Left: if (book) Player.skipBack(); break
-        case Qt.Key_Right: if (book) Player.skipForward(); break
-        case Qt.Key_BracketLeft: if (book) changeSpeed(-0.1); break
-        case Qt.Key_BracketRight: if (book) changeSpeed(0.1); break
-        case Qt.Key_B: if (book) Player.addBookmark(""); break
-        case Qt.Key_T: if (book) openSheet("sleep", {}); break
-        case Qt.Key_S: if (book) openSheet("speed", {}); break
-        case Qt.Key_C: if (book) openSheet("chapters", {}); break
-        case Qt.Key_N: openPlayer(); break
-        case Qt.Key_Slash: focusSearch(); break
-        default: return
-        }
-        event.accepted = true
+        const entry = Keymap.find(event.key, (event.modifiers & Qt.ControlModifier) !== 0)
+        if (entry)
+            event.accepted = runShortcut(entry.action)
     }
-
-    Shortcut { sequences: [StandardKey.Find]; onActivated: window.focusSearch() }
-    Shortcut { sequence: "Ctrl+Left"; enabled: Player.hasBook; onActivated: Player.previousChapter() }
-    Shortcut { sequence: "Ctrl+Right"; enabled: Player.hasBook; onActivated: Player.nextChapter() }
-    Shortcut { sequences: [StandardKey.Undo]; enabled: Player.canUndoSeek; onActivated: Player.undoSeek() }
-    Shortcut { sequence: "Ctrl+,"; onActivated: window.openSettings("") }
-    Shortcut { sequence: "Ctrl+1"; onActivated: window.navigate("home") }
-    Shortcut { sequence: "Ctrl+2"; onActivated: window.navigate("library") }
-    Shortcut { sequence: "Ctrl+3"; onActivated: window.navigate("discover") }
-    Shortcut { sequence: "Ctrl+4"; onActivated: window.navigate("downloads") }
+    function runShortcut(action) {
+        const book = Player.hasBook
+        switch (action) {
+        case "toggle": if (book) Player.toggle(); return book
+        case "skipBack": if (book) Player.skipBack(); return book
+        case "skipForward": if (book) Player.skipForward(); return book
+        case "previousChapter": if (book) Player.previousChapter(); return book
+        case "nextChapter": if (book) Player.nextChapter(); return book
+        case "slower": if (book) changeSpeed(-0.1); return book
+        case "faster": if (book) changeSpeed(0.1); return book
+        case "bookmark": if (book) Player.addBookmark(""); return book
+        case "sleep": if (book) openSheet("sleep", {}); return book
+        case "speed": if (book) openSheet("speed", {}); return book
+        case "chapters": if (book) openSheet("chapters", {}); return book
+        case "undoJump": if (Player.canUndoSeek) Player.undoSeek(); return Player.canUndoSeek
+        case "player": openPlayer(); return true
+        case "search": focusSearch(); return true
+        case "home": case "library": case "discover": case "downloads": navigate(action); return true
+        case "settings": openSettings(""); return true
+        case "shortcuts": openSheet("shortcuts", {}); return true
+        }
+        return false
+    }
 
     Connections {
         target: Router
@@ -270,6 +279,9 @@ T.ApplicationWindow {
     Component { id: choiceSheet; ChoiceSheet {} }
     Component { id: confirmSheet; ConfirmSheet {} }
     Component { id: missingSheet; MissingBooksSheet {} }
+    Component { id: shortcutsSheet; ShortcutsSheet {} }
+    Component { id: libraryFilterSheet; LibraryFilterSheet {} }
+    Component { id: libraryFoldersPage; LibraryFoldersPage {} }
 
     // ---- shell ----
     Item {
@@ -350,7 +362,7 @@ T.ApplicationWindow {
                 active: window.playerDocked
                 visible: active
                 Layout.fillHeight: true
-                Layout.preferredWidth: Math.round(Math.min(460, Math.max(360, window.width * 0.3)))
+                Layout.preferredWidth: window.dockWidth
                 sourceComponent: NowPlaying { docked: true }
             }
         }
@@ -388,12 +400,16 @@ T.ApplicationWindow {
     // Snackbars: undo for jumps, then backend notices one at a time.
     Column {
         id: snackbars
-        width: Adaptive.compact ? parent.width - 2 * Theme.spaceL : 480
-        x: Adaptive.compact ? Theme.spaceL : (Adaptive.expanded ? Theme.sidebarWidth + Theme.spaceXl : Theme.railWidth + Theme.spaceXl)
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: App.insetBottom + Theme.spaceL
-                              + (window.playerOpen ? 0
-                                 : (Adaptive.compact ? Theme.navBarHeight : 0) + (Player.hasBook && !window.playerDocked ? Theme.miniPlayerHeight : 0))
+        readonly property real contentLeft: App.insetLeft + (Adaptive.compact ? 0 : (Adaptive.expanded ? Theme.sidebarWidth : Theme.railWidth))
+        readonly property real contentWidth: window.width - contentLeft - App.insetRight - (window.playerDocked ? window.dockWidth + 1 : 0)
+        readonly property real bottomChrome: (Adaptive.compact ? Theme.navBarHeight : 0)
+                                             + (Player.hasBook && !window.playerDocked ? Theme.miniPlayerHeight : 0)
+        width: Math.min(480, contentWidth - 2 * Theme.spaceL)
+        x: contentLeft + Theme.spaceL
+        // Over the full-screen player, messages sit at the top so they never
+        // cover its controls (QA-9); elsewhere above the bottom bars.
+        y: window.playerOpen ? App.insetTop + Theme.topBarHeight
+                             : parent.height - height - App.insetBottom - Theme.spaceL - bottomChrome
         spacing: Theme.spaceS
         LayoutMirroring.enabled: Theme.rtl
         LayoutMirroring.childrenInherit: true
@@ -414,7 +430,10 @@ T.ApplicationWindow {
                 required property int noticeId
                 required property string text
                 required property string actionLabel
-                visible: index === 0
+                // One message at a time: the newest replaces older ones (QA-9).
+                readonly property bool superseded: index < App.notices.count - 1
+                onSupersededChanged: if (superseded) Qt.callLater(App.dismissNotice, noticeId)
+                visible: !superseded && !Player.canUndoSeek
                 width: snackbars.width
                 message: text
                 actionText: actionLabel

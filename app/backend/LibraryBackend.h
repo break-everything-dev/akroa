@@ -34,6 +34,7 @@ class LibraryBackend : public QObject
     Q_PROPERTY(double scanProgress READ scanProgress NOTIFY scanChanged)
     Q_PROPERTY(QString scanStatusText READ scanStatusText NOTIFY scanChanged)
     Q_PROPERTY(bool missingPromptPending READ missingPromptPending NOTIFY missingPromptChanged)
+    Q_PROPERTY(QVariant lastScanSummary READ lastScanSummary NOTIFY scanChanged)
     Q_PROPERTY(QVariant roots READ rootsVariant CONSTANT)
     Q_PROPERTY(QVariant continueListening READ continueListeningVariant CONSTANT)
     Q_PROPERTY(QVariant recentlyAdded READ recentlyAddedVariant CONSTANT)
@@ -50,6 +51,9 @@ public:
     [[nodiscard]] double scanProgress() const { return m_scanProgress; }
     [[nodiscard]] QString scanStatusText() const { return m_scanStatusText; }
     [[nodiscard]] bool missingPromptPending() const { return m_missingPromptPending; }
+    /// `{newCount, updatedCount, relocatedCount, missingCount, failedCount, failures: [{name,
+    /// reason}]}`.
+    [[nodiscard]] QVariant lastScanSummary() const { return m_lastScanSummary; }
     [[nodiscard]] RoleListModel *roots() const { return m_roots; }
     [[nodiscard]] QVariant rootsVariant() const { return QVariant::fromValue<QObject *>(roots()); }
     [[nodiscard]] RoleListModel *continueListening() const { return m_continue; }
@@ -77,6 +81,8 @@ public:
     Q_INVOKABLE void removeRoot(int rootId);
     Q_INVOKABLE void rescan();
     Q_INVOKABLE void cancelScan();
+    /// Scans one library folder (e.g. after reconnecting a drive).
+    Q_INVOKABLE void rescanRoot(int rootId);
     Q_INVOKABLE void resolveMissing(const QVariantList &bookIds, bool keepHistory);
     Q_INVOKABLE void markFinished(int bookId);
     Q_INVOKABLE void markUnfinished(int bookId);
@@ -95,10 +101,13 @@ Q_SIGNALS:
     void countsChanged();
     void scanChanged();
     void missingPromptChanged();
+    /// Raised only when items could not be read (QA-8); @p summary as lastScanSummary.
+    void scanFailed(const QVariant &summary);
 
 private:
     void onScanProgress(double fraction, const QString &text);
     void onScanFinished(const ScanSummary &summary);
+    void reportScanFailures(const ScanSummary &summary);
     void setMissingPrompt(bool pending);
     void changed();
     void markFinishedSilently(BookId id, bool finished);
@@ -116,6 +125,7 @@ private:
     double m_scanProgress = -1.0;
     QString m_scanStatusText;
     bool m_missingPromptPending = false;
+    QVariantMap m_lastScanSummary;
 };
 
 } // namespace akroa::app

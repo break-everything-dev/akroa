@@ -165,6 +165,35 @@ private Q_SLOTS:
         QVERIFY(journalHas(QStringLiteral("load t3.mp3 @15000")));
     }
 
+    void resumesAtTheOffsetInATrackOfUnknownDuration()
+    {
+        // The listener was 700 ms into the second file, whose length was
+        // never learned: it must not restart that file from its beginning.
+        store->put(storedAt(TrackMs + 700, 1, 700, QStringLiteral("fp1")));
+        open({track(0), track(1, 0), track(2, 0)});
+        QCOMPARE(player->trackIndex(), 1);
+        QVERIFY(journalHas(QStringLiteral("load t1.mp3 @700")));
+    }
+
+    void seeksGoExactlyWhereAskedButSkipsStopAtTheEndGuard()
+    {
+        // QA-10: on the 9.2 s fixture book a scrubber seek past 6.9 s "landed
+        // at 6896" because the end guard applied to seeks. It now applies to
+        // skips only (guard: 5 s, capped at a quarter of the book).
+        engine->setDefaultStreamDuration(0); // keep the fixture's decoder durations
+        open({track(0, 2063), track(1, 3056), track(2, 4075)});
+        QSignalSpy finished(player.get(), &PlayerController::bookFinished);
+        player->seek(7500);
+        QCOMPARE(player->positionMs(), 7500);
+        player->seek(9194);
+        QCOMPARE(player->positionMs(), 9194);
+        QCOMPARE(finished.count(), 0); // a seek alone never finishes the book
+
+        player->seek(5000);
+        player->skipBy(30'000);
+        QCOMPARE(player->positionMs(), 9194 - 9194 / 4);
+    }
+
     void fallsBackToTheGlobalPositionWhenTheLayoutShrank()
     {
         store->put(storedAt(150'000, 7, 30'000, QStringLiteral("gone")));
@@ -268,8 +297,8 @@ private Q_SLOTS:
 
         // Seeking into the last seconds and letting it run out is not
         // listening to the end either.
-        player->seek(BookMs);
-        QCOMPARE(player->positionMs(), BookMs - 5'000); // the end guard
+        player->seek(BookMs - 4'000); // a seek lands exactly, even near the end
+        QCOMPARE(player->positionMs(), BookMs - 4'000);
         player->play();
         engine->advance(6'000);
         QCOMPARE(player->positionMs(), BookMs);
@@ -382,10 +411,13 @@ private Q_SLOTS:
         player->seek(2'000);
         player->skipBack();
         QCOMPARE(player->positionMs(), 0);
-        player->seek(500'000);
+        player->seek(500'000); // beyond the end: clamped to it, no guard for seeks
+        QCOMPARE(player->positionMs(), BookMs);
+        player->seek(BookMs - 10'000);
+        player->skipForward(); // skips stop at the end guard...
         QCOMPARE(player->positionMs(), BookMs - 5'000);
         engine->advance(1'000);
-        player->skipForward();
+        player->skipForward(); // ...and never move backwards to reach it
         QCOMPARE(player->positionMs(), BookMs - 4'000);
     }
 

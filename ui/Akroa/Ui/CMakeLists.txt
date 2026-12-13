@@ -2,7 +2,7 @@
 # Akroa.Ui: design tokens, controls, the application shell and screens.
 # Files in sub-folders import the module itself ("import Akroa.Ui").
 
-set(ui_singletons Theme.qml Icons.qml Adaptive.qml Format.qml Router.qml)
+set(ui_singletons Theme.qml Icons.qml Adaptive.qml Format.qml Router.qml Keymap.qml UiState.qml)
 set_source_files_properties(${ui_singletons} PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_library(akroa_ui STATIC)
@@ -55,6 +55,10 @@ qt_add_qml_module(akroa_ui
         books/Shelf.qml
         books/CatalogTile.qml
         shell/MiniPlayer.qml
+        shell/ScanFailureBanner.qml
+        screens/LibraryFoldersPage.qml
+        sheets/LibraryFilterSheet.qml
+        sheets/ShortcutsSheet.qml
         screens/HomePage.qml
         screens/LibraryPage.qml
         screens/BookPage.qml
