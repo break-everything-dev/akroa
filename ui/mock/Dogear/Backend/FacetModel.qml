@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import QtQuick
+
+// Mock of FacetModel (authors, narrators, series, genres …).
+ListModel {
+    id: model
+
+    property int kind: FacetKind.Authors
+    property string filterText: ""
+
+    onKindChanged: _rebuild()
+    onFilterTextChanged: _rebuild()
+
+    function _rebuild() {
+        clear()
+        const counts = {}
+        const covers = {}
+        Library._books.filter(b => !b.removed).forEach(function (b) {
+            let names = []
+            if (kind === FacetKind.Authors) names = b.authors.split(", ")
+            else if (kind === FacetKind.Narrators) names = b.narrators ? b.narrators.split(", ") : []
+            else if (kind === FacetKind.Series) names = b.seriesName ? [b.seriesName] : []
+            else if (kind === FacetKind.Genres) names = b.genres
+            else if (kind === FacetKind.Languages) names = [b.language]
+            names.forEach(function (n) {
+                counts[n] = (counts[n] || 0) + 1
+                if (!covers[n] && b.coverUrl) covers[n] = b.coverUrl
+            })
+        })
+        const needle = filterText.toLowerCase()
+        Object.keys(counts).sort().forEach(function (n, i) {
+            if (needle === "" || n.toLowerCase().indexOf(needle) >= 0)
+                append({ facetId: i + 1, name: n, bookCount: counts[n], coverUrl: covers[n] || "" })
+        })
+    }
+
+    readonly property Connections _library: Connections {
+        target: Library
+        function onRevisionChanged() { model._rebuild() }
+    }
+
+    Component.onCompleted: _rebuild()
+}

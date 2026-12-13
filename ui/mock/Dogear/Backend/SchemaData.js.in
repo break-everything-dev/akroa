@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Generated at configure time from app/settings/settings-schema.json.
+.pragma library
+
+var schema = @DOGEAR_SCHEMA_JSON@;
