@@ -31,6 +31,10 @@ class BookDetails : public QObject
     Q_PROPERTY(double progress MEMBER m_progress NOTIFY detailsChanged)
     Q_PROPERTY(int readingStatus MEMBER m_readingStatus NOTIFY detailsChanged)
     Q_PROPERTY(bool available MEMBER m_available NOTIFY detailsChanged)
+    Q_PROPERTY(bool offline MEMBER m_offline NOTIFY detailsChanged)
+    Q_PROPERTY(QString formatText MEMBER m_formatText NOTIFY detailsChanged)
+    Q_PROPERTY(QString locationHint MEMBER m_locationHint NOTIFY detailsChanged)
+    Q_PROPERTY(bool canShowInFileManager MEMBER m_canShowInFileManager NOTIFY detailsChanged)
     Q_PROPERTY(int sourceKind MEMBER m_sourceKind NOTIFY detailsChanged)
     Q_PROPERTY(bool isDownload MEMBER m_isDownload NOTIFY detailsChanged)
     Q_PROPERTY(QVariant addedAt MEMBER m_addedAt NOTIFY detailsChanged)
@@ -111,6 +115,9 @@ private:
     double m_durationMs = 0, m_positionMs = 0, m_progress = 0, m_remainingMs = 0;
     int m_readingStatus = 0;
     bool m_available = true;
+    bool m_offline = false;
+    bool m_canShowInFileManager = false;
+    QString m_formatText, m_locationHint;
     int m_sourceKind = 0;
     bool m_isDownload = false;
     QVariant m_addedAt, m_lastPlayedAt;

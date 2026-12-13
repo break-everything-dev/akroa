@@ -26,7 +26,8 @@ TestCase {
         "home", "library", "book:7", "book:24", "book:17", "player", "sheet:speed", "sheet:sleep",
         "sheet:chapters", "sheet:bookmarks", "settings", "settings:playback", "settings:sound",
         "settings:appearance", "discover", "downloads", "person", "person:104", "series", "series:1",
-        "catalog:treasure-island", "catalog:pride-and-prejudice", "catalog:jane-eyre:download", "edit"
+        "catalog:treasure-island", "catalog:pride-and-prejudice", "catalog:jane-eyre:download",
+        "catalog:war-and-peace-ru", "folders", "filters", "sheet:shortcuts", "edit"
     ]
 
     function test_routes_data() {
@@ -65,6 +66,37 @@ TestCase {
         }
         MockScenario.name = "default"
         tryCompare(Player, "hasBook", true)
+    }
+
+    function test_problemsScenario() {
+        MockScenario.name = "problems"
+        const win = createTemporaryObject(mainComponent, null, { width: 412, height: 915 })
+        tryCompare(Player, "hasBook", true)
+        tryVerify(() => UiState.scanFailures.length === 2, 2000, "scan failures reach the banner")
+        win.openRoute("library")
+        wait(50)
+        win.openRoute("player")
+        wait(50)
+        const skip = findChild(win.contentItem, "skipFailedButton")
+        verify(skip !== null && Player.errorCanSkip)
+        Player.skipFailedTrack()
+        compare(Player.errorText, "")
+        UiState.dismissScanFailures()
+        MockScenario.name = "default"
+        tryCompare(Player, "hasBook", true)
+    }
+
+    function test_shortcutKeysOpenTheSheet() {
+        const win = createTemporaryObject(mainComponent, null, { width: 1440, height: 900 })
+        for (const key of [Qt.Key_F1, Qt.Key_Question]) {
+            const event = { key: key, modifiers: Qt.NoModifier, accepted: false }
+            win.handleKey(event)
+            verify(event.accepted && win.activeSheet !== null)
+            win.activeSheet.close()
+            wait(20)
+        }
+        for (const e of Keymap.entries)
+            verify(e.hidden === true || (e.text !== undefined && e.keys !== undefined), "listed entries are described")
     }
 
     function test_navigationFollowsSizeClass() {

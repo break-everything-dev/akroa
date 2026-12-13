@@ -15,11 +15,7 @@ Read `docs/ux/ux-spec.md` first (direction, navigation, keyboard map, tokens).
 | `tools/uishot.cpp`, `tools/make-assets.py` | Screenshot tool; asset generator (fonts, icon subset, mock covers) |
 | `tests/` | `tst_ui`: screens × sizes, contrast, live theme roles, model types, seek bar |
 
-Controls: Icon, UiText, Button (5 kinds), IconButton, Card, ListRow, Switch, Slider,
-SeekBar, LinearProgress, BusyIndicator, SearchField, TextField, Chip, SegmentedControl,
-Stepper, Sheet, Snackbar, NavigationBar, NavigationRail (rail ↔ sidebar), TopBar,
-Cover, DogEar, Logo, Skeleton, EmptyState, ScrollBar, ToolTip, Menu, MenuItem, Divider,
-SectionHeader.
+Controls: the 29 files in `controls/` (Templates-based; Sheet adapts bottom sheet ↔ dialog).
 
 ## How to …
 - **Add a screen**: `FocusScope` in `screens/`, listed in `Dogear/Ui/CMakeLists.txt`.
@@ -60,6 +56,10 @@ Person, Series (gaps link to the catalogue). Next for the second UI engineer:
 **Edit details** (`TextField`, `Chip`, `ConfirmSheet`), Library folders, shortcut sheet
 (F1/?), "Go to time…", facet browsing (`FacetModel` mocked), Internet Archive tab.
 **Models rule**: use `count`, roles and `model:` only; never ListModel API.
+Round 3 (QA fixes): Library folders page, filter sheet (facets, source, missing), offline
+badges, scan-failure banner (`UiState`), one snackbar at a time (top over the full player),
+tight player reflow at large text, error skip, shortcut sheet from `Keymap` (Main dispatches
+from the same table), catalogue error/size-unknown states, Discover language filter. QA-19 (HC light/dark) needs schema choices.
 
 ## Not done yet (deferred by the PM, or rough)
 - Gallery page; RTL/200 % are in `--full` only, not reviewed screen by screen.
@@ -72,7 +72,7 @@ Person, Series (gaps link to the catalogue). Next for the second UI engineer:
 - Library status filter is not remembered (view and sort are). SeekBar: dragging
   away does not cancel (Esc does); its bubble can touch the screen edge.
 - Night "dim player" look (LR-SLP-9), first-run hint system, kids mode: not built.
-- qmllint: 116 warnings remain, all in three categories that Qt 6.4 cannot
+- qmllint: see `all_qmllint`; warnings remain, all in three categories that Qt 6.4 cannot
   express otherwise — *Unqualified access* (92: delegates/Components using ids
   of their page; the fix is `pragma ComponentBehavior: Bound`, 6.5+ only),
   *Cannot defer property assignment* (16: ids inside `contentItem`/`background`;

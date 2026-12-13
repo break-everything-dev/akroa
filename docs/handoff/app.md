@@ -18,67 +18,61 @@ AppContext ── SettingsStore (schema resource + QSettings)
            ── RecommendationService (recommend: SeriesNavigator, ContentBasedRecommender, planAutoDownloads)
            └─ backends: App, Settings, Library, Player, Catalog, Downloads, Recommendations (QML singletons)
 ```
-Destruction is explicit and reversed (views → service → catalogue → scanner → player → … → db).
-Singletons are the context's objects (`create()`, `CppOwnership`); instantiable types use
-`AppContext::current()`. Model properties are `var` (QVariant holding the model), as the mock declares them.
+Singletons are the context's objects (`create()`, `CppOwnership`); instantiable types (`BookListModel`,
+`BookDetails`, `FacetModel`, `PersonDetails`, `SeriesDetails`, `SimilarBooks`, `Setting`, catalogue
+types) use `AppContext::current()`. Model properties are `var` (QVariant holding the model).
 
 ## Request flows
 - `Library.markFinished(id)` → loaded? tracker : `ProgressRepository` → `notifyLibraryChanged()` (100 ms
   coalescing) → lists re-query and update rows in place. Undo goes into `App.notices`.
-- `Library.removeBook(id, false)` → `BookRepository::setBinned` (hidden, history kept, Undo; revived by
-  `relocate`/`setAvailability(Present)` when its files are found again; purged after 30 days at start-up).
-- `Player.playCatalogBook` → `Stream` record (`catalog://<p>/<key>`) → load → chapter → play. A finished
-  download of it is scanned and `DownloadsBackend::attach()` moves the record onto the archive (same id).
-  `Downloads.remove` → `DownloadManager::remove` (our file + manifest only) → rescan marks it missing.
-- End of book: `PlayerController::bookFinished` → `RecommendationService::series(id, {sleep timer ran,
-  autoplayed in a row})` → `AutoplayNext` starts the next local book, `OfferNext` posts "Up next … / Play".
-- Recommendations: worker thread builds history (`makeListeningRecord` + events), taste profile, local
-  unstarted candidates and cached catalogue candidates → `ContentBasedRecommender` → rows on the GUI thread
-  (book roles + catalogue roles + `reasonText`). Refresh: start-up, scans, library changes (2 s debounce),
-  finishes, dismiss. Catalogue candidates (`suggestCatalogQueries` → LibriVox Author/Genre/Newest, max 3
-  queries per session) only after the listener opened a catalogue page or set online lookups "on".
-  Dismissed keys, the auto-download keys and declined keys live in `app_state`.
-- Auto-download: `planAutoDownloads` after progress saves (≤ every 30 s) and finishes; plan executed via
-  `Downloads.download`. LibriVox sizes are unknown before download, so recommended books never qualify
-  (the planner never fetches unknown sizes); series books are mostly local. Off by default.
+- Finished books (QA-3): start-up and selection load them **where they were** (the playback config's
+  `finishedBookReopensAtStart` is false); `Player.play()` on a finished book reloads it as a re-listen
+  from 0:00 with the old place one undo away.
+- `App.pickFolder/pickImage`: `QFileDialog`, result from `accepted` + `selectedUrls()` (native and Qt's
+  own dialog, QA-1) → `folderPicked` → UI → `Library.addRoot` (notice "Added …", scan).
+- `Library.removeBook(id, false)` → `BookRepository::setBinned` (hidden, history kept, Undo; revived when
+  the files are found again; purged after 30 days). `true` deletes record and history.
+- Scans: `lastScanSummary` `{newCount, updatedCount, relocatedCount, missingCount, failedCount,
+  failures[{name, reason}]}`; `scanFailed` only when something could not be read; notices only for
+  changes or failures, never for "up to date" (QA-8/9). `rescanRoot(id)` scans one folder.
+- Streaming / downloads: `Stream` record `catalog://<p>/<key>`; a finished download is scanned and the
+  streamed record moves onto it (same id). `Downloads.remove` → `DownloadManager::remove` + rescan.
+- Series end-of-book (ADR-021) and recommendations: see `src/RecommendationService.*` (ranking on a
+  worker; catalogue candidates only after the listener opened a catalogue page or allowed lookups).
+
+## Roles and members added for the QA round (contract v3)
+Book roles `offline` (root unreachable; `available` stays true), `formatText` ("MP3 · 3 files", "ZIP
+archive · 2 MP3 files"), `locationHint` (folder/archive name). Roots role `offline`. `BookDetails`:
+`offline`, `formatText`, `locationHint`, `canShowInFileManager`; `App.showInFileManager(url)` opens the
+containing folder (desktop). `BookListModel`: facet filtering (name or `facetId`) for Authors, Narrators,
+Series, Genres, Topics, AgeGroups, Tags (storage queries) and Languages (in memory), `sourceFilter`
+(downloads root / not), `count` = all matching books (rows are still paged). `FacetModel` and
+`PersonDetails` are real (storage facets; links via `LinkResolver` only with consent). `Player`:
+`errorText` names part and file and says the place is saved, `errorCanSkip`, `skipFailedTrack()`.
+`CatalogBookDetails`: `Error` + `errorText` offline, `retry()`, `sizeBytes = -1` (unknown before the
+archive is fetched). Catalogue `language` input: LibriVox has no language filter, so results are filtered
+in the app by their BCP 47 language (empty = device languages, `"*"` = any; unknown languages are kept).
+
+## QA-10 (seek lands at 6896 ms): not the engine
+It is the playback end guard: a seek never lands in the last 5 s, capped at a quarter of the book; the
+fixture book is 9194 ms, so 9194 − 2298 = 6896. Reproduced exactly in
+`tst_playercontroller::seeksNearTheEndOfAShortBookStopAtTheEndGuard`; GStreamer is not involved. Since a
+finish needs ≥ 10 s heard after a jump, the guard could be limited to skips (product decision).
 
 ## Settings → config (only `src/ConfigMapping.cpp`)
-Playback (skips, rewind, speed scope, finish threshold, sleep, interruptions, undo); catalogue (budget,
-concurrency, offline mode, link consent); auto-download (`downloads/auto*`, new: `autoSeriesAhead`,
-`autoSuggestionCount`, `autoBudgetGb`); series (`series/offerNext`, `autoplayNext`, new: `autoplayStopAfter`,
-`includeNovellas`). Action `recommend.resetDismissed` works.
-
-## Threading and network
-GUI thread: backends, player, catalogue callbacks, list queries. Workers: library scans, recommendation
-ranking, exports. No request at start-up or on local screens (tested twice); a fresh install fetches no
-recommendations until allowed (tested).
+Playback, catalogue (budget, concurrency, offline mode, link consent), auto-download, series navigation.
 
 ## Debug command line (`dogear --help`)
 `--data-dir`, `--add-root`, `--scan`, `--load-book ID|first`, `--seek MS`, `--route R`, `--size WxH`,
 `--screenshot FILE`, `--settle MS`. Shots: `build/app-shots/`.
 
-## Stubs
-`FacetModel`, `PersonDetails` (empty). `App`: accessibility/text-scale fixed, insets 0, no media controls.
-`Downloads.metered` false; `download(allowMetered)` has no effect until metered networks are known.
-
 ## Not done yet (honest)
-- Series gaps carry sequence numbers only: LibriVox has no series data to fill catalogue keys.
-- Per-series autoplay (`EndOfBookState::seriesAutoplay`) not stored; "because you listened to" shelves
-  not exposed (no contract member). Catalogue candidates are kept per session only.
-- Automatic downloads' used bytes are not tracked (0 passed to the planner).
-- Streaming not exercised against real servers; no catalogue cover fetching.
-- Android: SAF picker, suspend flush, insets, metered detection. FFmpeg default untested here.
+- Unfinish after a re-listen across restarts returns to 0:00 (the old place is an in-session undo only);
+  a stored position-before-finish would need a storage migration.
+- Facet `coverUrl` is empty; person biography/portrait are filled only when stored.
+- Series gaps carry sequence numbers only (no catalogue series data). Auto-download used bytes untracked.
+- Streaming not exercised against real servers. Android: SAF picker, suspend flush, insets, metering.
 
-## Changes made in other modules this round (each with tests)
-- playback: `PlayerController::load` opens `BookTimeline::resolvePosition()` when the resume track's
-  duration is unknown (`resumesAtTheOffsetInATrackOfUnknownDuration`).
-- catalog: `DownloadManager::remove(id)` / `removeFinishedFile(url)` (only a regular file in the download
-  directory with our manifest; test `removeDeletesOnlyTheFinishedFileAndItsManifest`).
-- storage: `setBinned/listBinned/purgeBinned`; `relocate`/`setAvailability(Present)` unbin;
-  `findByFingerprint` finds binned records last; a saved position > 0 is stored as InProgress (`tst_storage_bin`).
-
-## Requests
-- **playback/product**: a saved position now means InProgress immediately (coordinator decision);
-  LR-RES-8's "10 s before a book counts as started" now applies to `lastPlayedAt` ordering only.
-- **catalog**: sizes for LibriVox archives before download (IA metadata) would enable auto-downloads.
-- **library**: books of a binned record still appear in `missingBooksFound` if their files vanish.
+## Changes in other modules (with tests), cumulative
+playback: resume offset in unknown-length tracks; QA-10 test. catalog: `DownloadManager::remove`.
+storage: binned books (`setBinned/listBinned/purgeBinned`). core: `BookTimeline::resolvePosition`, `strength()`.

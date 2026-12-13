@@ -59,7 +59,8 @@ qt_add_qml_module(dogear_app
         backend/DownloadsBackend.h backend/DownloadsBackend.cpp
         backend/Enums.h
         backend/LibraryBackend.h backend/LibraryBackend.cpp
-        backend/PlaceholderBackends.h backend/PlaceholderBackends.cpp
+        backend/FacetModel.h backend/FacetModel.cpp
+        backend/PersonDetails.h backend/PersonDetails.cpp
         backend/PlayerBackend.h backend/PlayerBackend.cpp
         backend/RecommendationModels.h backend/RecommendationModels.cpp
         backend/RoleListModel.h backend/RoleListModel.cpp

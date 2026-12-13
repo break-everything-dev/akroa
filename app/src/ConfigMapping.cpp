@@ -28,6 +28,9 @@ playback::PlaybackConfig playbackConfigFrom(const SettingsStore &s)
     playback::PlaybackConfig c;
     c.skipForwardMs = secondsMs(s, u"playback/skipForwardSeconds"_s);
     c.skipBackMs = secondsMs(s, u"playback/skipBackSeconds"_s);
+    // A finished book opens where it was (QA-3); PlayerBackend starts the
+    // re-listen from 0:00 only when the listener presses play.
+    c.finishedBookReopensAtStart = false;
     if (!s.value(u"playback/previousChapterRestarts"_s).toBool())
         c.previousChapterRestartThresholdMs = Never;
 

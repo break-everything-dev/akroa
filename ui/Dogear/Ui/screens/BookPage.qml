@@ -36,6 +36,16 @@ FocusScope {
         }
     }
 
+    function sizeText(bytes) {
+        return bytes >= 1073741824 ? qsTr("%1\u00a0GB").arg((bytes / 1073741824).toFixed(1))
+                                   : qsTr("%1\u00a0MB").arg(Math.round(bytes / 1048576))
+    }
+    // A file URL for the location text (paths on Linux/Windows; URLs pass through).
+    function locationUrl(text) {
+        if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return text
+        if (/^[A-Za-z]:[\\/]/.test(text)) return "file:///" + encodeURI(text.replace(/\\/g, "/"))
+        return "file://" + encodeURI(text)
+    }
     function primaryText() {
         if (page.isCurrent && Player.playing) return qsTr("Pause")
         if (page.finished) return qsTr("Listen again")
@@ -47,6 +57,7 @@ FocusScope {
         else Player.playBook(page.bookId)
     }
     function statusText() {
+        if (book.offline) return qsTr("Storage offline. The book comes back, at your place, when its folder is reachable again.")
         if (!book.available) return qsTr("Files missing. Your place is saved.")
         if (page.finished) return book.timesFinished > 1 ? qsTr("Finished %1 times").arg(book.timesFinished) : qsTr("Finished")
         if (page.inProgress) return qsTr("%1 of %2").arg(Format.left(book.remainingMs)).arg(Format.shortDuration(book.durationMs))
@@ -161,7 +172,7 @@ FocusScope {
                     Button {
                         Layout.fillWidth: true
                         kind: "filled"
-                        enabled: book.available
+                        enabled: book.available && !book.offline
                         iconName: page.isCurrent && Player.playing ? "pause" : "play"
                         filledIcon: true
                         text: page.primaryText()
@@ -178,10 +189,10 @@ FocusScope {
                         RowLayout {
                             spacing: Theme.spaceS
                             Icon {
-                                visible: page.finished || !book.available
-                                name: book.available ? "check-circle" : "warning"
+                                visible: page.finished || !book.available || book.offline
+                                name: book.offline ? "offline" : (book.available ? "check-circle" : "warning")
                                 size: Theme.iconSmall
-                                color: book.available ? Theme.success : Theme.warning
+                                color: book.offline ? Theme.textMuted : (book.available ? Theme.success : Theme.warning)
                             }
                             UiText {
                                 Layout.fillWidth: true
@@ -351,6 +362,8 @@ FocusScope {
                         Repeater {
                             model: [
                                 { label: qsTr("Length"), value: Format.shortDuration(book.durationMs), source: "" },
+                                { label: qsTr("Format"), value: book.formatText, source: "" },
+                                { label: qsTr("Size"), value: book.sizeBytes > 0 ? page.sizeText(book.sizeBytes) : "", source: "" },
                                 { label: qsTr("Read by"), value: book.narrators, source: book.fieldSources.narrators || "" },
                                 { label: qsTr("Language"), value: book.language, source: "" },
                                 { label: qsTr("Published"), value: book.year > 0 ? String(book.year) : "", source: "" },
@@ -416,6 +429,14 @@ FocusScope {
                                 selectedTextColor: Theme.textOnAccentSoft
                                 Accessible.name: qsTr("Location: %1").arg(text)
                             }
+                        }
+                        Button {
+                            visible: book.canShowInFileManager
+                            Layout.leftMargin: Theme.sp(132) + Theme.spaceL - Theme.spaceM
+                            kind: "text"
+                            iconName: "folder"
+                            text: qsTr("Show in file manager")
+                            onClicked: App.showInFileManager(page.locationUrl(book.locationText))
                         }
                     }
 

@@ -22,6 +22,7 @@ MockListModel {
     onQueryChanged: _schedule()
     onGenreChanged: _schedule()
     onAuthorChanged: _schedule()
+    onLanguageChanged: _schedule()
 
     readonly property Timer _delay: Timer {
         interval: 250
@@ -43,7 +44,7 @@ MockListModel {
             status = LoadStatus.Error
             return
         }
-        let rows = Catalog._select("search", "", query)
+        let rows = Catalog._select("search", "", query, language)
         if (genre !== "") rows = rows.filter(r => Catalog._entry(r.bookKey).genres.indexOf(genre) >= 0)
         if (author !== "") rows = rows.filter(r => r.authors.indexOf(author) >= 0)
         _setRows(rows)

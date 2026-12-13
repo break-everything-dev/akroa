@@ -280,3 +280,9 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
     "0 MB" (QA-11).
   * **`CatalogSearch` / `CatalogBrowse`**: input `language` honoured
     (default: the device languages); the UI offers a language filter (QA-15).
+* v3 notes from the UI (2026-12-13): implemented in the mock as written. The
+  UI passes `CatalogSearch/CatalogBrowse.language` as `""` (the device's
+  languages, the default) or `"*"` (all languages), otherwise a language
+  name as catalogue rows report it. `App.showInFileManager(url)` receives a
+  `file://` URL built from `BookDetails.locationText`; a `locationUrl`
+  property on `BookDetails` would be cleaner (request, not required).

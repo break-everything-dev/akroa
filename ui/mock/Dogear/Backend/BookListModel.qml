@@ -17,6 +17,7 @@ MockListModel {
     property string facetValue: ""
     property bool includeMissing: true
     property bool missingOnly: false
+    property int sourceFilter: -1
     property int status: LoadStatus.Idle
 
     onFilterTextChanged: _schedule()
@@ -27,6 +28,9 @@ MockListModel {
     onSeriesIdChanged: _schedule()
     onIncludeMissingChanged: _schedule()
     onMissingOnlyChanged: _schedule()
+    onSourceFilterChanged: _schedule()
+    onFacetKindChanged: _schedule()
+    onFacetValueChanged: _schedule()
 
     property bool _queued: false
     function _schedule() {
@@ -39,7 +43,8 @@ MockListModel {
         const rows = Library._query({
             filterText: filterText, readingStatusFilter: readingStatusFilter, sort: sort,
             descending: descending, personId: personId, seriesId: seriesId,
-            includeMissing: includeMissing, missingOnly: missingOnly
+            includeMissing: includeMissing, missingOnly: missingOnly, sourceFilter: sourceFilter,
+            facetKind: facetKind, facetValue: facetValue
         })
         _setRows(rows)
         status = rows.length > 0 ? LoadStatus.Ready : LoadStatus.Empty

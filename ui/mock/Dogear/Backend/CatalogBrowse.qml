@@ -9,6 +9,7 @@ MockListModel {
     property string providerId: ""
     property string kind: "newest"
     property string value: ""
+    property string language: ""
     property int status: LoadStatus.Idle
     property string errorText: ""
     readonly property bool canFetchMore: false
@@ -18,6 +19,7 @@ MockListModel {
 
     onKindChanged: Qt.callLater(_run)
     onValueChanged: Qt.callLater(_run)
+    onLanguageChanged: Qt.callLater(_run)
 
     readonly property Connections _catalog: Connections {
         target: Catalog
@@ -31,7 +33,7 @@ MockListModel {
             status = LoadStatus.Error
             return
         }
-        const rows = Catalog._select(kind, value, "")
+        const rows = Catalog._select(kind, value, "", language)
         _setRows(rows)
         errorText = ""
         status = rows.length > 0 ? LoadStatus.Ready : LoadStatus.Empty

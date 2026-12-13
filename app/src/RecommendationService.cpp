@@ -43,19 +43,6 @@ constexpr QLatin1StringView CatalogueAllowedKey{"recommend.catalogueAllowed"};
 constexpr QLatin1StringView AutoKeysKey{"downloads.autoKeys"};
 constexpr QLatin1StringView DeclinedKey{"downloads.declined"};
 
-QStringList deviceLanguages()
-{
-    QStringList languages;
-    for (const QString &tag : QLocale::system().uiLanguages()) {
-        const QString primary = tag.section(u'-', 0, 0).section(u'_', 0, 0).toLower();
-        if (primary.size() >= 2 && primary != "c"_L1 && !languages.contains(primary))
-            languages.append(primary);
-    }
-    if (languages.isEmpty())
-        languages.append(u"en"_s);
-    return languages;
-}
-
 recommend::Candidate catalogueCandidate(const catalog::CatalogBook &book)
 {
     recommend::Candidate c;
@@ -101,6 +88,19 @@ std::optional<catalog::CatalogQuery> toCatalogQuery(const recommend::CatalogQuer
 }
 
 } // namespace
+
+QStringList deviceLanguages()
+{
+    QStringList languages;
+    for (const QString &tag : QLocale::system().uiLanguages()) {
+        const QString primary = tag.section(u'-', 0, 0).section(u'_', 0, 0).toLower();
+        if (primary.size() >= 2 && primary != "c"_L1 && !languages.contains(primary))
+            languages.append(primary);
+    }
+    if (languages.isEmpty())
+        languages.append(u"en"_s);
+    return languages;
+}
 
 QString bcp47FromLanguageName(const QString &name)
 {
@@ -348,8 +348,7 @@ QVariantMap RecommendationService::rowFor(const QString &key, const recommend::R
         if (!book)
             return {};
         const auto progress = m_context.progress().load(id).valueOr(std::nullopt);
-        row = bookRow(book.value(), progress, book.value().availability == Availability::Present,
-                      m_context.rowContext());
+        row = bookRow(book.value(), progress, false, m_context.rowContext());
         row.insert(u"providerId"_s, QString());
         row.insert(u"bookKey"_s, key);
         row.insert(u"language"_s, book.value().language);

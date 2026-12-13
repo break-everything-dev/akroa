@@ -2,6 +2,10 @@
 #include "BookRows.h"
 
 #include <dogear/core/BookTimeline.h>
+#include <dogear/storage/BookRepository.h>
+
+#include <QCoreApplication>
+#include <QMap>
 
 #include <QDir>
 
@@ -22,10 +26,11 @@ QString joined(const QStringList &names)
 
 QList<QByteArray> bookRoleNames()
 {
-    return {"bookId",     "title",          "subtitle",   "authors",    "narrators",
-            "seriesName", "seriesSequence", "coverUrl",   "durationMs", "positionMs",
-            "progress",   "readingStatus",  "available",  "sourceKind", "isDownload",
-            "addedAt",    "lastPlayedAt",   "remainingMs"};
+    return {"bookId",     "offline",    "formatText", "locationHint", "title",
+            "subtitle",   "authors",    "narrators",  "seriesName",   "seriesSequence",
+            "coverUrl",   "durationMs", "positionMs", "progress",     "readingStatus",
+            "available",  "sourceKind", "isDownload", "addedAt",      "lastPlayedAt",
+            "remainingMs"};
 }
 
 QList<QByteArray> chapterRoleNames()
@@ -55,9 +60,52 @@ QVariantMap noSeriesReference()
     return {{u"available"_s, false}};
 }
 
-QVariantMap bookRow(const Book &book, const std::optional<Progress> &progress, bool available,
+QString formatText(const Book &book, const QList<Track> &tracks)
+{
+    auto tr = [](const char *text) { return QCoreApplication::translate("BookRows", text); };
+    QMap<QString, int> suffixes;
+    for (const Track &t : tracks)
+        ++suffixes[t.relativePath.section(u'.', -1).toUpper()];
+    QString format = tr("Audio");
+    int most = 0;
+    for (auto it = suffixes.constBegin(); it != suffixes.constEnd(); ++it) {
+        if (it.value() > most && it.key().size() <= 5) {
+            most = it.value();
+            format = it.key();
+        }
+    }
+    const auto n = tracks.size();
+    switch (book.sourceKind) {
+    case BookSourceKind::Archive: {
+        const QString name = book.rootUrl.adjusted(QUrl::RemoveFragment).fileName().toLower();
+        const QString archive =
+            name.endsWith(".tar.gz"_L1) ? u"TAR.GZ"_s : name.section(u'.', -1).toUpper();
+        return n == 1 ? tr("%1 archive · 1 %2 file").arg(archive, format)
+                      : tr("%1 archive · %2 %3 files").arg(archive).arg(n).arg(format);
+    }
+    case BookSourceKind::Stream:
+        return n == 1 ? tr("Streamed · 1 part") : tr("Streamed · %1 parts").arg(n);
+    default:
+        return n == 1 ? tr("%1 · 1 file").arg(format) : tr("%1 · %2 files").arg(format).arg(n);
+    }
+}
+
+QString locationHint(const Book &book)
+{
+    switch (book.sourceKind) {
+    case BookSourceKind::Stream:
+        return book.rootUrl.host();
+    case BookSourceKind::Folder:
+        return book.rootUrl.adjusted(QUrl::StripTrailingSlash).fileName();
+    default:
+        return book.rootUrl.adjusted(QUrl::RemoveFragment).fileName();
+    }
+}
+
+QVariantMap bookRow(const Book &book, const std::optional<Progress> &progress, bool offline,
                     const RowContext &context)
 {
+    const bool available = book.availability == Availability::Present;
     const auto duration = static_cast<double>(book.durationMs);
     // A sampled book (under 10 s heard) stays "not started" but keeps its
     // place, so the UI offers Resume next to it (LR-RES-8).
@@ -91,6 +139,10 @@ QVariantMap bookRow(const Book &book, const std::optional<Progress> &progress, b
         {u"addedAt"_s, jsDate(book.addedAt)},
         {u"lastPlayedAt"_s, jsDate(progress ? progress->lastPlayedAt : QDateTime())},
         {u"remainingMs"_s, remaining},
+        {u"offline"_s, offline},
+        {u"formatText"_s,
+         context.books ? formatText(book, context.books->tracks(book.id).valueOr({})) : QString()},
+        {u"locationHint"_s, locationHint(book)},
     };
 }
 
@@ -99,8 +151,7 @@ QList<QVariantMap> bookRows(const QList<storage::LibraryEntry> &entries, const R
     QList<QVariantMap> rows;
     rows.reserve(entries.size());
     for (const storage::LibraryEntry &e : entries) {
-        const bool available = e.book.availability == Availability::Present && !e.offline;
-        rows.append(bookRow(e.book, e.progress, available, context));
+        rows.append(bookRow(e.book, e.progress, e.offline, context));
     }
     return rows;
 }

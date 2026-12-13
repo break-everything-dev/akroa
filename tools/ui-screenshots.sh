@@ -47,7 +47,7 @@ shot() { # name, then uishot arguments
 }
 
 routes=(home library book:7 player settings sheet:speed sheet:sleep sheet:chapters
-        discover catalog:treasure-island downloads person series)
+        discover catalog:treasure-island downloads person series folders filters sheet:shortcuts)
 name_of() { echo "${1//:/-}"; }
 
 declare -A sizes=([phone]=412x915 [laptop]=1440x900)
@@ -66,6 +66,10 @@ for size in "${!sizes[@]}"; do
     shot "$size-light-empty-home" --size "${sizes[$size]}" --theme light --input "$input" --scenario empty --route home
 done
 
+shot "phone-light-problems-library" --size 412x915 --theme light --input touch --scenario problems --route library
+shot "phone-light-problems-player" --size 412x915 --theme light --input touch --scenario problems --route player
+shot "laptop-dark-problems-home" --size 1440x900 --theme dark --scenario problems --route home
+shot "small-light-200pct-player" --size 360x640 --theme light --input touch --text-scale 2 --route player
 shot "phone-light-metered-download" --size 412x915 --theme light --input touch --metered --route catalog:jane-eyre:download
 shot "phone-dark-offline-discover" --size 412x915 --theme dark --input touch --offline --route discover
 

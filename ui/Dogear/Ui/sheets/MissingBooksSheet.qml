@@ -26,6 +26,7 @@ Sheet {
                 required property string title
                 required property string authors
                 required property url coverUrl
+                required property string locationHint
                 width: parent.width
                 spacing: Theme.spaceM
                 Cover {
@@ -41,6 +42,14 @@ Sheet {
                     spacing: 0
                     UiText { Layout.fillWidth: true; text: title; role: "bodyStrong"; elide: Text.ElideRight }
                     UiText { Layout.fillWidth: true; text: authors; role: "bodySmall"; muted: true; elide: Text.ElideRight }
+                    UiText {
+                        Layout.fillWidth: true
+                        visible: missingRow.locationHint !== ""
+                        text: qsTr("Was in %1").arg(missingRow.locationHint)
+                        role: "caption"
+                        muted: true
+                        elide: Text.ElideMiddle
+                    }
                 }
             }
         }

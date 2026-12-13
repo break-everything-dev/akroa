@@ -19,17 +19,18 @@ T.AbstractButton {
     required property real remainingMs
     required property string seriesName
     required property real seriesSequence
+    required property bool offline
 
     property real coverSize: 140
     property string caption: ""
     property color matte: Theme.bg
 
     readonly property bool inProgress: readingStatus === ReadingStatus.InProgress
-    readonly property string statusLine: caption !== "" ? caption
-                                       : !available ? qsTr("Files missing")
-                                       : inProgress ? Format.left(remainingMs)
-                                       : readingStatus === ReadingStatus.Finished ? qsTr("Finished")
-                                       : authors
+    // Status is a badge on the cover; the line under the title stays the author (QA-20).
+    readonly property string badgeText: offline ? qsTr("Storage offline")
+                                      : !available ? qsTr("Missing")
+                                      : readingStatus === ReadingStatus.Finished ? qsTr("Finished") : ""
+    readonly property string statusLine: caption !== "" ? caption : authors
 
     implicitWidth: coverSize
     implicitHeight: coverSize + Theme.tileTextHeight
@@ -37,7 +38,7 @@ T.AbstractButton {
     focusPolicy: Qt.StrongFocus
     onClicked: Router.openBook(bookId)
     Accessible.role: Accessible.Button
-    Accessible.name: title + ", " + authors + ", " + statusLine
+    Accessible.name: [title, authors, badgeText !== "" ? badgeText : (inProgress ? Format.left(remainingMs) : "")].filter(s => s !== "").join(", ")
 
     contentItem: Item {
         Cover {
@@ -50,27 +51,36 @@ T.AbstractButton {
             dogEar: tile.inProgress
             matte: tile.matte
             decorative: true
-            opacity: tile.available ? 1 : 0.55
+            opacity: tile.available && !tile.offline ? 1 : 0.55
         }
         Rectangle {
-            visible: !tile.available
+            visible: tile.badgeText !== ""
             anchors.left: cover.left
             anchors.bottom: cover.bottom
             anchors.margins: Theme.spaceS
-            width: missingRow.implicitWidth + Theme.spaceM
-            height: missingRow.implicitHeight + Theme.spaceXs * 2
+            width: Math.min(tile.coverSize - 2 * Theme.spaceS, badgeRow.implicitWidth + Theme.spaceM)
+            height: badgeRow.implicitHeight + Theme.spaceXs * 2
             radius: height / 2
             color: Theme.surface
             Row {
-                id: missingRow
+                id: badgeRow
                 anchors.centerIn: parent
                 spacing: 4
-                Icon { name: "warning"; size: 16; color: Theme.warning; anchors.verticalCenter: parent.verticalCenter }
-                UiText { text: qsTr("Missing"); role: "caption"; anchors.verticalCenter: parent.verticalCenter }
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: tile.offline ? "offline" : (!tile.available ? "warning" : "check")
+                    size: 16
+                    color: tile.offline ? Theme.textMuted : (!tile.available ? Theme.warning : Theme.success)
+                }
+                UiText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: tile.badgeText
+                    role: "caption"
+                }
             }
         }
         IconButton {
-            visible: tile.available && !Adaptive.touch && (tile.hovered || hovered)
+            visible: tile.available && !tile.offline && !Adaptive.touch && (tile.hovered || hovered)
             anchors.right: cover.right
             anchors.bottom: cover.bottom
             anchors.margins: Theme.spaceXs

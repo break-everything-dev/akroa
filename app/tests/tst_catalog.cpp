@@ -11,6 +11,7 @@
 #include "DownloadsBackend.h"
 #include "Enums.h"
 #include "LibraryScanner.h"
+#include "SettingsStore.h"
 
 #include <dogear/catalog/FakeHttpClient.h>
 #include <dogear/catalog/InternetArchiveResolver.h>
@@ -144,6 +145,8 @@ private Q_SLOTS:
             response(readFile(Fixtures + u"/catalog/librivox_audiobooks_search.json"_s)));
         http->setResponse(catalog::LibriVoxProvider::detailUrl(config, BookKey),
                           response(detailJson()));
+        http->setResponse(catalog::LibriVoxProvider::detailUrl(config, u"4045"_s),
+                          response(detailJson()));
         http->setResponse(
             catalog::InternetArchiveResolver::metadataUrl(config.archiveBase, Identifier),
             response("{}", 404));
@@ -192,6 +195,35 @@ private Q_SLOTS:
         QVERIFY(details.links()->count() > 0); // LibriVox page, IA item, text source
         QCOMPARE(details.authorsModel()->get(0).value(u"name"_s).toString(), u"Jane Austen"_s);
         QCOMPARE(details.property("inLibrary").toBool(), false);
+        QCOMPARE(details.property("sizeBytes").toDouble(), -1.0); // QA-11: unknown, not 0 MB
+    }
+
+    void offlineDetailsReportAnErrorAndCanBeRetried()
+    {
+        QVERIFY(m_context->settings().setValue(u"privacy/offlineMode"_s, true));
+        app::CatalogBookDetails details;
+        details.setProviderId(u"librivox"_s);
+        details.setBookKey(u"4045"_s);
+        QTRY_COMPARE(details.property("status").toInt(), int(app::qmlenums::LoadStatus::Error));
+        QVERIFY(!details.property("errorText").toString().isEmpty());
+        QVERIFY(m_context->settings().setValue(u"privacy/offlineMode"_s, false));
+        details.retry();
+        QTRY_COMPARE_WITH_TIMEOUT(details.property("status").toInt(),
+                                  int(app::qmlenums::LoadStatus::Ready), NetworkTimeoutMs);
+    }
+
+    void catalogueResultsHonourTheLanguage()
+    {
+        // QA-15: LibriVox cannot filter by language; the app filters its results.
+        app::CatalogSearch search;
+        search.setProperty("query", u"pride"_s);
+        search.setProperty("language", u"fr"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(search.status(), int(app::qmlenums::LoadStatus::Empty),
+                                  NetworkTimeoutMs);
+        search.setProperty("language", u"*"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(search.status(), int(app::qmlenums::LoadStatus::Ready),
+                                  NetworkTimeoutMs);
+        QCOMPARE(search.count(), 3);
     }
 
     void aStreamedBookIsAnOrdinaryRecord()

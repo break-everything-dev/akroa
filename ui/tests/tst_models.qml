@@ -28,6 +28,37 @@ TestCase {
     Component { id: series; SeriesDetails { seriesId: 3 } }
     Component { id: iconButton; IconButton { iconName: "play" } }
     Component { id: textButton; Button { text: "Resume" } }
+    Component {
+        id: tile
+        BookTile {
+            bookId: 24; title: "Анна Каренина"; authors: "Лев Толстой"; coverUrl: ""; progress: 0
+            readingStatus: ReadingStatus.NotStarted; available: true; remainingMs: 0; seriesName: ""
+            seriesSequence: 0; offline: false
+        }
+    }
+
+    function test_facetAndSourceFilters() {
+        const m = createTemporaryObject(bookList, testCase, { facetKind: FacetKind.Authors, facetValue: "Jane Austen" })
+        tryCompare(m, "count", 3)
+        m.facetKind = FacetKind.Series
+        m.facetValue = "Oz"
+        tryCompare(m, "count", 3)
+        m.facetKind = -1
+        m.sourceFilter = 1
+        tryCompare(m, "count", 2)
+        m.sourceFilter = -1
+        m.includeMissing = false
+        tryVerify(() => m.count === Library.bookCount - Library.missingBooks.count)
+    }
+
+    function test_offlineIsNotMissing() {
+        const t = createTemporaryObject(tile, testCase, { offline: true })
+        compare(t.badgeText, "Storage offline")
+        compare(t.statusLine, "Лев Толстой", "the author stays visible")
+        t.offline = false
+        t.available = false
+        compare(t.badgeText, "Missing")
+    }
 
     function isItemModel(m) {
         return m !== null && m !== undefined && typeof m.rowCount === "function"

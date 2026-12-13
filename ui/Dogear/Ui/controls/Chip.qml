@@ -45,7 +45,7 @@ T.Button {
             id: pill
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
-            height: Math.max(36, parent.height - 12)
+            height: Math.max(40, parent.height - 8)
             radius: height / 2
             color: control.checked ? Theme.accentSoft : "transparent"
             border.width: control.checked ? 0 : 1

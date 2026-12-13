@@ -49,6 +49,10 @@ QtObject {
     property var nextInSeries: ({ available: false })
     property var previousInSeries: ({ available: false })
     property bool hasCustomCover: false
+    property string formatText
+    property bool offline: false
+    property string locationHint
+    property bool canShowInFileManager: false
     property int status: LoadStatus.Idle
 
     onBookIdChanged: _fill()
@@ -78,7 +82,10 @@ QtObject {
         language = b.language
         publisher = "LibriVox"
         year = b.year
-        sizeBytes = Math.round(b.durationMs / 1000 * 8000)
+        sizeBytes = b.sizeBytes
+        formatText = b.formatText
+        canShowInFileManager = App.platform !== "android" && b.sourceKind !== SourceKind.Stream && b.available
+                               && Library._offlineRoots.indexOf(b.rootId) < 0
         const folder = b.authors.split(", ")[0] + "/" + b.title
         locationText = ["/home/listener/Audiobooks/" + folder, "/home/listener/Audiobooks/" + folder + ".zip",
                         "/home/listener/Audiobooks/" + folder + ".m4b", "LibriVox (streaming)"][b.sourceKind]
