@@ -13,6 +13,11 @@ Sheet {
 
     Setting { id: current; key: sheet.setting.key || "" }
 
+    // A choice may list `platforms`, like a setting; others are not offered.
+    function offered(choices, platform) {
+        return (choices || []).filter(c => !c.platforms || c.platforms.indexOf(platform) >= 0)
+    }
+
     UiText {
         visible: text !== ""
         width: sheet.innerWidth
@@ -25,7 +30,7 @@ Sheet {
         spacing: 2
         Accessible.role: Accessible.List
         Repeater {
-            model: sheet.setting.choices || []
+            model: sheet.offered(sheet.setting.choices, App.platform)
             delegate: ListRow {
                 required property var modelData
                 readonly property bool selected: String(current.value) === String(modelData.value)

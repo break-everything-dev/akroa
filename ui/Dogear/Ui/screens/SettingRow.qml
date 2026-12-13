@@ -15,8 +15,16 @@ FocusScope {
     property var setting: ({})
     property bool showDivider: false
     readonly property string type: setting.type || ""
-    readonly property bool available: !setting.dependsOn || dependency.value === setting.dependsOn.equals
+    // dependsOn: { key, equals } enables the row for one value of `key`;
+    // { key, notEquals } for every value but one.
+    readonly property bool available: !setting.dependsOn
+                                      || (setting.dependsOn.notEquals !== undefined
+                                          ? dependency.value !== setting.dependsOn.notEquals
+                                          : dependency.value === setting.dependsOn.equals)
     readonly property bool clickable: type === "bool" || type === "choice"
+    // A one-line status note under the value (UI state, not schema text).
+    readonly property string note: setting.key === "appearance/theme" && Theme.systemColoursAdjusted
+                                   ? qsTr("Some colours were adjusted to stay readable.") : ""
 
     implicitWidth: 320
     implicitHeight: Math.max(Theme.touchTarget + Theme.spaceL, layout.implicitHeight + 2 * Theme.spaceM)
@@ -133,6 +141,14 @@ FocusScope {
                 text: row.label(current.value)
                 role: "bodySmall"
                 color: Theme.accent
+                wrapMode: Text.Wrap
+            }
+            UiText {
+                Layout.fillWidth: true
+                visible: text !== ""
+                text: row.note
+                role: "bodySmall"
+                muted: true
                 wrapMode: Text.Wrap
             }
             TextField {

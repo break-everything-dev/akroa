@@ -286,3 +286,10 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
   name as catalogue rows report it. `App.showInFileManager(url)` receives a
   `file://` URL built from `BookDetails.locationText`; a `locationUrl`
   property on `BookDetails` would be cleaner (request, not required).
+* Schema format (2026-12-13, UI-only, no backend change): a `choice` entry
+  may carry `platforms` (offered only there, like a setting's `platforms`);
+  `dependsOn` may use `notEquals` instead of `equals`. New theme choice
+  `appearance/theme = "systemColors"` (Linux, Windows): the UI derives its
+  colours from Qt's application palette (`SystemPalette`); `appearance/accent`
+  is disabled, not reset, while it is chosen. `SettingsStore` already accepts
+  the value (it validates against `choices`).

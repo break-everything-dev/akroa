@@ -4,6 +4,7 @@
 // a PNG. Exits non-zero if any QML warning or error was logged.
 //
 //   uishot --size 412x915 --theme dark --route player --out shot.png
+//   uishot --theme systemColors --palette tools/palettes/breeze-dark.json --out shot.png
 //
 // Without --out the window stays open (a quick way to try the UI).
 // Run under xvfb-run for headless use; the offscreen platform does not
@@ -16,6 +17,8 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QtQml/QQmlExtensionPlugin>
+
+#include "MockPalette.h"
 
 #include <cstdio>
 #include <vector>
@@ -42,6 +45,7 @@ struct Options {
     int height = 900;
     QString route = QStringLiteral("home");
     QString out;
+    QString paletteFile; // JSON role → "#rrggbb", applied as the desktop's palette
     int settleMs = 900;
     bool rtl = false;
     QStringList mockArguments; // passed to the mock backend through argv
@@ -56,9 +60,10 @@ bool parseOptions(const QStringList &arguments, Options &options, QString &error
     parser.addHelpOption();
     const QCommandLineOption size(QStringLiteral("size"), QStringLiteral("Window size WxH in dp."),
                                   QStringLiteral("WxH"));
-    const QCommandLineOption theme(QStringLiteral("theme"),
-                                   QStringLiteral("system|light|dark|black|sepia|highContrast"),
-                                   QStringLiteral("name"));
+    const QCommandLineOption theme(
+        QStringLiteral("theme"),
+        QStringLiteral("system|light|dark|black|sepia|highContrast|systemColors"),
+        QStringLiteral("name"));
     const QCommandLineOption accent(QStringLiteral("accent"),
                                     QStringLiteral("binding|oxblood|ink|plum"),
                                     QStringLiteral("name"));
@@ -92,8 +97,13 @@ bool parseOptions(const QStringList &arguments, Options &options, QString &error
                                      QStringLiteral("Simulate no network."));
     const QCommandLineOption motion(QStringLiteral("motion"),
                                     QStringLiteral("Keep animations (default: reduced motion)."));
+    const QCommandLineOption palette(
+        QStringLiteral("palette"),
+        QStringLiteral("JSON file of palette role -> \"#rrggbb\" to use as the desktop's colours "
+                       "(see tools/palettes/)."),
+        QStringLiteral("file"));
     parser.addOptions({size, theme, accent, textScale, scenario, rtl, route, out, input, platform,
-                       systemScheme, settle, playing, motion, metered, offline});
+                       systemScheme, settle, playing, motion, metered, offline, palette});
     if (!parser.parse(arguments)) {
         error = parser.errorText();
         return false;
@@ -114,6 +124,7 @@ bool parseOptions(const QStringList &arguments, Options &options, QString &error
     if (parser.isSet(route))
         options.route = parser.value(route);
     options.out = parser.value(out);
+    options.paletteFile = parser.value(palette);
     options.rtl = parser.isSet(rtl);
     if (parser.isSet(settle))
         options.settleMs = parser.value(settle).toInt();
@@ -177,6 +188,17 @@ int main(int argc, char *argv[])
     QGuiApplication::setOrganizationName(QStringLiteral("Dogear"));
     if (options.rtl)
         QGuiApplication::setLayoutDirection(Qt::RightToLeft);
+    if (!options.paletteFile.isEmpty()) {
+        const auto roles = dogear::mock::MockPalette::readRolesFile(options.paletteFile, error);
+        const auto palette = roles
+            ? dogear::mock::MockPalette::withRoles(QGuiApplication::palette(), *roles, error)
+            : std::nullopt;
+        if (!palette) {
+            std::fprintf(stderr, "uishot: --palette: %s\n", qPrintable(error));
+            return 64;
+        }
+        QGuiApplication::setPalette(*palette);
+    }
 
     QQmlApplicationEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
