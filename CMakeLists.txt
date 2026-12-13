@@ -15,7 +15,11 @@ include(AkroaModule)
 
 # Qt 6.4 is the floor (what Ubuntu 24.04 LTS ships). Release builds use a
 # newer Qt; see docs/DECISIONS.md (ADR-002).
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core)
+# Qt's imported targets are directory scoped, so every Qt component any
+# module uses is found here, once, where all subdirectories can see it.
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui)
+find_package(Qt6 6.4 OPTIONAL_COMPONENTS
+    Concurrent DBus Multimedia Network Qml Quick QuickControls2 QuickTest Sql Svg)
 qt_standard_project_setup()
 
 if(AKROA_BUILD_TESTS)
