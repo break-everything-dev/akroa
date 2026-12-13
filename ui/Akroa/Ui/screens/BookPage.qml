@@ -39,7 +39,7 @@ FocusScope {
     function primaryText() {
         if (page.isCurrent && Player.playing) return qsTr("Pause")
         if (page.finished) return qsTr("Listen again")
-        if (page.inProgress) return qsTr("Resume")
+        if (page.inProgress || book.positionMs > 0) return qsTr("Resume")
         return qsTr("Play")
     }
     function primaryAction() {
@@ -413,7 +413,7 @@ FocusScope {
                                 font: Theme.fonts.bodySmall
                                 color: Theme.text
                                 selectionColor: Theme.accentSoft
-                                selectedTextColor: Theme.onAccentSoft
+                                selectedTextColor: Theme.textOnAccentSoft
                                 Accessible.name: qsTr("Location: %1").arg(text)
                             }
                         }

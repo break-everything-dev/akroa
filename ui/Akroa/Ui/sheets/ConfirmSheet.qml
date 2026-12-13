@@ -14,6 +14,8 @@ Sheet {
     property string optionText: ""
     property bool optionChecked: true
     property var action: null
+    property string alternativeText: ""   // optional second choice
+    property var alternativeAction: null
 
     UiText {
         width: sheet.innerWidth
@@ -40,6 +42,17 @@ Sheet {
                 sheet.close()
                 if (act)
                     act(keep)
+            }
+        }
+        Button {
+            visible: sheet.alternativeText !== ""
+            kind: "tonal"
+            text: sheet.alternativeText
+            onClicked: {
+                const act = sheet.alternativeAction
+                sheet.close()
+                if (act)
+                    act()
             }
         }
         Button {

@@ -14,9 +14,9 @@ T.Button {
     property bool filledIcon: false
     property color contentColor: {
         switch (kind) {
-        case "filled": return Theme.onAccent
-        case "danger": return Theme.onDanger
-        case "tonal": return Theme.onAccentSoft
+        case "filled": return Theme.textOnAccent
+        case "danger": return Theme.textOnDanger
+        case "tonal": return Theme.textOnAccentSoft
         default: return Theme.accent
         }
     }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma Singleton
 import QtQuick
+import Akroa.MockSupport
 
 // Mock of the Player singleton. A 250 ms timer advances the position at the
 // chosen speed; the sleep timer counts down in playing time. Nothing plays
@@ -30,8 +31,8 @@ QtObject {
     property string chapterTitle: ""
     readonly property real chapterPositionMs: positionMs - _chapterStart
     property real chapterDurationMs: 0
-    readonly property ListModel chapters: ListModel {}
-    readonly property ListModel bookmarks: ListModel {}
+    readonly property var chapters: MockListModel {}
+    readonly property var bookmarks: MockListModel {}
     property real speed: 1.0
     readonly property real minSpeed: 0.5
     readonly property real maxSpeed: 4.0
@@ -59,7 +60,34 @@ QtObject {
         play()
     }
     function playCatalogBook(provider, key, sectionIndex) {
-        App._post(NoticeKind.Info, qsTr("Streaming is not available in the mock backend."), "", null)
+        const e = Catalog._entry(key)
+        if (!e) return
+        if (hasBook && !isStream) _save()
+        bookId = 0; providerId = provider; bookKey = key; isStream = true
+        title = e.title
+        authors = e.authors.map(a => a.name).join(", ")
+        narrators = e.readers.length > 3 ? qsTr("LibriVox volunteers") : e.readers.join(", ")
+        coverUrl = e.coverUrl
+        speed = 1
+        errorText = ""
+        let start = 0
+        const rows = []
+        _starts = []
+        e.sections.forEach(function (s) {
+            _starts.push(start)
+            rows.push({ index: s.index, title: s.title, startMs: start, durationMs: s.durationMs, isCurrent: false, isPlayed: false })
+            start += s.durationMs
+        })
+        chapters._setRows(rows)
+        durationMs = start
+        chapterCount = rows.length
+        chapterIndex = -1
+        positionMs = _starts[Math.max(0, Math.min(sectionIndex, _starts.length - 1))] || 0
+        _updateChapter()
+        bookmarks._clear()
+        nextInSeries = { available: false }
+        hasBook = true
+        playing = true
     }
     function play() { if (hasBook) { playing = true; Library._markPlayed(bookId) } }
     function pause() { if (playing) { playing = false; _save() } }
@@ -121,7 +149,7 @@ QtObject {
         const mark = { bookmarkId: _nextBookmark++, positionMs: Math.round(positionMs), note: note,
                        createdAt: new Date(), chapterTitle: chapterTitle, isAutomatic: false }
         b.bookmarks.push(mark)
-        bookmarks.append(mark)
+        bookmarks._append(mark)
         App._post(NoticeKind.Success, qsTr("Bookmark added at %1.").arg(_clock(positionMs)), "", null)
     }
     function updateBookmark(id, note) {
@@ -143,8 +171,8 @@ QtObject {
     }
     function goToBookmark(id) {
         for (let i = 0; i < bookmarks.count; ++i) {
-            if (bookmarks.get(i).bookmarkId === id)
-                _jump(bookmarks.get(i).positionMs)
+            if (bookmarks._get(i).bookmarkId === id)
+                _jump(bookmarks._get(i).positionMs)
         }
     }
     function playNextInSeries() {
@@ -192,7 +220,7 @@ QtObject {
         canUndoSeek = false
         const list = Library.continueListening
         if (list.count > 0) {
-            _load(list.get(0).bookId)
+            _load(list._get(0).bookId)
             playing = MockScenario.argument("--playing", "no") !== "no"
         }
         else {
@@ -204,6 +232,9 @@ QtObject {
         const b = Library._book(id)
         if (!b) return
         bookId = id
+        isStream = false
+        providerId = ""
+        bookKey = ""
         title = b.title
         authors = b.authors
         narrators = b.narrators
@@ -211,12 +242,12 @@ QtObject {
         durationMs = b.durationMs
         speed = b.speed || 1
         errorText = b.available ? "" : qsTr("The files of “%1” can’t be found. Your place is saved.").arg(b.title)
-        chapters.clear()
+        chapters._clear()
         _starts = b.chapters.map(c => c.startMs)
         chapterCount = b.chapters.length
         chapterIndex = -1
         for (let i = 0; i < b.chapters.length; ++i)
-            chapters.append({ index: i, title: b.chapters[i].title, startMs: b.chapters[i].startMs,
+            chapters._append({ index: i, title: b.chapters[i].title, startMs: b.chapters[i].startMs,
                               durationMs: b.chapters[i].durationMs, isCurrent: false, isPlayed: false })
         positionMs = b.positionMs >= b.durationMs ? 0 : b.positionMs
         _updateChapter()
@@ -232,8 +263,8 @@ QtObject {
         if (b) positionMs = b.positionMs
     }
     function _loadBookmarks(b) {
-        bookmarks.clear()
-        b.bookmarks.forEach(m => bookmarks.append(m))
+        bookmarks._clear()
+        b.bookmarks.forEach(m => bookmarks._append(m))
     }
     function _save() {
         if (hasBook)
@@ -254,12 +285,12 @@ QtObject {
         while (i > 0 && _starts[i] > positionMs) --i
         if (i === chapterIndex || i < 0) return
         if (chapterIndex >= 0 && chapterIndex < chapters.count)
-            chapters.setProperty(chapterIndex, "isCurrent", false)
+            chapters._set(chapterIndex, "isCurrent", false)
         for (let k = 0; k < chapters.count; ++k)
-            chapters.setProperty(k, "isPlayed", k < i)
+            chapters._set(k, "isPlayed", k < i)
         chapterIndex = i
-        chapters.setProperty(i, "isCurrent", true)
-        const c = chapters.get(i)
+        chapters._set(i, "isCurrent", true)
+        const c = chapters._get(i)
         chapterTitle = c.title
         chapterDurationMs = c.durationMs
         _chapterStart = c.startMs

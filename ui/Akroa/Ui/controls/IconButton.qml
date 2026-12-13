@@ -16,8 +16,10 @@ T.Button {
     property bool filledIcon: false
     property string badge: ""
     property string shortcutHint: ""
-    property color iconColor: kind === "filled" ? Theme.onAccent
-                             : kind === "tonal" ? Theme.onAccentSoft : Theme.text
+    readonly property color fillColor: kind === "filled" ? Theme.accent
+                                      : kind === "tonal" ? Theme.accentSoft : "transparent"
+    property color iconColor: kind === "filled" ? Theme.textOnAccent
+                             : kind === "tonal" ? Theme.textOnAccentSoft : Theme.text
 
     implicitWidth: Math.max(Theme.touchTarget, visualSize)
     implicitHeight: Math.max(Theme.touchTarget, visualSize)
@@ -54,8 +56,7 @@ T.Button {
             width: control.visualSize
             height: control.visualSize
             radius: width / 2
-            color: control.kind === "filled" ? Theme.accent
-                  : control.kind === "tonal" ? Theme.accentSoft : "transparent"
+            color: control.fillColor
             StateLayer {
                 radius: circle.radius
                 tint: control.iconColor
