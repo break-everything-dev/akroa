@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: MIT
+#include "AppBackend.h"
+
+#include "AppContext.h"
+#include "SettingsStore.h"
+
+#include <QDesktopServices>
+#include <QEvent>
+#include <QGuiApplication>
+#include <QInputDevice>
+#include <QJSEngine>
+#include <QPalette>
+#include <QStyleHints>
+
+#if DOGEAR_HAS_WIDGETS
+#include <QApplication>
+#include <QFileDialog>
+#endif
+
+using namespace Qt::StringLiterals;
+
+namespace dogear::app {
+
+namespace {
+
+constexpr QLatin1StringView FirstRunDone{"firstRunCompleted"};
+constexpr QLatin1StringView WindowStateKey{"windowState"};
+/// Window colours darker than this lightness (0..255) mean a dark scheme.
+constexpr int DarkLightness = 128;
+
+#if DOGEAR_HAS_WIDGETS
+bool hasWidgets()
+{
+    return qobject_cast<QApplication *>(QCoreApplication::instance()) != nullptr;
+}
+#endif
+
+} // namespace
+
+AppBackend::AppBackend(AppContext &context, QObject *parent)
+    : QObject(parent)
+    , m_context(context)
+    , m_notices(new RoleListModel({"noticeId", "kind", "text", "actionLabel"}, this))
+{
+    if (QCoreApplication::instance())
+        QCoreApplication::instance()->installEventFilter(this);
+}
+
+AppBackend::~AppBackend()
+{
+    if (QCoreApplication::instance())
+        QCoreApplication::instance()->removeEventFilter(this);
+}
+
+AppBackend *AppBackend::create(QQmlEngine *, QJSEngine *)
+{
+    AppContext *context = AppContext::current();
+    AppBackend *self = context ? context->appBackend() : nullptr;
+    if (self)
+        QJSEngine::setObjectOwnership(self, QJSEngine::CppOwnership);
+    return self;
+}
+
+QString AppBackend::name() const
+{
+    return QString::fromUtf8(DOGEAR_APP_NAME);
+}
+
+QString AppBackend::version() const
+{
+    return QString::fromUtf8(DOGEAR_VERSION);
+}
+
+QString AppBackend::platform() const
+{
+#if defined(Q_OS_ANDROID)
+    return u"android"_s;
+#elif defined(Q_OS_LINUX)
+    return u"linux"_s;
+#elif defined(Q_OS_WIN)
+    return u"windows"_s;
+#else
+    return u"other"_s;
+#endif
+}
+
+bool AppBackend::canPickFolders() const
+{
+#if DOGEAR_HAS_WIDGETS
+    return hasWidgets();
+#else
+    return false; // Android: the platform module's SAF picker (ADR-027)
+#endif
+}
+
+bool AppBackend::firstRun() const
+{
+    return !m_context.settings().uiState(FirstRunDone, false).toBool();
+}
+
+QString AppBackend::systemColorScheme() const
+{
+    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return u"unknown"_s;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    switch (QGuiApplication::styleHints()->colorScheme()) {
+    case Qt::ColorScheme::Dark:
+        return u"dark"_s;
+    case Qt::ColorScheme::Light:
+        return u"light"_s;
+    default:
+        break;
+    }
+#endif
+    const int lightness = QGuiApplication::palette().color(QPalette::Window).lightness();
+    return lightness < DarkLightness ? u"dark"_s : u"light"_s;
+}
+
+bool AppBackend::touchPrimary() const
+{
+    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return false;
+    bool touch = false;
+    bool pointer = false;
+    for (const QInputDevice *device : QInputDevice::devices()) {
+        touch = touch || device->type() == QInputDevice::DeviceType::TouchScreen;
+        pointer = pointer || device->type() == QInputDevice::DeviceType::Mouse
+            || device->type() == QInputDevice::DeviceType::TouchPad;
+    }
+    return touch && !pointer;
+}
+
+QVariant AppBackend::windowState() const
+{
+    return m_context.settings().uiState(WindowStateKey, QVariantMap()).toMap();
+}
+
+int AppBackend::post(qmlenums::NoticeKind::Value kind, const QString &text,
+                     const QString &actionLabel, std::function<void()> action)
+{
+    const int id = m_nextNotice++;
+    m_notices->appendRow({{u"noticeId"_s, id},
+                          {u"kind"_s, static_cast<int>(kind)},
+                          {u"text"_s, text},
+                          {u"actionLabel"_s, action ? actionLabel : QString()}});
+    if (action)
+        m_actions.insert(id, std::move(action));
+    return id;
+}
+
+void AppBackend::openExternal(const QVariant &link)
+{
+    const QUrl url(link.toString());
+    if (url.scheme() == "https"_L1 || url.scheme() == "http"_L1)
+        QDesktopServices::openUrl(url);
+}
+
+void AppBackend::pickFolder(const QString &purpose)
+{
+#if DOGEAR_HAS_WIDGETS
+    if (hasWidgets()) {
+        auto *dialog = new QFileDialog(nullptr, tr("Choose a folder"));
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->setFileMode(QFileDialog::Directory);
+        dialog->setOption(QFileDialog::ShowDirsOnly);
+        connect(dialog, &QFileDialog::urlSelected, this,
+                [this, purpose](const QUrl &url) { Q_EMIT folderPicked(purpose, url); });
+        dialog->open();
+        return;
+    }
+#endif
+    Q_UNUSED(purpose)
+    post(qmlenums::NoticeKind::Info, tr("Choosing a folder is not available here yet."));
+}
+
+void AppBackend::pickImage()
+{
+#if DOGEAR_HAS_WIDGETS
+    if (hasWidgets()) {
+        auto *dialog = new QFileDialog(nullptr, tr("Choose a picture"));
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->setFileMode(QFileDialog::ExistingFile);
+        dialog->setNameFilter(tr("Pictures (*.jpg *.jpeg *.png *.webp)"));
+        connect(dialog, &QFileDialog::urlSelected, this,
+                [this](const QUrl &url) { Q_EMIT imagePicked(url); });
+        dialog->open();
+        return;
+    }
+#endif
+    post(qmlenums::NoticeKind::Info, tr("Choosing a picture is not available here yet."));
+}
+
+void AppBackend::dismissNotice(int noticeId)
+{
+    m_actions.remove(noticeId);
+    for (int i = 0; i < m_notices->count(); ++i) {
+        if (m_notices->rows().at(i).value(u"noticeId"_s).toInt() == noticeId) {
+            m_notices->removeRowAt(i);
+            return;
+        }
+    }
+}
+
+void AppBackend::triggerNoticeAction(int noticeId)
+{
+    const std::function<void()> action = m_actions.value(noticeId);
+    dismissNotice(noticeId);
+    if (action)
+        action();
+}
+
+void AppBackend::completeFirstRun()
+{
+    if (!firstRun())
+        return;
+    m_context.settings().setUiState(FirstRunDone, true);
+    Q_EMIT firstRunChanged();
+}
+
+void AppBackend::saveWindowState(const QVariant &state)
+{
+    m_context.settings().setUiState(WindowStateKey, state.toMap());
+    m_context.settings().sync();
+    Q_EMIT windowStateChanged();
+}
+
+bool AppBackend::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == QCoreApplication::instance()
+        && event->type() == QEvent::ApplicationPaletteChange)
+        Q_EMIT systemChanged();
+    return QObject::eventFilter(watched, event);
+}
+
+} // namespace dogear::app
