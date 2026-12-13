@@ -137,3 +137,56 @@ basic/advanced flag. The settings UI is generated from it; modules receive
 plain config structs.
 **Consequences.** Adding a setting is one schema entry plus the code that
 uses it. No hand-built settings pages to keep in sync.
+
+---
+
+*ADR-016 to ADR-022 accept the listener panel's recommendations
+(`product/listener-requirements.md` §8–§9).*
+
+## ADR-016 — "Finished" is absolute, never a percentage
+**Decision.** A book is finished when playback reaches the end, or when the
+listener stops within 60 s of the end (configurable 0–10 min, to cover end
+credits). Never a percentage of the length. Always undoable; a finished book
+stays in the history with its re-listen count.
+
+## ADR-017 — Downloads live in persistent app storage, not an evictable cache
+**Context.** OB-14 says "cache", but Android may clear cache directories.
+**Decision.** Downloads go to app-private *persistent* storage (Android:
+app-specific external files), with an optional user-chosen location. A book
+whose download is still running can be played by streaming it from the
+catalogue; playback switches to the local archive once it is complete (the
+position is global, so nothing is lost). Reading a partially downloaded
+archive progressively is a later optimisation.
+**Consequences.** Export stays a byte-identical copy of the provider's file.
+
+## ADR-018 — Private by default
+**Decision.** No accounts, no telemetry, no server of ours. Network is used
+only for what the user asked for: browsing/streaming/downloading from a
+catalogue. Third-party lookups to identify local books or fetch covers are
+off until the user agrees once, in plain language. Books that came from a
+catalogue use that catalogue's details without asking. Automatic downloads
+are off by default and never run on metered connections unless allowed.
+
+## ADR-019 — Offline storage is not deletion
+**Decision.** A library root that cannot be reached (unmounted disk, removed
+SD card, NAS away) marks its books *offline*, not missing, and never raises
+the OB-10 prompt. Only books absent from a reachable root are reported, once
+per scan, as one non-modal batch.
+
+## ADR-020 — A listener id on every progress, bookmark and history row
+**Decision.** Storage records a listener id (default listener 1) with
+progress, bookmarks and listening events from schema version 1, so profiles
+for shared devices can be added later without a migration of history. No
+profile UI in v1.
+
+## ADR-021 — End of a book in a series: offer, do not autoplay
+**Decision.** "Next book in series" (OB-17) is offered at the end of a book
+and on the book page; starting it automatically is a setting that is off by
+default and never applies while a sleep timer is running.
+
+## ADR-022 — Links come from identified records only
+**Decision.** Author and book links (OB-20, OB-21) are shown only when they
+come from an identified record (the catalogue entry, or a Wikidata item
+matched with confidence). Encyclopaedia and catalogue links come first;
+social profiles are shown when the identified record has them. No links from
+loose name searches: a wrong-person link is worse than none.
