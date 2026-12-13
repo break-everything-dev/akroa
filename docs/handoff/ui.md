@@ -11,9 +11,9 @@ Read `docs/ux/ux-spec.md` first (direction, navigation, keyboard map, tokens).
 | `Dogear/Ui/controls/` | 29 controls on `QtQuick.Templates` (list below) |
 | `Dogear/Ui/books/` | BookTile, BookRow, ContinueCard, Shelf |
 | `Dogear/Ui/screens/`, `sheets/`, `shell/`, `Main.qml` | Pages, sheets, mini-player, window |
-| `mock/Dogear/Backend/` | Mock `Dogear.Backend`: 28 public-domain books, scenarios |
+| `mock/Dogear/Backend/`, `MockSupport/` | Mock `Dogear.Backend` (28 books, 23 LibriVox-like titles, downloads); C++ `MockListModel` |
 | `tools/uishot.cpp`, `tools/make-assets.py` | Screenshot tool; asset generator (fonts, icon subset, mock covers) |
-| `tests/` | `tst_ui` (Qt Quick Test): screens × sizes, contrast |
+| `tests/` | `tst_ui`: screens × sizes, contrast, live theme roles, model types, seek bar |
 
 Controls: Icon, UiText, Button (5 kinds), IconButton, Card, ListRow, Switch, Slider,
 SeekBar, LinearProgress, BusyIndicator, SearchField, TextField, Chip, SegmentedControl,
@@ -53,31 +53,30 @@ columns at 720 dp and Settings to two panes at 740 dp. Insets come from
 - Mock args: `--scenario=`, `--set=KEY=VALUE`, `--system-scheme=dark`,
   `--platform=android`, `--inset-top=24`, `--pitch-correction=off`.
 
-## For the second UI engineer (next)
-1. **Discover** + catalogue page: catalogue variant of `BookTile`/`Shelf`
-   (`providerId, bookKey`), `SearchField`, `Chip`, `EmptyState` (offline), a `Sheet`
-   for "312 MB on mobile data?". Needs Catalog mocks.
-2. **Downloads**: `ListRow` + `LinearProgress`, `Menu` (export/remove), `Snackbar`.
-3. **Person**, **Series**: `TopBar`, `Cover`, `BookRow`, link `ListRow`s. 4. **Edit
-   details**: `TextField`, `Chip`, `ConfirmSheet`. 5. Library folders, shortcut sheet
-   (F1/?), "Go to time…", facet browsing (`FacetModel` is mocked).
+## Milestone 2 (built) and next
+Built: Discover (`DiscoverPage`, `CatalogTile`), catalogue book page (stream per section,
+download with the mobile-data choice via `ConfirmSheet.alternative*`), Downloads,
+Person, Series (gaps link to the catalogue). Next for the second UI engineer:
+**Edit details** (`TextField`, `Chip`, `ConfirmSheet`), Library folders, shortcut sheet
+(F1/?), "Go to time…", facet browsing (`FacetModel` mocked), Internet Archive tab.
+**Models rule**: use `count`, roles and `model:` only; never ListModel API.
 
 ## Not done yet (deferred by the PM, or rough)
 - Gallery page; RTL/200 % are in `--full` only, not reviewed screen by screen.
 - Keyboard-navigation test suite and seek-bar behaviour tests; shortcuts are
   implemented and were exercised by hand only.
 - `huge` (5,000 books) and `error` scenarios; `missing` exists.
-- Catalog / Downloads / SimilarBooks / PersonDetails / SeriesDetails mocks.
+- SimilarBooks mock; catalogue paging (`canFetchMore`) is not exercised.
 - Plurals use `Format.plural` (English forms); move to `qsTr("%n …")` with a
   generated English `.qm` when translations start.
 - Library status filter is not remembered (view and sort are). SeekBar: dragging
   away does not cancel (Esc does); its bubble can touch the screen edge.
 - Night "dim player" look (LR-SLP-9), first-run hint system, kids mode: not built.
-- qmllint: 88 warnings remain, all in three categories that Qt 6.4 cannot
-  express otherwise — *Unqualified access* (70: delegates/Components using ids
+- qmllint: 116 warnings remain, all in three categories that Qt 6.4 cannot
+  express otherwise — *Unqualified access* (92: delegates/Components using ids
   of their page; the fix is `pragma ComponentBehavior: Bound`, 6.5+ only),
-  *Cannot defer property assignment* (12: ids inside `contentItem`/`background`;
-  harmless, the style is never swapped), *QJSValue may not be a method* (4:
+  *Cannot defer property assignment* (16: ids inside `contentItem`/`background`;
+  harmless, the style is never swapped), *QJSValue may not be a method* (7:
   `Qt.callLater` in the mock) and one *layoutDirection not found on
   QQmlApplication* (missing from 6.4's type info; works at runtime).
 
@@ -86,5 +85,6 @@ columns at 720 dp and Settings to two panes at 740 dp. Insets come from
 touchPrimary/insetTop/Bottom/Left/Right/windowState/saveWindowState()`,
 `Settings.runAction()`, `BookListModel.missingOnly`,
 `BookDetails.hasCustomCover`, `Player.sleepDurationMs`, chapter role
-`isPlayed`; schema fields `keywords`, `buttonText`, `confirm`
-(`app/settings/SCHEMA.md` should document them — not my file).
+`isPlayed`; schema fields `keywords`, `buttonText`, `confirm`. v2: lists are
+QAbstractItemModels (mock: `MockListModel`, `var`-typed), `searchHint`,
+`download(allowMetered)`, `Downloads.metered`, `statusText`, `SeriesDetails.gaps`.

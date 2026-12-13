@@ -19,7 +19,10 @@ T.Slider {
     property real fineStepMs: 5000
     property real coarseStepMs: 30000
     property string label: qsTr("Position in chapter")
-    property bool cancelled: false
+    property real cancelDistance: 96     // dragging this far off the bar cancels
+    property bool escCancelled: false
+    property bool draggedAway: false
+    readonly property bool cancelled: escCancelled || draggedAway
     readonly property real displayMs: pressed && !cancelled ? valueAt(position) : positionMs
     readonly property real span: Math.max(1, to - from)
 
@@ -44,12 +47,23 @@ T.Slider {
 
     onPressedChanged: {
         if (pressed) {
-            cancelled = false
+            escCancelled = false
+            draggedAway = false
             return
         }
         if (!cancelled)
             seekRequested(valueAt(position))
-        cancelled = false
+        escCancelled = false
+        draggedAway = false
+    }
+
+    // Watches the pointer during a drag without taking it from the slider.
+    PointHandler {
+        target: null
+        // Once dragged away the seek stays cancelled until the next press,
+        // like Esc (the handler reports a reset point on release).
+        onPointChanged: if (control.pressed && Math.abs(point.position.y - Theme.touchTarget / 2) > control.cancelDistance)
+                            control.draggedAway = true
     }
 
     function step(delta) {
@@ -72,7 +86,7 @@ T.Slider {
         case Qt.Key_End: control.seekRequested(Math.max(control.rangeStartMs, control.rangeEndMs - 1000)); break
         case Qt.Key_Escape:
             if (control.pressed)
-                control.cancelled = true
+                control.escCancelled = true
             else
                 event.accepted = false
             break
@@ -183,7 +197,8 @@ T.Slider {
                 anchors.centerIn: parent
                 role: "label"
                 color: Theme.inverseText
-                text: control.cancelled ? qsTr("Cancelled")
+                text: control.draggedAway ? qsTr("Release to cancel")
+                      : control.cancelled ? qsTr("Cancelled")
                                         : Format.clock(control.displayMs - control.rangeStartMs) + "  "
                                           + Format.signedClock(control.displayMs - control.positionMs)
             }

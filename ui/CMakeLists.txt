@@ -15,6 +15,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Gui Qml Quick)
 set(DOGEAR_UI_QML_DIR "${CMAKE_BINARY_DIR}/qml")
 set(DOGEAR_MOCK_QML_DIR "${CMAKE_BINARY_DIR}/qml-mock")
 
+add_subdirectory(mock/Dogear/MockSupport)
 add_subdirectory(mock/Dogear/Backend)
 add_subdirectory(Dogear/Ui)
 add_subdirectory(tools)

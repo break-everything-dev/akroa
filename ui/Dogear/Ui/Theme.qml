@@ -40,11 +40,11 @@ QtObject {
     readonly property color text: palette.text
     readonly property color textMuted: palette.textMuted
     readonly property color accent: palette.accent             // primary actions, current state
-    readonly property color onAccent: palette.onAccent
+    readonly property color textOnAccent: palette.onAccent
     readonly property color accentSoft: palette.accentSoft     // selected and tonal fills
-    readonly property color onAccentSoft: palette.onAccentSoft
+    readonly property color textOnAccentSoft: palette.onAccentSoft
     readonly property color danger: palette.danger
-    readonly property color onDanger: palette.onDanger
+    readonly property color textOnDanger: palette.onDanger
     readonly property color success: palette.success
     readonly property color warning: palette.warning
     readonly property color inverseSurface: palette.inverseSurface // snackbars, tooltips

@@ -53,6 +53,7 @@ qt_add_qml_module(dogear_ui
         books/BookRow.qml
         books/ContinueCard.qml
         books/Shelf.qml
+        books/CatalogTile.qml
         shell/MiniPlayer.qml
         screens/HomePage.qml
         screens/LibraryPage.qml
@@ -62,6 +63,11 @@ qt_add_qml_module(dogear_ui
         screens/SettingsCategoryPage.qml
         screens/SettingRow.qml
         screens/PlaceholderPage.qml
+        screens/DiscoverPage.qml
+        screens/CatalogBookPage.qml
+        screens/DownloadsPage.qml
+        screens/PersonPage.qml
+        screens/SeriesPage.qml
         sheets/SpeedSheet.qml
         sheets/SleepSheet.qml
         sheets/ChaptersSheet.qml

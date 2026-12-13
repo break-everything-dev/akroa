@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma Singleton
 import QtQuick
+import Dogear.MockSupport
 
 // Mock of the App singleton. Startup arguments shape the simulated device:
 //   --platform=android|linux|windows   --input=touch|pointer
@@ -16,7 +17,7 @@ QtObject {
     readonly property bool canPickFolders: true
     readonly property bool hasSystemMediaControls: true
     property bool firstRun: MockScenario.name === "empty"
-    readonly property ListModel notices: ListModel {}
+    readonly property var notices: MockListModel {}
 
     // Contract v1 additions: system preferences and device geometry.
     readonly property string systemColorScheme: MockScenario.argument("--system-scheme=", "light")
@@ -45,8 +46,8 @@ QtObject {
     }
     function dismissNotice(noticeId) {
         for (let i = 0; i < notices.count; ++i) {
-            if (notices.get(i).noticeId === noticeId) {
-                notices.remove(i)
+            if (notices._get(i).noticeId === noticeId) {
+                notices._remove(i)
                 break
             }
         }
@@ -71,7 +72,7 @@ QtObject {
     }
     function _post(kind, text, actionLabel, action) {
         const id = _nextNotice++
-        notices.append({ noticeId: id, kind: kind, text: text, actionLabel: actionLabel })
+        notices._append({ noticeId: id, kind: kind, text: text, actionLabel: actionLabel })
         if (action)
             _actions[id] = action
         return id

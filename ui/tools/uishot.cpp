@@ -22,6 +22,7 @@
 
 Q_IMPORT_QML_PLUGIN(Dogear_UiPlugin)
 Q_IMPORT_QML_PLUGIN(Dogear_BackendPlugin)
+Q_IMPORT_QML_PLUGIN(Dogear_MockSupportPlugin)
 
 namespace {
 
@@ -85,10 +86,14 @@ bool parseOptions(const QStringList &arguments, Options &options, QString &error
                                     QStringLiteral("ms"));
     const QCommandLineOption playing(QStringLiteral("playing"),
                                      QStringLiteral("Start playback before grabbing."));
+    const QCommandLineOption metered(QStringLiteral("metered"),
+                                     QStringLiteral("Simulate mobile data."));
+    const QCommandLineOption offline(QStringLiteral("offline"),
+                                     QStringLiteral("Simulate no network."));
     const QCommandLineOption motion(QStringLiteral("motion"),
                                     QStringLiteral("Keep animations (default: reduced motion)."));
     parser.addOptions({size, theme, accent, textScale, scenario, rtl, route, out, input, platform,
-                       systemScheme, settle, playing, motion});
+                       systemScheme, settle, playing, motion, metered, offline});
     if (!parser.parse(arguments)) {
         error = parser.errorText();
         return false;
@@ -130,6 +135,10 @@ bool parseOptions(const QStringList &arguments, Options &options, QString &error
         mock(QStringLiteral("--platform=") + parser.value(platform));
     if (parser.isSet(systemScheme))
         mock(QStringLiteral("--system-scheme=") + parser.value(systemScheme));
+    if (parser.isSet(metered))
+        mock(QStringLiteral("--metered"));
+    if (parser.isSet(offline))
+        mock(QStringLiteral("--offline"));
     if (parser.isSet(playing))
         mock(QStringLiteral("--playing"));
     return true;

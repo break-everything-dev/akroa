@@ -42,7 +42,7 @@ Item {
                 anchors.centerIn: parent
                 name: root.iconName
                 size: 32
-                color: Theme.onAccentSoft
+                color: Theme.textOnAccentSoft
             }
         }
         UiText {

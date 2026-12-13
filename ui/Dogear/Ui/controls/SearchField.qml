@@ -22,7 +22,7 @@ T.TextField {
     color: Theme.text
     placeholderTextColor: Theme.textMuted
     selectionColor: Theme.accentSoft
-    selectedTextColor: Theme.onAccentSoft
+    selectedTextColor: Theme.textOnAccentSoft
     hoverEnabled: true
     selectByMouse: true
     Accessible.role: Accessible.EditableText
