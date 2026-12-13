@@ -14,15 +14,6 @@ if(NOT ANDROID)
     find_package(Qt6 6.4 QUIET COMPONENTS Widgets)
 endif()
 
-# Imported targets are directory scoped: make the ones `containers` links
-# visible here too, so executables in this directory can be finalized.
-if(NOT TARGET ZLIB::ZLIB)
-    find_package(ZLIB QUIET)
-endif()
-if(NOT TARGET LibArchive::LibArchive)
-    find_package(LibArchive 3.3 QUIET)
-endif()
-
 foreach(module core containers storage metadata playback catalog recommend library)
     if(NOT TARGET akroa::${module})
         message(FATAL_ERROR "app needs the '${module}' module (add it to AKROA_MODULES)")

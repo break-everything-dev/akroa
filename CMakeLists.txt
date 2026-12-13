@@ -12,6 +12,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(AkroaOptions)
 include(AkroaCompiler)
 include(AkroaModule)
+include(AkroaDependencies)   # TagLib, libarchive, zlib (ADR-025)
 
 # Qt 6.4 is the floor (what Ubuntu 24.04 LTS ships). Release builds use a
 # newer Qt; see docs/DECISIONS.md (ADR-002).
