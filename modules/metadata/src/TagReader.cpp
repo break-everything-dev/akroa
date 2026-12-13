@@ -963,8 +963,14 @@ Result<std::unique_ptr<TagLib::File>> openAndExtract(AudioContainer container,
 #if AKROA_TAGLIB_HAS_MATROSKA
     {
         auto file = std::make_unique<TagLib::Matroska::File>(&stream, true, PropertiesStyle);
-        if (file->isValid())
-            extractProperties(file->properties(), x);
+        if (file->isValid()) {
+            TagLib::PropertyMap properties = file->properties();
+            // TagLib 2.3 leaves the title FFmpeg and mkvmerge write out of
+            // properties(); only tag()->title() reports it.
+            if (!properties.contains("TITLE") && file->tag() && !file->tag()->title().isEmpty())
+                properties.insert("TITLE", TagLib::StringList(file->tag()->title()));
+            extractProperties(properties, x);
+        }
         return validated(std::move(file), "Matroska");
     }
 #else
