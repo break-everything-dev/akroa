@@ -13,6 +13,8 @@
 #include <QPalette>
 #include <QStyleHints>
 
+#include <utility>
+
 #if AKROA_HAS_WIDGETS
 #include <QApplication>
 #include <QFileDialog>
@@ -115,6 +117,36 @@ QString AppBackend::systemColorScheme() const
 #endif
     const int lightness = QGuiApplication::palette().color(QPalette::Window).lightness();
     return lightness < DarkLightness ? u"dark"_s : u"light"_s;
+}
+
+QVariantMap AppBackend::desktopPalette() const
+{
+    // Read straight from the application palette rather than through QML's
+    // SystemPalette: on Qt 6.12 SystemPalette takes a new palette without
+    // notifying its bindings, so the theme would never update.
+    QVariantMap roles;
+    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return roles;
+    const QPalette palette = QGuiApplication::palette();
+    static constexpr std::pair<const char *, QPalette::ColorRole> Roles[] = {
+        {"window", QPalette::Window},
+        {"windowText", QPalette::WindowText},
+        {"base", QPalette::Base},
+        {"alternateBase", QPalette::AlternateBase},
+        {"text", QPalette::Text},
+        {"placeholderText", QPalette::PlaceholderText},
+        {"button", QPalette::Button},
+        {"buttonText", QPalette::ButtonText},
+        {"highlight", QPalette::Highlight},
+        {"highlightedText", QPalette::HighlightedText},
+        {"light", QPalette::Light},
+        {"midlight", QPalette::Midlight},
+        {"mid", QPalette::Mid},
+        {"dark", QPalette::Dark},
+    };
+    for (const auto &[name, role] : Roles)
+        roles.insert(QString::fromLatin1(name), palette.color(QPalette::Active, role));
+    return roles;
 }
 
 bool AppBackend::touchPrimary() const
