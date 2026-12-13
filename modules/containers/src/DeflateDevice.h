@@ -47,8 +47,8 @@ public:
     static constexpr qint64 InputBufferBytes = 64 * KibiByte;
     static constexpr qint64 DiscardBufferBytes = 64 * KibiByte;
     /// Everything but the access points: the two buffers and zlib's state.
-    static constexpr qint64 WorkingMemoryBytes
-        = InputBufferBytes + DiscardBufferBytes + 64 * KibiByte;
+    static constexpr qint64 WorkingMemoryBytes =
+        InputBufferBytes + DiscardBufferBytes + 64 * KibiByte;
 
     /// The compressed bytes are [dataOffset, dataOffset + compressedBytes)
     /// of @p source, a range the caller has checked to exist.

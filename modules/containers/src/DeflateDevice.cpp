@@ -53,8 +53,7 @@ struct DeflateDevice::Inflater {
 };
 
 DeflateDevice::DeflateDevice(std::shared_ptr<ByteSource> source, qint64 dataOffset,
-                             qint64 compressedBytes, qint64 uncompressedBytes,
-                             const Config &config)
+                             qint64 compressedBytes, qint64 uncompressedBytes, const Config &config)
     : ArchiveEntryDevice(uncompressedBytes)
     , m_source(std::move(source))
     , m_dataOffset(dataOffset)
@@ -93,10 +92,9 @@ ArchiveEntryDevice::Diagnostics DeflateDevice::diagnostics() const
 
 const DeflateDevice::AccessPoint &DeflateDevice::pointBefore(qint64 position) const
 {
-    const auto after = std::upper_bound(m_points.cbegin(), m_points.cend(), position,
-                                        [](qint64 value, const AccessPoint &point) {
-                                            return value < point.outputOffset;
-                                        });
+    const auto after = std::upper_bound(
+        m_points.cbegin(), m_points.cend(), position,
+        [](qint64 value, const AccessPoint &point) { return value < point.outputOffset; });
     return *(after - 1); // Never before begin(): the first point is at offset 0.
 }
 
@@ -159,8 +157,8 @@ Result<void> DeflateDevice::fillInput()
     const qint64 wanted = qMin<qint64>(InputBufferBytes, m_compressedBytes - inflater.inputOffset);
     if (wanted <= 0)
         return corrupt(QStringLiteral("the compressed data ends too early"));
-    const qint64 count
-        = m_source->readAt(m_dataOffset + inflater.inputOffset, inflater.input.data(), wanted);
+    const qint64 count =
+        m_source->readAt(m_dataOffset + inflater.inputOffset, inflater.input.data(), wanted);
     if (count < 0)
         return makeError(ErrorCode::Io, QStringLiteral("Reading the archive failed"));
     if (count != wanted)

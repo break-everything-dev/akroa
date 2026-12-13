@@ -275,8 +275,7 @@ protected:
             const qint64 to = qMin(start + count, segment.offset + segment.bytes.size());
             if (from < to)
                 std::memcpy(data + (from - start),
-                            segment.bytes.constData() + (from - segment.offset),
-                            size_t(to - from));
+                            segment.bytes.constData() + (from - segment.offset), size_t(to - from));
         }
         bytesRead += count;
         ++readCalls;
@@ -294,27 +293,27 @@ class ZipBuilder
 {
 public:
     struct Entry {
-        QByteArray name;                 ///< Raw bytes as they go into the headers.
-        QByteArray data;                 ///< Bytes in the archive (already compressed if method != 0).
-        qint64 zeroPaddingBytes = 0;     ///< Zeros appended to data without taking memory.
+        QByteArray name;             ///< Raw bytes as they go into the headers.
+        QByteArray data;             ///< Bytes in the archive (already compressed if method != 0).
+        qint64 zeroPaddingBytes = 0; ///< Zeros appended to data without taking memory.
         quint16 method = 0;
         quint16 flags = 0;
         quint16 madeBy = (3U << 8) | 20; ///< Unix, version 2.0.
         quint32 externalAttributes = 0;
-        quint16 dosDate = 0x5021;        ///< 2020-01-01.
+        quint16 dosDate = 0x5021; ///< 2020-01-01.
         quint16 dosTime = 0;
-        bool zip64 = false;              ///< Sizes and offset go through a ZIP64 extra field.
+        bool zip64 = false; ///< Sizes and offset go through a ZIP64 extra field.
         QByteArray centralExtra;
-        std::optional<quint32> crc;                 ///< Default: CRC of data (when not padded).
-        std::optional<quint64> uncompressedSize;    ///< Default: data + padding.
-        std::optional<quint64> compressedSize;      ///< Default: data + padding.
-        std::optional<quint16> localMethod;         ///< Default: method.
+        std::optional<quint32> crc;              ///< Default: CRC of data (when not padded).
+        std::optional<quint64> uncompressedSize; ///< Default: data + padding.
+        std::optional<quint64> compressedSize;   ///< Default: data + padding.
+        std::optional<quint16> localMethod;      ///< Default: method.
         std::optional<quint16> diskNumber;
     };
 
-    QByteArray prefix;   ///< Put in front of the archive without adjusting offsets.
+    QByteArray prefix; ///< Put in front of the archive without adjusting offsets.
     QByteArray comment;
-    QByteArray trailer;  ///< Junk after the end record.
+    QByteArray trailer; ///< Junk after the end record.
     bool zip64End = false;
     std::optional<quint64> claimedEntryCount;
     std::optional<quint64> claimedDirectoryBytes;
@@ -430,8 +429,8 @@ public:
             header.append(extra);
             image.append(header);
         }
-        const quint64 directoryBytes
-            = claimedDirectoryBytes.value_or(quint64(image.size - directoryStart));
+        const quint64 directoryBytes =
+            claimedDirectoryBytes.value_or(quint64(image.size - directoryStart));
         const quint64 directoryOffset = quint64(directoryStart - base);
         const quint64 entryCount = claimedEntryCount.value_or(quint64(m_entries.size()));
 

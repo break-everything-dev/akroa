@@ -38,12 +38,14 @@ struct ArchiveDirectory;
 ///    decoding. The first visit to a position decodes up to there; after
 ///    that a seek decodes at most about Config::deflateIndexSpanBytes.
 ///    Memory: at most Config::memoryBudgetBytes plus about 200 KiB.
-///  - 7z, RAR, tar and compressed tar: decoded front to back. The most
-///    recently decoded Config::memoryBudgetBytes are kept in memory, so an
-///    entry up to that size seeks freely. In a larger entry a seek further
-///    back than what is kept fails (seek() returns false,
-///    ArchiveEntryDevice::lastError() is ErrorCode::Unsupported). Forward
-///    seeks always work: they decode and discard.
+///  - 7z, RAR, tar and compressed tar: decoded front to back by libarchive
+///    (optional at build time; see supportedFormats()). The latest decoded
+///    Config::memoryBudgetBytes (at least 64 KiB) are kept in memory;
+///    forward seeks decode and discard. A seek further back than what is
+///    kept decodes again from the start if that costs at most
+///    Config::maxRedecodeBytes, and otherwise fails: seek() returns false
+///    and ArchiveEntryDevice::lastError() is ErrorCode::Unsupported.
+///    Nothing is written to disk (Config::scratchDirectory is reserved).
 ///
 /// Errors: ErrorCode::Corrupt (truncated or damaged), Unsupported (format
 /// or method not readable by this build, split archive, safety limit

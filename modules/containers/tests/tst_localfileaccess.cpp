@@ -33,10 +33,7 @@ QMap<QString, FileEntry> byName(const QList<FileEntry> &entries)
 class FakeFileAccess final : public FileAccess
 {
 public:
-    bool canHandle(const QUrl &url) const override
-    {
-        return url.scheme() == QLatin1String("fake");
-    }
+    bool canHandle(const QUrl &url) const override { return url.scheme() == QLatin1String("fake"); }
     Result<QList<FileEntry>> list(const QUrl &directory) const override
     {
         FileEntry entry;
@@ -77,8 +74,8 @@ private Q_SLOTS:
 
     void cleanupTestCase()
     {
-        const QStringList differences
-            = m_before.differencesTo(test::TreeSnapshot::take(test::mediaDir()));
+        const QStringList differences =
+            m_before.differencesTo(test::TreeSnapshot::take(test::mediaDir()));
         QVERIFY2(differences.isEmpty(), qPrintable(differences.join(QLatin1Char('\n'))));
     }
 
@@ -99,11 +96,11 @@ private Q_SLOTS:
         const auto listed = m_files.list(QUrl::fromLocalFile(test::folderBookDir()));
         QVERIFY(listed.ok());
         const QMap<QString, FileEntry> entries = byName(listed.value());
-        QCOMPARE(entries.keys(),
-                 QStringList({QStringLiteral("01 - Chapter 1.mp3"),
-                              QStringLiteral("02 - Chapter 2.mp3"),
-                              QStringLiteral("03 - Chapter 3.mp3"), QStringLiteral("cover.jpg"),
-                              QStringLiteral("desc.txt")}));
+        QCOMPARE(
+            entries.keys(),
+            QStringList({QStringLiteral("01 - Chapter 1.mp3"), QStringLiteral("02 - Chapter 2.mp3"),
+                         QStringLiteral("03 - Chapter 3.mp3"), QStringLiteral("cover.jpg"),
+                         QStringLiteral("desc.txt")}));
 
         const FileEntry chapter = entries.value(QStringLiteral("01 - Chapter 1.mp3"));
         QVERIFY(!chapter.isDirectory);
@@ -162,14 +159,14 @@ private Q_SLOTS:
         QVERIFY(opened.ok());
         const std::unique_ptr<QIODevice> device = std::move(opened).value();
         QCOMPARE(device->openMode() & QIODevice::WriteOnly, QIODevice::NotOpen);
-        QTest::ignoreMessage(QtWarningMsg,
-                             QRegularExpression(QStringLiteral("ReadOnly device")));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("ReadOnly device")));
         QCOMPARE(device->write("x", 1), qint64(-1));
     }
 
     void reportsWhatDoesNotExist()
     {
-        const QUrl missing = QUrl::fromLocalFile(test::mediaDir() + QStringLiteral("/no/such/thing"));
+        const QUrl missing =
+            QUrl::fromLocalFile(test::mediaDir() + QStringLiteral("/no/such/thing"));
         QCOMPARE(m_files.list(missing).error().code, ErrorCode::NotFound);
         QCOMPARE(m_files.stat(missing).error().code, ErrorCode::NotFound);
         QCOMPARE(m_files.openRead(missing).error().code, ErrorCode::NotFound);
@@ -177,8 +174,7 @@ private Q_SLOTS:
 
     void refusesToMixUpFilesAndDirectories()
     {
-        const QUrl file
-            = QUrl::fromLocalFile(test::folderBookDir() + QStringLiteral("/desc.txt"));
+        const QUrl file = QUrl::fromLocalFile(test::folderBookDir() + QStringLiteral("/desc.txt"));
         QCOMPARE(m_files.list(file).error().code, ErrorCode::InvalidArgument);
         QCOMPARE(m_files.openRead(QUrl::fromLocalFile(test::folderBookDir())).error().code,
                  ErrorCode::InvalidArgument);
@@ -308,10 +304,10 @@ private Q_SLOTS:
             }
         }
         files.sort();
-        QCOMPARE(files,
-                 QStringList({QStringLiteral("books/austen/01.mp3"),
-                              QStringLiteral("books/first.mp3"),
-                              QStringLiteral("books/wells/01.mp3")}));
+        QCOMPARE(
+            files,
+            QStringList({QStringLiteral("books/austen/01.mp3"), QStringLiteral("books/first.mp3"),
+                         QStringLiteral("books/wells/01.mp3")}));
         QCOMPARE(directoriesVisited, 3);
     }
 

@@ -36,13 +36,12 @@ Result<ArchiveReader> ArchiveReader::open(std::unique_ptr<QIODevice> device, con
     }
     if (!isFormatSupported(format)) {
         warnUnsupportedFormatOnce(format);
-        return makeError(ErrorCode::Unsupported,
-                         QStringLiteral("%1 archives cannot be read by this build")
-                             .arg(formatName(format)));
+        return makeError(
+            ErrorCode::Unsupported,
+            QStringLiteral("%1 archives cannot be read by this build").arg(formatName(format)));
     }
 
-    Result<ArchiveDirectory> directory
-        = format == ArchiveFormat::Zip
+    Result<ArchiveDirectory> directory = format == ArchiveFormat::Zip
         ? zip::readDirectory(*source.value(), config)
         : libarchivebackend::readDirectory(*source.value(), format, config);
     if (!directory) {
@@ -103,8 +102,7 @@ Result<std::unique_ptr<QIODevice>> ArchiveReader::openEntry(const QString &path)
         return makeError(ErrorCode::NotFound, QStringLiteral("No such entry in the archive"));
     const int index = found.value();
     if (m_directory->entries.at(index).isDirectory) {
-        return makeError(ErrorCode::InvalidArgument,
-                         QStringLiteral("The entry is a directory"));
+        return makeError(ErrorCode::InvalidArgument, QStringLiteral("The entry is a directory"));
     }
     if (m_directory->format == ArchiveFormat::Zip)
         return zip::openEntry(m_source, *m_directory, index, m_config);
