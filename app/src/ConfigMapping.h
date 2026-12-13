@@ -3,6 +3,8 @@
 
 #include <dogear/catalog/LinkResolver.h>
 #include <dogear/playback/PlaybackConfig.h>
+#include <dogear/recommend/AutoDownloadPlanner.h>
+#include <dogear/recommend/SeriesNavigator.h>
 
 #include <QString>
 
@@ -26,6 +28,11 @@ class SettingsStore;
 [[nodiscard]] bool downloadsAllowedNow(const SettingsStore &settings);
 /// Third-party link lookups only with the listener's consent (ADR-018).
 [[nodiscard]] catalog::LinkResolverConfig linkResolverConfigFrom(const SettingsStore &settings);
+/// Automatic downloads (off by default, ADR-018) and series navigation (ADR-021).
+[[nodiscard]] recommend::AutoDownloadSettings
+autoDownloadSettingsFrom(const SettingsStore &settings);
+[[nodiscard]] recommend::SeriesNavigatorConfig
+seriesNavigatorConfigFrom(const SettingsStore &settings);
 /// Whether a change of @p key can change any of the catalogue settings above.
 [[nodiscard]] bool affectsCatalog(const QString &key);
 

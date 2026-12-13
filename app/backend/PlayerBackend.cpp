@@ -6,6 +6,7 @@
 #include "CatalogBackend.h"
 #include "CatalogBooks.h"
 #include "Logging.h"
+#include "RecommendationService.h"
 #include "SettingsStore.h"
 
 #include <dogear/core/Text.h>
@@ -15,6 +16,7 @@
 #include <dogear/storage/BookmarkRepository.h>
 
 #include <QJSEngine>
+#include <QTimer>
 
 using namespace Qt::StringLiterals;
 
@@ -42,6 +44,7 @@ PlayerBackend::PlayerBackend(AppContext &context, QObject *parent)
             Q_EMIT positionChanged();
     });
     connect(&context, &AppContext::libraryChanged, this, &PlayerBackend::refreshMetadata);
+    connect(&context, &AppContext::libraryChanged, this, &PlayerBackend::refreshSeries);
 }
 
 PlayerBackend *PlayerBackend::create(QQmlEngine *, QJSEngine *)
@@ -86,13 +89,12 @@ void PlayerBackend::connectController()
     connect(c, &PlayerController::sleepTimerChanged, this, [this]() {
         if (m_controller.sleepMode() == playback::SleepMode::Off)
             m_sleepDurationMs = 0;
+        else
+            m_sleepTimerRan = true;
         Q_EMIT sleepChanged();
     });
     connect(c, &PlayerController::sleepTimerFired, this, &PlayerBackend::onSleepTimerFired);
-    connect(c, &PlayerController::bookFinished, this, [this](BookId id) {
-        m_context.notifyLibraryChanged();
-        Q_EMIT bookFinished(static_cast<int>(id.value()));
-    });
+    connect(c, &PlayerController::bookFinished, this, &PlayerBackend::onBookFinished);
     connect(c, &PlayerController::errorOccurred, this, &PlayerBackend::onError);
     connect(c, &PlayerController::trackDurationLearned, this,
             [this](TrackId, int index, qint64 ms) { persistTrackDuration(index, ms); });
@@ -245,7 +247,56 @@ double PlayerBackend::undoSeekTargetMs() const
 
 QVariant PlayerBackend::nextInSeries() const
 {
-    return noSeriesReference(); // OB-17 needs series data (library module)
+    return m_nextInSeries.isValid() ? m_nextInSeries : QVariant(noSeriesReference());
+}
+
+void PlayerBackend::refreshSeries()
+{
+    QVariant next = noSeriesReference();
+    if (m_controller.hasBook()) {
+        RecommendationService &service = m_context.recommendations();
+        if (const auto info = service.series(m_controller.book().id))
+            next = service.seriesReference(info->navigation.nextKey, *info);
+    }
+    if (next == m_nextInSeries)
+        return;
+    m_nextInSeries = next;
+    Q_EMIT bookChanged();
+}
+
+void PlayerBackend::onBookFinished(BookId id)
+{
+    m_context.notifyLibraryChanged();
+    Q_EMIT bookFinished(static_cast<int>(id.value()));
+    RecommendationService &service = m_context.recommendations();
+    service.refresh();
+    service.planAutoDownloads();
+    recommend::EndOfBookState state;
+    state.sleepTimerActive = m_sleepTimerRan;
+    state.booksAutoplayedInARow = m_autoplayedInARow;
+    m_sleepTimerRan = false;
+    const auto info = service.series(id, state);
+    if (!info)
+        return;
+    const QVariantMap next = service.seriesReference(info->navigation.nextKey, *info);
+    if (!next.value(u"available"_s).toBool())
+        return;
+    const BookId nextId(next.value(u"bookId"_s).toLongLong());
+    switch (info->navigation.endOfBookAction) {
+    case recommend::EndOfBookAction::AutoplayNext:
+        ++m_autoplayedInARow;
+        QTimer::singleShot(0, this, [this, nextId]() { startBook(nextId); });
+        break;
+    case recommend::EndOfBookAction::OfferNext:
+        m_context.appBackend()->post(
+            qmlenums::NoticeKind::Info,
+            tr("Up next in %1: “%2”.")
+                .arg(info->navigation.seriesName, next.value(u"title"_s).toString()),
+            tr("Play"), [this, nextId]() { playBook(int(nextId.value())); });
+        break;
+    case recommend::EndOfBookAction::None:
+        break;
+    }
 }
 
 // ---- loading -----------------------------------------------------------------
@@ -257,6 +308,7 @@ Result<void> PlayerBackend::loadBook(BookId id)
         return record.error();
     const storage::BookRecord &r = record.value();
     m_filesMissing = r.book.availability == Availability::Missing;
+    m_sleepTimerRan = false;
     if (auto loaded = m_controller.load(r.book, r.tracks, r.chapters); !loaded) {
         onError(loaded.error());
         return loaded;
@@ -293,6 +345,7 @@ void PlayerBackend::unloadBook()
 
 void PlayerBackend::onBookChanged()
 {
+    refreshSeries();
     refreshMetadata();
     refreshChapters();
     refreshBookmarks();
@@ -396,7 +449,12 @@ void PlayerBackend::postNotice(const QString &text)
 
 void PlayerBackend::playBook(int bookId)
 {
-    const BookId id(bookId);
+    m_autoplayedInARow = 0; // the listener chose: the autoplay count starts again
+    startBook(BookId(bookId));
+}
+
+void PlayerBackend::startBook(BookId id)
+{
     if (!m_controller.hasBook() || m_controller.book().id != id) {
         if (auto loaded = loadBook(id); !loaded) {
             postNotice(tr("This book could not be opened."));
@@ -536,6 +594,7 @@ void PlayerBackend::extendSleepTimer(int minutes)
 
 void PlayerBackend::cancelSleepTimer()
 {
+    m_sleepTimerRan = false;
     m_controller.cancelSleepTimer();
     m_sleepDurationMs = 0;
     Q_EMIT sleepChanged();
@@ -620,7 +679,9 @@ void PlayerBackend::goToBookmark(int bookmarkId)
 
 void PlayerBackend::playNextInSeries()
 {
-    // nextInSeries is never available until series data exists (library module).
+    const QVariantMap next = nextInSeries().toMap();
+    if (next.value(u"available"_s).toBool())
+        playBook(next.value(u"bookId"_s).toInt());
 }
 
 } // namespace dogear::app

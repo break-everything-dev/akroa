@@ -103,7 +103,13 @@ Result<void> PlayerController::load(const Book &book, const QList<Track> &tracks
 
     const QDateTime now = m_clock.nowUtc();
     const Progress progress = stored.value().value_or(Progress{});
-    qint64 start = stored.value().has_value() ? m_timeline.resolve(progress, m_fingerprints) : 0;
+    // Track + offset first: in a track whose duration is still unknown the
+    // global position cannot hold the offset, the track position can.
+    const TrackPosition resumeAt = stored.value().has_value()
+        ? m_timeline.resolvePosition(progress, m_fingerprints)
+        : TrackPosition{};
+    const qint64 resolved = m_timeline.toGlobalMs(resumeAt);
+    qint64 start = resolved;
     m_pausedAt = progress.lastPlayedAt;
     m_heardSinceJumpMs = HeardBeforeOpening;
     if (progress.status == ReadingStatus::Finished && m_config.finishedBookReopensAtStart) {
@@ -122,7 +128,9 @@ Result<void> PlayerController::load(const Book &book, const QList<Track> &tracks
     m_chapterIndex = BookTimeline::chapterIndexAt(m_chapters, start);
     m_heartbeat.start();
 
-    const TrackPosition target = m_timeline.toTrackPosition(start);
+    const bool keepOffset = start == resolved && resumeAt.offsetMs > 0
+        && m_timeline.trackDurationMs(resumeAt.trackIndex) <= 0;
+    const TrackPosition target = keepOffset ? resumeAt : m_timeline.toTrackPosition(start);
     qCInfo(lcPlayback) << "opened book" << book.id << "at" << start << "ms in track"
                        << target.trackIndex;
     Q_EMIT bookChanged();

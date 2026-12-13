@@ -55,6 +55,7 @@ class DownloadsBackend;
 class LibraryBackend;
 class LibraryScanner;
 class PlayerBackend;
+class RecommendationService;
 class RecommendationsBackend;
 class SettingsBackend;
 class SettingsStore;
@@ -114,6 +115,7 @@ public:
     [[nodiscard]] LibraryRootId downloadsRoot() const { return m_downloadsRoot; }
     [[nodiscard]] QString downloadsDirectory() const;
 
+    [[nodiscard]] RecommendationService &recommendations() { return *m_recommendationService; }
     [[nodiscard]] AppBackend *appBackend() const { return m_appBackend.get(); }
     [[nodiscard]] SettingsBackend *settingsBackend() const { return m_settingsBackend.get(); }
     [[nodiscard]] LibraryBackend *libraryBackend() const { return m_libraryBackend.get(); }
@@ -177,6 +179,7 @@ private:
     std::unique_ptr<catalog::LibriVoxProvider> m_libriVox;
     std::unique_ptr<catalog::LinkResolver> m_links;
     std::unique_ptr<catalog::DownloadManager> m_downloadManager;
+    std::unique_ptr<RecommendationService> m_recommendationService;
     std::unique_ptr<AppBackend> m_appBackend;
     std::unique_ptr<SettingsBackend> m_settingsBackend;
     std::unique_ptr<LibraryBackend> m_libraryBackend;

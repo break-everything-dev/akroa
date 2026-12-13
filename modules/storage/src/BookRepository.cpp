@@ -95,7 +95,7 @@ Result<std::optional<Book>> BookRepository::findByFingerprint(const QString &fin
         // availability code 0 (Present) sorts first.
         return firstBook(session,
                          u"SELECT id FROM books WHERE fingerprint = ? AND fingerprint <> '' "
-                         u"AND binned_at IS NULL ORDER BY availability, id LIMIT 1"_s,
+                         u"ORDER BY binned_at IS NOT NULL, availability, id LIMIT 1"_s,
                          {fingerprint});
     });
 }
@@ -171,7 +171,7 @@ Result<void> BookRepository::relocate(BookId id, const BookLocation &location)
     return detail::inWriteTransaction(m_database, [&](Session &session) -> Result<void> {
         const auto moved = session.execute(
             u"UPDATE books SET source_kind = ?, root_url = ?, library_root_id = ?, "
-            u"availability = ? WHERE id = ?"_s,
+            u"availability = ?, binned_at = NULL WHERE id = ?"_s,
             {detail::toCode(location.sourceKind), detail::dbUrl(location.rootUrl),
              location.libraryRootId.isValid() ? QVariant(location.libraryRootId.value())
                                               : QVariant(),
@@ -189,9 +189,12 @@ Result<void> BookRepository::setAvailability(const QList<BookId> &ids, Availabil
 {
     return detail::inWriteTransaction(m_database, [&](Session &session) -> Result<void> {
         for (const BookId id : ids) {
-            DOGEAR_TRY(session.execute(u"UPDATE books SET availability = ? WHERE id = ?"_s,
-                                       {detail::toCode(availability), id.value()},
-                                       "set book availability"_L1));
+            // Files found again revive a removed ("binned") record too.
+            DOGEAR_TRY(session.execute(
+                availability == Availability::Present
+                    ? u"UPDATE books SET availability = ?, binned_at = NULL WHERE id = ?"_s
+                    : u"UPDATE books SET availability = ? WHERE id = ?"_s,
+                {detail::toCode(availability), id.value()}, "set book availability"_L1));
         }
         return ok();
     });
@@ -206,6 +209,40 @@ Result<QList<Book>> BookRepository::listMissing() const
                           u"WHERE b.availability <> 0 AND COALESCE(r.reachable, 1) = 1 "
                           u"AND b.binned_at IS NULL ORDER BY b.sort_key, b.id"_s,
                           {});
+    });
+}
+
+Result<void> BookRepository::setBinned(const QList<BookId> &ids, const QDateTime &at)
+{
+    const QVariant stamp = at.isValid() ? QVariant(at.toMSecsSinceEpoch()) : QVariant();
+    return detail::inWriteTransaction(m_database, [&](Session &session) -> Result<void> {
+        for (const BookId id : ids) {
+            DOGEAR_TRY(session.execute(u"UPDATE books SET binned_at = ? WHERE id = ?"_s,
+                                       {stamp, id.value()}, "bin book"_L1));
+        }
+        return ok();
+    });
+}
+
+Result<QList<Book>> BookRepository::listBinned() const
+{
+    return detail::inReadTransaction(m_database, [&](Session &session) {
+        return booksWhere(session,
+                          u"SELECT id FROM books WHERE binned_at IS NOT NULL "
+                          u"ORDER BY binned_at, id"_s,
+                          {});
+    });
+}
+
+Result<int> BookRepository::purgeBinned(const QDateTime &before)
+{
+    return detail::inWriteTransaction(m_database, [&](Session &session) -> Result<int> {
+        const auto purged =
+            session.execute(u"DELETE FROM books WHERE binned_at IS NOT NULL AND binned_at < ?"_s,
+                            {before.toMSecsSinceEpoch()}, "purge binned books"_L1);
+        if (!purged)
+            return purged.error();
+        return static_cast<int>(purged.value().rowsAffected);
     });
 }
 
