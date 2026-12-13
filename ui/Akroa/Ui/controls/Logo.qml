@@ -24,7 +24,7 @@ Item {
         width: root.size * 0.5
         height: Math.max(1.5, root.size * 0.06)
         radius: height / 2
-        color: Theme.onAccent
+        color: Theme.textOnAccent
         opacity: 0.7
     }
     Rectangle {
@@ -33,7 +33,7 @@ Item {
         width: root.size * 0.36
         height: Math.max(1.5, root.size * 0.06)
         radius: height / 2
-        color: Theme.onAccent
+        color: Theme.textOnAccent
         opacity: 0.7
     }
     PageFold {

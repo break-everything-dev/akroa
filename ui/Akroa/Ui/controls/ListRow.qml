@@ -37,14 +37,14 @@ T.ItemDelegate {
             text: control.leadingText
             role: "bodySmall"
             muted: !control.highlighted
-            color: control.highlighted ? Theme.onAccentSoft : Theme.textMuted
+            color: control.highlighted ? Theme.textOnAccentSoft : Theme.textMuted
             Layout.preferredWidth: Theme.sp(28)
             horizontalAlignment: Text.AlignRight
         }
         Icon {
             visible: control.iconName !== ""
             name: control.iconName
-            color: control.highlighted ? Theme.onAccentSoft : Theme.textMuted
+            color: control.highlighted ? Theme.textOnAccentSoft : Theme.textMuted
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -53,7 +53,7 @@ T.ItemDelegate {
                 Layout.fillWidth: true
                 text: control.text
                 role: control.highlighted ? "bodyStrong" : "body"
-                color: control.highlighted ? Theme.onAccentSoft : Theme.text
+                color: control.highlighted ? Theme.textOnAccentSoft : Theme.text
                 wrapMode: Text.Wrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
@@ -63,7 +63,7 @@ T.ItemDelegate {
                 visible: control.subtitle !== ""
                 text: control.subtitle
                 role: "bodySmall"
-                color: control.highlighted ? Theme.onAccentSoft : Theme.textMuted
+                color: control.highlighted ? Theme.textOnAccentSoft : Theme.textMuted
                 wrapMode: Text.Wrap
             }
         }
@@ -71,7 +71,7 @@ T.ItemDelegate {
             visible: control.valueText !== ""
             text: control.valueText
             role: "bodySmall"
-            color: control.highlighted ? Theme.onAccentSoft : Theme.textMuted
+            color: control.highlighted ? Theme.textOnAccentSoft : Theme.textMuted
             horizontalAlignment: Text.AlignRight
         }
         Loader {

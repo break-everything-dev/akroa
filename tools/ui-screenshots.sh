@@ -46,7 +46,8 @@ shot() { # name, then uishot arguments
     fi
 }
 
-routes=(home library book:7 player settings sheet:speed sheet:sleep sheet:chapters)
+routes=(home library book:7 player settings sheet:speed sheet:sleep sheet:chapters
+        discover catalog:treasure-island downloads person series)
 name_of() { echo "${1//:/-}"; }
 
 declare -A sizes=([phone]=412x915 [laptop]=1440x900)
@@ -64,6 +65,9 @@ for size in "${!sizes[@]}"; do
     done
     shot "$size-light-empty-home" --size "${sizes[$size]}" --theme light --input "$input" --scenario empty --route home
 done
+
+shot "phone-light-metered-download" --size 412x915 --theme light --input touch --metered --route catalog:jane-eyre:download
+shot "phone-dark-offline-discover" --size 412x915 --theme dark --input touch --offline --route discover
 
 if (( full )); then
     for theme in black sepia highContrast; do

@@ -11,6 +11,7 @@
 
 Q_IMPORT_QML_PLUGIN(Akroa_UiPlugin)
 Q_IMPORT_QML_PLUGIN(Akroa_BackendPlugin)
+Q_IMPORT_QML_PLUGIN(Akroa_MockSupportPlugin)
 
 namespace {
 

@@ -147,7 +147,8 @@ Instantiable types:
   roles)`, narrated` (book roles)`, status`.
 * **`SeriesDetails`** — input: `seriesId`. Outputs: `name, description,
   books` (book roles, ordered by sequence)`, finishedCount, totalCount,
-  links, status`.
+  links, gaps` (list of `{sequence, title, providerId, bookKey}` for books of the
+  series not in the library; catalogue keys empty when no free source has one)`, status`.
 
 ### `Player`
 | Member | Kind | Notes |
@@ -177,7 +178,7 @@ Instantiable types:
 ### `Catalog`
 | Member | Kind | Notes |
 |--------|------|-------|
-| `providers` | model | Roles `providerId, name, summary, homepageUrl, canSearch, canStream, canDownload` |
+| `providers` | model | Roles `providerId, name, summary, homepageUrl, canSearch, canStream, canDownload, searchHint` (one localised line on how this provider's search matches, e.g. LibriVox: title beginnings and author surnames) |
 | `online` | bool | |
 
 Instantiable types:
@@ -189,19 +190,21 @@ Instantiable types:
   "genre" | "author" | "language"`), `value`. Same outputs as `CatalogSearch`.
 * **`CatalogGenres`** — input: `providerId`. Roles `name, bookCount`.
 * **`CatalogBookDetails`** — inputs: `providerId, bookKey`. Outputs:
-  `title, authorsModel` (roles `name, authorKey, links` as list of
+  `title, authorsModel` (roles `name, authorKey, personId` (local person or 0)`, links` as list of
   `{kind, url, label}`)`, readers` (string list)`, description, language,
   year, durationMs, sizeBytes, genres, coverUrl, sections` (model: `index,
   title, durationMs, reader`)`, links` (model; includes the book's
   Wikipedia page and text source — available **without downloading**,
   OB-22)`, inLibrary, libraryBookId, downloadState, downloadProgress,
-  status, errorText`; methods `stream(sectionIndex), download(),
-  cancelDownload()`.
+  status, errorText`; methods `stream(sectionIndex), download(allowMetered),
+  cancelDownload()`. `download(false)` on mobile data with “Wi-Fi only” on queues
+  the book until an unmetered network (the UI asks first); `download(true)` starts now.
 
 ### `Downloads`
 | Member | Kind | Notes |
 |--------|------|-------|
-| `items` | model | Roles `downloadId, providerId, bookKey, bookId` (once in the library)`, title, authors, coverUrl, state, receivedBytes, totalBytes, progress, bytesPerSecond, errorText` |
+| `items` | model | Roles `downloadId, providerId, bookKey, bookId` (once in the library)`, title, authors, coverUrl, state, receivedBytes, totalBytes, progress, bytesPerSecond, errorText, statusText` (localised one-liner such as “Waiting for Wi-Fi”, “In your library”) |
+| `metered` | bool | The current connection is mobile data / metered |
 | `activeCount, usedBytes, budgetBytes` | | |
 | `pause(id), resume(id), cancel(id), retry(id), pauseAll(), resumeAll()` | methods | |
 | `remove(id)` | method | Deletes the downloaded file from the app's store; listening history is kept |
@@ -237,3 +240,12 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
     (search synonyms), `buttonText` (action button label), `confirm`
     (confirmation text for an action). `SCHEMA.md` should document them.
   * Mock-only (not contract): `MockScenario`, members starting with `_`.
+* v2 — UI/UX lead (2026-12-13):
+  * **Models**: every list is a C++ `QAbstractItemModel`; the UI uses only `count`,
+    `rowCount()` and roles (never ListModel API such as `get()`). The mock now
+    backs all lists with a C++ `MockListModel` (module `Akroa.MockSupport`) and
+    declares model-valued properties as `var`, so `Akroa.Ui` is no longer
+    compiled against `QQmlListModel`; `tst_models.qml` guards this.
+  * `Catalog.providers` role `searchHint`; `CatalogBookDetails.download(allowMetered)`
+    and authors role `personId`; `Downloads.metered`, items role `statusText`;
+    `SeriesDetails.gaps`.

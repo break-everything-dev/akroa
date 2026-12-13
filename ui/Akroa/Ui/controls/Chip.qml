@@ -30,12 +30,12 @@ T.Button {
             visible: control.checked || control.iconName !== ""
             name: control.checked ? "check" : control.iconName
             size: 18
-            color: control.checked ? Theme.onAccentSoft : Theme.text
+            color: control.checked ? Theme.textOnAccentSoft : Theme.text
         }
         UiText {
             text: control.text
             role: "label"
-            color: control.checked ? Theme.onAccentSoft : Theme.text
+            color: control.checked ? Theme.textOnAccentSoft : Theme.text
         }
     }
 

@@ -11,7 +11,8 @@ set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/SchemaData.js"
     PROPERTIES QT_RESOURCE_ALIAS SchemaData.js)
 
 set(mock_singletons
-    App.qml Settings.qml Library.qml Player.qml Recommendations.qml MockScenario.qml)
+    App.qml Settings.qml Library.qml Player.qml Recommendations.qml MockScenario.qml
+    Catalog.qml Downloads.qml)
 set_source_files_properties(${mock_singletons} PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 set(mock_covers
@@ -31,6 +32,13 @@ qt_add_qml_module(akroa_mock_backend
     OUTPUT_DIRECTORY "${AKROA_MOCK_QML_DIR}/Akroa/Backend"
     QML_FILES
         ${mock_singletons}
+        CatalogSearch.qml
+        CatalogBrowse.qml
+        CatalogGenres.qml
+        CatalogBookDetails.qml
+        PersonDetails.qml
+        SeriesDetails.qml
+        CatalogData.js
         Setting.qml
         BookListModel.qml
         BookDetails.qml
@@ -48,4 +56,4 @@ qt_add_qml_module(akroa_mock_backend
         "${CMAKE_CURRENT_BINARY_DIR}/SchemaData.js"
     RESOURCES
         ${mock_covers})
-target_link_libraries(akroa_mock_backend PRIVATE Qt6::Quick)
+target_link_libraries(akroa_mock_backend PRIVATE Qt6::Quick akroa_mock_support akroa_mock_supportplugin)

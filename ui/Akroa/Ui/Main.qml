@@ -54,12 +54,8 @@ T.ApplicationWindow {
         case "home": return { page: homePage, props: {} }
         case "library": return { page: libraryPage, props: {} }
         case "settings": return { page: settingsPage, props: {} }
-        case "discover": return { page: placeholderPage, props: {
-            title: qsTr("Discover"), iconName: "discover",
-            message: qsTr("Free public-domain audiobooks from LibriVox and other open libraries will be listed here, ready to stream or download.") } }
-        case "downloads": return { page: placeholderPage, props: {
-            title: qsTr("Downloads"), iconName: "downloads",
-            message: qsTr("Books you download appear here with their progress. Downloads are stored by Akroa and can be exported unchanged.") } }
+        case "discover": return { page: discoverPage, props: {} }
+        case "downloads": return { page: downloadsPage, props: {} }
         }
         return null
     }
@@ -166,10 +162,15 @@ T.ApplicationWindow {
             openSheet(parts[1], {})
             break
         case "person":
-            Router.openPerson(3, "Arthur Conan Doyle")
+            Router.openPerson(Number(parts[1] || 3), "")
             break
         case "series":
-            Router.openSeries(1, "Sherlock Holmes")
+            Router.openSeries(Number(parts[1] || 3), "")
+            break
+        case "catalog":
+            navigate("discover")
+            pushPage(catalogBookPage, { providerId: "librivox", bookKey: parts[1] || "treasure-island",
+                                        autoDownload: parts[2] === "download" })
             break
         case "edit":
             Router.openEditDetails(Player.bookId || 1)
@@ -225,13 +226,10 @@ T.ApplicationWindow {
         target: Router
         function onNavigateRequested(destination) { window.navigate(destination) }
         function onBookRequested(bookId) { window.pushPage(bookPage, { bookId: bookId }) }
-        function onPersonRequested(personId, name) {
-            window.pushPage(placeholderPage, { title: name, iconName: "person", showBack: true,
-                            message: qsTr("A page about this person — their books, the books they read, and links — will be here.") })
-        }
-        function onSeriesRequested(seriesId, name) {
-            window.pushPage(placeholderPage, { title: name, iconName: "series", showBack: true,
-                            message: qsTr("Every book of this series, in order, with what you have finished and what comes next, will be here.") })
+        function onPersonRequested(personId, name) { window.pushPage(personPage, { personId: personId, name: name }) }
+        function onSeriesRequested(seriesId, name) { window.pushPage(seriesPage, { seriesId: seriesId, name: name }) }
+        function onCatalogBookRequested(providerId, bookKey) {
+            window.pushPage(catalogBookPage, { providerId: providerId, bookKey: bookKey })
         }
         function onEditRequested(bookId) {
             window.pushPage(placeholderPage, { title: qsTr("Edit details"), iconName: "edit", showBack: true,
@@ -261,6 +259,11 @@ T.ApplicationWindow {
     Component { id: bookPage; BookPage {} }
     Component { id: settingsPage; SettingsPage {} }
     Component { id: placeholderPage; PlaceholderPage {} }
+    Component { id: discoverPage; DiscoverPage {} }
+    Component { id: downloadsPage; DownloadsPage {} }
+    Component { id: catalogBookPage; CatalogBookPage {} }
+    Component { id: personPage; PersonPage {} }
+    Component { id: seriesPage; SeriesPage {} }
     Component { id: speedSheet; SpeedSheet {} }
     Component { id: sleepSheet; SleepSheet {} }
     Component { id: chaptersSheet; ChaptersSheet {} }

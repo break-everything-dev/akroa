@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma Singleton
 import QtQuick
+import Akroa.MockSupport
 
 // Mock of the Recommendations singleton: only "up next in series" is
 // simulated (the next unstarted book after the last finished one).
 QtObject {
     id: recommendations
 
-    readonly property ListModel forYou: ListModel {}
-    readonly property ListModel upNextInSeries: ListModel {}
+    readonly property var forYou: MockListModel {}
+    readonly property var upNextInSeries: MockListModel {}
     readonly property bool personalised: false
     readonly property int status: LoadStatus.Ready
 
@@ -21,7 +22,7 @@ QtObject {
     }
 
     function _rebuild() {
-        upNextInSeries.clear()
+        upNextInSeries._clear()
         const books = Library._books.filter(b => !b.removed && b.seriesId > 0)
         const bySeries = {}
         books.forEach(b => { (bySeries[b.seriesId] = bySeries[b.seriesId] || []).push(b) })
@@ -33,7 +34,7 @@ QtObject {
             if (lastFinished >= 0 && next && next.status === ReadingStatus.NotStarted && next.available) {
                 const row = Library._roles(next)
                 row.reasonText = qsTr("Next in %1").arg(next.seriesName)
-                upNextInSeries.append(row)
+                upNextInSeries._append(row)
             }
         }
     }

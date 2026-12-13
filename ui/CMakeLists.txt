@@ -15,6 +15,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Gui Qml Quick)
 set(AKROA_UI_QML_DIR "${CMAKE_BINARY_DIR}/qml")
 set(AKROA_MOCK_QML_DIR "${CMAKE_BINARY_DIR}/qml-mock")
 
+add_subdirectory(mock/Akroa/MockSupport)
 add_subdirectory(mock/Akroa/Backend)
 add_subdirectory(Akroa/Ui)
 add_subdirectory(tools)

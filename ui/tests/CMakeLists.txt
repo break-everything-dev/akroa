@@ -10,7 +10,8 @@ target_compile_definitions(tst_ui PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT
 target_link_libraries(tst_ui PRIVATE
     Qt6::QuickTest Qt6::Quick
     akroa_ui akroa_uiplugin
-    akroa_mock_backend akroa_mock_backendplugin)
+    akroa_mock_backend akroa_mock_backendplugin
+    akroa_mock_support akroa_mock_supportplugin)
 akroa_target_defaults(tst_ui)
 
 add_test(NAME tst_ui COMMAND tst_ui)

@@ -37,7 +37,7 @@ T.Switch {
             radius: d / 2
             y: (track.height - d) / 2
             x: (control.checked !== control.mirrored) ? track.width - d - 4 : (control.checked ? 4 : 8)
-            color: control.checked ? Theme.onAccent : Theme.outlineStrong
+            color: control.checked ? Theme.textOnAccent : Theme.outlineStrong
             Behavior on x { NumberAnimation { duration: Theme.durationShort; easing.type: Theme.easing } }
             Behavior on width { NumberAnimation { duration: Theme.durationShort } }
             Icon {
