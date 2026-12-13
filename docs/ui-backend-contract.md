@@ -66,7 +66,7 @@ downloadProgress, reasonText` (only in recommendation lists).
 
 **Link roles**: `kind` (`LinkKind`), `url`, `label`.
 
-**Chapter roles**: `index, title, startMs, durationMs, isCurrent`.
+**Chapter roles**: `index, title, startMs, durationMs, isCurrent, isPlayed` (ends before the position).
 
 **Bookmark roles**: `bookmarkId, positionMs, note, createdAt, chapterTitle,
 isAutomatic`.
@@ -84,6 +84,13 @@ isAutomatic`.
 | `openExternal(url)` | method | Opens a link in the system browser (OB-20/21) |
 | `pickFolder(purpose)` | method | `purpose`: `"library" \| "export"`. Result via `folderPicked(purpose, url)`; uses the Storage Access Framework on Android |
 | `pickImage()` | method | Result via `imagePicked(url)` (OB-12) |
+| `systemColorScheme` | string | `"light" \| "dark" \| "unknown"`; the OS appearance (QStyleHints on 6.5+, Android configuration, else palette) |
+| `systemHighContrast, systemReducedMotion` | bool | OS accessibility preferences |
+| `systemTextScale` | real | OS font scale (Android font scale; 1.0 on desktop) |
+| `touchPrimary` | bool | Start-up hint that a touch screen is the main input (from `QInputDevice`, not the OS name); the UI then follows the input actually used |
+| `insetTop, insetBottom, insetLeft, insetRight` | real | Safe-area insets in dp (status bar, gesture bar, cut-outs); Qt 6.4 has no SafeArea type |
+| `windowState` | var | `{x, y, width, height, maximized}` saved last time, or `{}` (desktop) |
+| `saveWindowState(state)` | method | Called by the UI when the window closes |
 | `dismissNotice(id), triggerNoticeAction(id), completeFirstRun()` | methods | |
 
 ### `Settings`
@@ -94,6 +101,7 @@ Schema-driven (ADR-015). The schema file is shared by both implementations.
 | `showAdvanced` | bool *rw* | |
 | `value(key)`, `setValue(key, value)`, `reset(key)`, `resetAll()`, `isDefault(key)` | methods | |
 | `changed(key, value)` | signal | |
+| `runAction(actionId)` | method | Runs a schema `action` (e.g. `library.rescan`, `data.backup`). Ids starting with `ui.` are handled by the UI (navigation) and never reach the backend |
 
 Instantiable helper: **`Setting { key: "playback/skipForwardSeconds" }`**
 with `value` (*rw*, notifies), `defaultValue`, `isDefault`. Use it for
@@ -120,8 +128,8 @@ Instantiable types:
 
 * **`BookListModel`** — inputs (*rw*): `filterText, readingStatusFilter`
   (−1 = any)`, sort` (`BookSort`)`, descending, personId, seriesId, tagId,
-  facetKind + facetValue, includeMissing`. Output: book roles, `count`,
-  `status`.
+  facetKind + facetValue, includeMissing, missingOnly` (only books whose files
+  are missing)`. Output: book roles, `count`, `status`.
 * **`FacetModel`** — inputs: `kind` (`FacetKind`), `filterText`. Roles:
   `facetId, name, bookCount, coverUrl`.
 * **`BookDetails`** — input: `bookId`. Outputs: every book role as a
@@ -132,7 +140,8 @@ Instantiable types:
   fieldSources` (object: field → human-readable source, e.g. "from file
   tags")`, timesFinished, startedAt, finishedAt, nextInSeries / previousInSeries`
   (objects with `available, bookId, providerId, bookKey, title, coverUrl,
-  sequence, isLocal`)`, status`.
+  sequence, isLocal`)`, hasCustomCover` (the user picked the cover; enables “Use the
+  original cover”)`, status`.
 * **`PersonDetails`** — input: `personId`. Outputs: `name, biography,
   birthYear, deathYear, portraitUrl, links` (model)`, written` (book
   roles)`, narrated` (book roles)`, status`.
@@ -152,7 +161,7 @@ Instantiable types:
 | `speed` *rw*, `minSpeed, maxSpeed, pitchCorrected` | | |
 | `volume` *rw* (0..1) | | |
 | `skipForwardMs, skipBackMs` | | From settings; the UI labels its buttons with these |
-| `sleepMode, sleepRemainingMs` | | |
+| `sleepMode, sleepRemainingMs, sleepDurationMs` | | `sleepDurationMs`: the length the timer was set or extended to |
 | `canUndoSeek, undoSeekTargetMs` | | Offered briefly after a jump |
 | `nextInSeries` | object | As in `BookDetails`; drives the end-of-book prompt (OB-17) |
 | `playBook(bookId)`, `playCatalogBook(providerId, bookKey, sectionIndex)` | methods | Resume position is the backend's job |
@@ -213,3 +222,18 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
 ## Change log
 * v0 — initial contract by the architect. The UI team extends it as screens
   need more; every addition is recorded here.
+* v1 — UI/UX lead (2026-12-13), implemented in the mock:
+  * `App`: `systemColorScheme`, `systemHighContrast`, `systemReducedMotion`,
+    `systemTextScale`, `touchPrimary`, `insetTop/Bottom/Left/Right`,
+    `windowState`, `saveWindowState(state)` — themes follow the OS, insets
+    replace SafeArea on 6.4, desktop window geometry is restored.
+  * `Settings.runAction(actionId)`; `ui.*` action ids stay in the UI.
+  * `BookListModel.missingOnly`; `BookDetails.hasCustomCover`;
+    `Player.sleepDurationMs`; chapter role `isPlayed`.
+  * Enumerations: the mock declares each as a QML type with `enum Value {…}`;
+    the real backend should use `Q_NAMESPACE` + `QML_NAMED_ELEMENT(<Name>)` +
+    `Q_ENUM_NS` so `ReadingStatus.Finished` resolves the same way.
+  * Schema fields the settings UI reads beyond `SCHEMA.md`: `keywords`
+    (search synonyms), `buttonText` (action button label), `confirm`
+    (confirmation text for an action). `SCHEMA.md` should document them.
+  * Mock-only (not contract): `MockScenario`, members starting with `_`.

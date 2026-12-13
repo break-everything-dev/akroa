@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Generated at configure time from app/settings/settings-schema.json.
+.pragma library
+
+var schema = @AKROA_SCHEMA_JSON@;
