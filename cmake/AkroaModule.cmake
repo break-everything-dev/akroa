@@ -27,10 +27,12 @@ function(akroa_add_module_directory name)
     endif()
 endfunction()
 
-# Adds a top-level directory (ui, app, ...) when it exists and all modules are
-# being built. Skipped for single-module builds.
+# Adds a top-level directory (ui, app, tests/integration ...) when it exists
+# and either everything is being built or the directory was asked for by name
+# (slashes become dashes: -DAKROA_MODULES="ui" or "tests-integration").
 function(akroa_add_optional_subdirectory dir)
-    if("all" IN_LIST AKROA_MODULES
+    string(REPLACE "/" "-" key "${dir}")
+    if(("all" IN_LIST AKROA_MODULES OR "${key}" IN_LIST AKROA_MODULES)
        AND EXISTS "${PROJECT_SOURCE_DIR}/${dir}/CMakeLists.txt")
         add_subdirectory("${PROJECT_SOURCE_DIR}/${dir}")
     endif()
