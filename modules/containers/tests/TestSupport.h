@@ -98,6 +98,7 @@ struct TreeSnapshot {
         qint64 sizeBytes = 0;
         qint64 modifiedMs = 0;
         QByteArray sha256;
+        bool isDirectory = false;
         friend bool operator==(const File &, const File &) = default;
     };
     QMap<QString, File> files; ///< Keyed by path relative to the root.
@@ -113,6 +114,7 @@ struct TreeSnapshot {
             const QFileInfo info = it.fileInfo();
             File file;
             file.modifiedMs = info.lastModified().toMSecsSinceEpoch();
+            file.isDirectory = info.isDir();
             if (info.isFile()) {
                 file.sizeBytes = info.size();
                 file.sha256 = test::sha256(readFile(info.absoluteFilePath()));
@@ -120,6 +122,24 @@ struct TreeSnapshot {
             snapshot.files.insert(rootDir.relativeFilePath(info.absoluteFilePath()), file);
         }
         return snapshot;
+    }
+
+    /// " (directory|file: size a -> b, mtime a -> b, sha256 differs)" for a changed entry.
+    static QString describe(const File &before, const File &after)
+    {
+        QStringList what;
+        if (before.isDirectory != after.isDirectory)
+            what << QStringLiteral("kind changed");
+        if (before.sizeBytes != after.sizeBytes)
+            what << QStringLiteral("size %1 -> %2").arg(before.sizeBytes).arg(after.sizeBytes);
+        if (before.modifiedMs != after.modifiedMs)
+            what
+                << QStringLiteral("mtime %1 -> %2 ms").arg(before.modifiedMs).arg(after.modifiedMs);
+        if (before.sha256 != after.sha256)
+            what << QStringLiteral("sha256 differs");
+        return QStringLiteral(" (%1: %2)")
+            .arg(after.isDirectory ? QStringLiteral("directory") : QStringLiteral("file"),
+                 what.join(QStringLiteral(", ")));
     }
 
     /// Human-readable list of differences; empty when identical.
@@ -131,7 +151,8 @@ struct TreeSnapshot {
             if (other == later.files.cend())
                 differences << QStringLiteral("removed: ") + it.key();
             else if (!(other.value() == it.value()))
-                differences << QStringLiteral("changed: ") + it.key();
+                differences << QStringLiteral("changed: ") + it.key()
+                        + describe(it.value(), *other);
         }
         for (auto it = later.files.cbegin(); it != later.files.cend(); ++it) {
             if (!files.contains(it.key()))
