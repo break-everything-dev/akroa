@@ -57,7 +57,10 @@ inline TreeSnapshot snapshot(const QString &root)
         const QString path = it.next();
         const QFileInfo info(path);
         FileState state;
-        state.modifiedMs = info.lastModified().toMSecsSinceEpoch();
+        // Directory timestamps are not user data and Windows may move them by
+        // itself; files keep the full size, mtime and content check (OB-14).
+        if (!info.isDir())
+            state.modifiedMs = info.lastModified().toMSecsSinceEpoch();
         if (info.isFile()) {
             state.sizeBytes = info.size();
             QFile file(path);

@@ -21,9 +21,16 @@ namespace akroa::storage::detail {
 
 struct ConnectionSettings {
     QString filePath;
-    SynchronousMode synchronous = SynchronousMode::Full;
+    SynchronousMode synchronous = SynchronousMode::Normal;
     int busyTimeoutMs = 5000;
     int slowQueryThresholdMs = 50;
+    /// Shared by every session of one Database: write transactions in this
+    /// process take it before BEGIN IMMEDIATE, so they queue for each other
+    /// instead of racing SQLite's busy timeout (which is not fair: on slow
+    /// storage one writer could wait behind the others until it gave up and
+    /// a progress save was refused). The busy timeout still covers other
+    /// processes.
+    std::shared_ptr<QMutex> writerLock = std::make_shared<QMutex>();
 };
 
 /// Translates a driver error. The message names the failed operation and
@@ -128,6 +135,9 @@ private:
     std::unordered_map<QString, std::unique_ptr<CachedQuery>> m_cache;
     int m_depth = 0;
     TransactionMode m_outerMode = TransactionMode::Read;
+    bool m_holdsWriterLock = false;
+
+    void releaseWriterLock();
 };
 
 /// Owns the per-thread sessions of one Database. Thread-safe.

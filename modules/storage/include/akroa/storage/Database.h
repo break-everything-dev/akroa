@@ -21,10 +21,11 @@ struct DatabaseAccess;
 enum class SynchronousMode {
     /// The write-ahead log is synced only at checkpoints. A process kill loses
     /// nothing; an OS crash or power cut may lose the most recent commits but
-    /// never corrupts the file.
+    /// never corrupts the file. The default (ADR-028): cheap enough to save the
+    /// position every few seconds even on slow storage.
     Normal,
     /// Every commit syncs the write-ahead log: an acknowledged write survives
-    /// power loss. One fsync per write transaction. The default.
+    /// power loss. One fsync per write transaction (about 50 ms on some disks).
     Full,
 };
 
@@ -38,7 +39,7 @@ struct DatabaseConfig {
     /// Absolute path of the SQLite file (ARCHITECTURE §4: `AppDataLocation/akroa.sqlite`).
     /// Missing parent directories are created.
     QString filePath;
-    SynchronousMode synchronous = SynchronousMode::Full;
+    SynchronousMode synchronous = SynchronousMode::Normal;
     /// Run when an existing file is opened.
     IntegrityCheck startupCheck = IntegrityCheck::Quick;
     /// How long a writer waits for another writer before giving up.
@@ -70,7 +71,7 @@ struct OpenReport {
 /// called from any thread. The Database must outlive every repository, and
 /// no thread may be inside a call when it is destroyed.
 ///
-/// Durability: write-ahead logging with `synchronous=FULL` by default. A
+/// Durability: write-ahead logging with `synchronous=NORMAL` by default (ADR-028). A
 /// process kill at any instant leaves a consistent database containing every
 /// write that had returned; see docs/handoff/storage.md for the reasoning.
 class Database
