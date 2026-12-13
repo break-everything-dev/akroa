@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QUrl>
 #include <QVariant>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include <functional>
@@ -38,6 +39,10 @@ class AppBackend : public QObject
     Q_PROPERTY(bool systemHighContrast READ systemHighContrast NOTIFY systemChanged)
     Q_PROPERTY(bool systemReducedMotion READ systemReducedMotion NOTIFY systemChanged)
     Q_PROPERTY(double systemTextScale READ systemTextScale NOTIFY systemChanged)
+    /// The desktop palette (KDE colour scheme, Windows colours) for the
+    /// "System colours" theme: QPalette role names in camelCase -> colour.
+    /// Notifies on every application palette change.
+    Q_PROPERTY(QVariantMap desktopPalette READ desktopPalette NOTIFY systemChanged)
     Q_PROPERTY(bool touchPrimary READ touchPrimary CONSTANT)
     Q_PROPERTY(double insetTop READ inset NOTIFY insetsChanged)
     Q_PROPERTY(double insetBottom READ inset NOTIFY insetsChanged)
@@ -62,6 +67,7 @@ public:
         return QVariant::fromValue<QObject *>(notices());
     }
     [[nodiscard]] QString systemColorScheme() const;
+    [[nodiscard]] QVariantMap desktopPalette() const;
     [[nodiscard]] bool systemHighContrast() const { return false; }
     [[nodiscard]] bool systemReducedMotion() const { return false; }
     [[nodiscard]] double systemTextScale() const { return 1.0; }

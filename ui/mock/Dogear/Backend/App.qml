@@ -21,6 +21,9 @@ QtObject {
 
     // Contract v1 additions: system preferences and device geometry.
     readonly property string systemColorScheme: MockScenario.argument("--system-scheme=", "light")
+    // Same shape as the real backend: role -> colour, updated on every
+    // application palette change (MockPalette watches for them).
+    readonly property var desktopPalette: MockPalette.roles
     readonly property bool systemHighContrast: MockScenario.argument("--system-high-contrast=", "off") === "on"
     readonly property bool systemReducedMotion: MockScenario.argument("--system-reduced-motion=", "off") === "on"
     readonly property real systemTextScale: Number(MockScenario.argument("--system-text-scale=", "1"))

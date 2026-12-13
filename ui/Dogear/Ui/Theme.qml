@@ -146,8 +146,10 @@ QtObject {
 
     // ---- System colours: the desktop's colour scheme ----
     // KDE colour schemes and Windows' colours reach Qt as the application
-    // palette; SystemPalette (active group) re-reads it when the desktop
-    // scheme changes, so these bindings follow without a restart. Rules
+    // palette; the backend's App.desktopPalette carries it and notifies on
+    // every change, so these bindings follow without a restart. (QML's
+    // SystemPalette is not used: on Qt 6.12 it takes a new palette without
+    // notifying bindings.) Rules
     // (docs/ux/ux-spec.md §8):
     //  window → bg; base → surface; alternateBase → surfaceAlt; windowText →
     //  text; text halfway to placeholderText → textMuted; highlight → accent;
@@ -156,7 +158,6 @@ QtObject {
     //  Each foreground is then checked with the WCAG maths of tst_contrast
     //  against every background it is used on and, when short, moved towards
     //  black (light backgrounds) or white (dark ones) until it passes.
-    readonly property SystemPalette systemPalette: SystemPalette { colorGroup: SystemPalette.Active }
     readonly property var systemColours: mode === "systemColors"
                                          ? systemColoursFor(desktopRoles(), App.systemHighContrast) : null
     // True when a colour the desktop pairs itself (window text, highlight,
@@ -178,7 +179,7 @@ QtObject {
     })
 
     function desktopRoles() {
-        const s = systemPalette
+        const s = App.desktopPalette
         return { window: s.window, windowText: s.windowText, base: s.base, alternateBase: s.alternateBase,
                  placeholderText: s.placeholderText, highlight: s.highlight, highlightedText: s.highlightedText,
                  light: s.light, midlight: s.midlight, mid: s.mid, dark: s.dark }
