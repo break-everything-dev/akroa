@@ -45,7 +45,10 @@ public:
     void setTrackDuration(int trackIndex, qint64 durationMs);
 
     /// Global position -> track + offset. Positions are clamped to the book.
-    /// The very end of the book maps to the end of the last track.
+    /// The very end of the known timeline maps to the first track of unknown
+    /// duration after it, if there is one (listening continues there; for a
+    /// book whose durations are all unknown, 0:00 is the first track), and
+    /// otherwise to the end of the last track.
     [[nodiscard]] TrackPosition toTrackPosition(qint64 globalMs) const;
 
     /// Track + offset -> global position. Out-of-range input is clamped.
@@ -69,6 +72,12 @@ public:
     /// fingerprints are not available.
     [[nodiscard]] qint64 resolve(const Progress &progress,
                                  const QStringList &trackFingerprints = {}) const;
+    /// resolve() as track + offset. Unlike the global position, this keeps the
+    /// stored offset in a track whose duration is still unknown (0): open that
+    /// track at that offset, and once its duration is learned the global
+    /// position is the track's start + offset. Prefer it for resuming.
+    [[nodiscard]] TrackPosition resolvePosition(const Progress &progress,
+                                                const QStringList &trackFingerprints = {}) const;
 
     /// One chapter per track, titled from the track. Used when a book has no
     /// better chapter information.
@@ -80,6 +89,7 @@ public:
 
 private:
     void rebuildStarts();
+    [[nodiscard]] TrackPosition keptOffset(int trackIndex, qint64 offsetMs) const;
 
     QList<qint64> m_durations;
     QList<qint64> m_starts;

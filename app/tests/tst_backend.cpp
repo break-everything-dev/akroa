@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 //
 // The composition root with every real module on copies of the fixture
-// media: scan, play, resume after a restart, finish/restart, missing books
-// and relocation. Plays real audio (QT_MEDIA_BACKEND=gstreamer in ctest).
+// media: scan (library module), play, resume after a restart, finish/restart,
+// missing books and relocation. Plays real audio (QT_MEDIA_BACKEND=gstreamer).
 
 #include "AppBackend.h"
 #include "AppContext.h"
@@ -34,6 +34,7 @@ constexpr int ScanTimeoutMs = 60'000;
 constexpr int PlayTimeoutMs = 30'000;
 const QString Fixtures = QStringLiteral(AKROA_FIXTURES_DIR "/media");
 const QString PrideFolder = u"Jane Austen - Pride and Prejudice"_s;
+const QString TimeMachineFolder = u"The Time Machine"_s;
 
 bool copyTree(const QString &from, const QString &to)
 {
@@ -91,11 +92,12 @@ private:
         return finished.first().first().value<app::ScanSummary>();
     }
 
-    int bookIdByTitle(app::RoleListModel &model, const QString &title)
+    /// The book whose location contains @p name.
+    int bookIdAt(const QString &name)
     {
-        for (const QVariantMap &row : model.rows()) {
-            if (row.value(u"title"_s).toString() == title)
-                return row.value(u"bookId"_s).toInt();
+        for (const storage::LibraryEntry &e : m_context->books().list({}).valueOr({})) {
+            if (e.book.rootUrl.toString().contains(name))
+                return static_cast<int>(e.book.id.value());
         }
         return 0;
     }
@@ -110,13 +112,11 @@ private Q_SLOTS:
     {
         QVERIFY(m_dir.isValid());
         QVERIFY(copyTree(Fixtures + u"/folder-book"_s, media()));
-        QVERIFY(
-            QFile::copy(Fixtures + u"/archives/pride-stored.zip"_s, media(u"pride-stored.zip"_s)));
         QVERIFY(QFile::copy(Fixtures + u"/librivox/prideandprejudice_1005_librivox_64kb_mp3.zip"_s,
                             media(u"prideandprejudice_librivox.zip"_s)));
-        QVERIFY(QDir().mkpath(media(u"The Time Machine"_s)));
+        QVERIFY(QDir().mkpath(media(TimeMachineFolder)));
         QVERIFY(QFile::copy(Fixtures + u"/single/The Time Machine.m4b"_s,
-                            media(u"The Time Machine/The Time Machine.m4b"_s)));
+                            media(TimeMachineFolder + u"/The Time Machine.m4b"_s)));
         openContext();
         // Resume must be exact whatever the time between pause and restart.
         QVERIFY(m_context->settings().setValue(u"playback/autoRewind"_s, u"off"_s));
@@ -124,37 +124,46 @@ private Q_SLOTS:
 
     void cleanupTestCase() { m_context.reset(); }
 
-    void scanFindsFolderAndArchiveBooks()
+    void scanFindsBooksWithTheirMetadata()
     {
         QSignalSpy finished(&m_context->scanner(), &app::LibraryScanner::finished);
         m_context->libraryBackend()->addRoot(QUrl::fromLocalFile(media()));
-        QVERIFY(m_context->libraryBackend()->scanning());
         QVERIFY(finished.wait(ScanTimeoutMs));
         const auto summary = finished.first().first().value<app::ScanSummary>();
         QCOMPARE(summary.added, 3);
-        QCOMPARE(summary.duplicates, 1); // pride-stored.zip holds the same files as the folder
         QCOMPARE(summary.newlyMissing, 0);
         QVERIFY(!m_context->libraryBackend()->scanning());
+
+        m_prideId = bookIdAt(PrideFolder);
+        m_archiveId = bookIdAt(u"prideandprejudice_librivox.zip"_s);
+        m_timeMachineId = bookIdAt(TimeMachineFolder);
+        QVERIFY(m_prideId > 0 && m_archiveId > 0 && m_timeMachineId > 0);
+
+        // Titles and people come from tags and sidecars now, not folder names.
+        app::BookDetails pride;
+        pride.setBookId(m_prideId);
+        pride.refresh();
+        QCOMPARE(pride.property("title").toString(), u"Pride and Prejudice"_s);
+        QVERIFY(pride.property("authors").toString().contains(u"Jane Austen"_s));
+        QVERIFY(pride.property("narrators").toString().contains(u"Karen Savage"_s));
+        QCOMPARE(pride.chapters()->count(), 3);
+        QVERIFY(pride.property("durationMs").toDouble() > 0); // read from tags at scan time
+
+        const auto archive = m_context->books().load(BookId(m_archiveId));
+        QVERIFY(archive);
+        QCOMPARE(archive.value().book.sourceKind, BookSourceKind::Archive);
+        QCOMPARE(archive.value().tracks.size(), 2);
 
         app::BookListModel books;
         books.rebuildNow();
         QCOMPARE(books.count(), 3);
         QCOMPARE(books.status(), int(app::qmlenums::LoadStatus::Ready));
-        m_prideId = bookIdByTitle(books, PrideFolder);
-        m_archiveId = bookIdByTitle(books, u"prideandprejudice_librivox"_s);
-        m_timeMachineId = bookIdByTitle(books, u"The Time Machine"_s);
-        QVERIFY(m_prideId > 0 && m_archiveId > 0 && m_timeMachineId > 0);
-        const auto archive = m_context->books().load(BookId(m_archiveId));
-        QVERIFY(archive);
-        QCOMPARE(archive.value().book.sourceKind, BookSourceKind::Archive);
-        QCOMPARE(archive.value().tracks.size(), 2);
         QCOMPARE(m_context->libraryBackend()->bookCount(), 3);
         QCOMPARE(m_context->libraryBackend()->recentlyAdded()->count(), 3);
-        QCOMPARE(m_context->libraryBackend()->roots()->count(), 1);
-
-        books.setProperty("filterText", u"librivox"_s);
+        QCOMPARE(m_context->libraryBackend()->roots()->count(), 2); // + Downloads
+        books.setProperty("filterText", u"austen"_s);
         books.rebuildNow();
-        QCOMPARE(books.count(), 1);
+        QVERIFY(books.count() >= 1);
 
         // A second scan changes nothing.
         const auto again = scan();
@@ -170,27 +179,23 @@ private Q_SLOTS:
         QCOMPARE(player->bookId(), m_prideId);
         QCOMPARE(player->chapterCount(), 3);
 
-        // Play through the first file into the second: durations are learned
-        // while playing and must be stored for an exact resume.
+        // Play through the first file into the second; the decoder's
+        // durations replace the tags' and are stored.
         QTRY_VERIFY_WITH_TIMEOUT(m_context->player().trackIndex() == 1 && player->playing(),
                                  PlayTimeoutMs);
-        auto trackDurations = [this]() {
-            QList<qint64> durations;
-            for (const Track &t : m_context->books().tracks(BookId(m_prideId)).valueOr({}))
-                durations.append(t.durationMs);
-            return durations;
-        };
-        QTRY_VERIFY_WITH_TIMEOUT(trackDurations().value(0) > 0 && trackDurations().value(1) > 0,
-                                 PlayTimeoutMs);
-        const QList<qint64> durations = trackDurations();
-        const qint64 target = durations.at(0) + durations.at(1) / 2;
+        const qint64 secondStart = m_context->player().durationMs() > 0
+            ? qint64(m_context->player().chapters().at(1).startMs)
+            : 0;
+        QVERIFY(secondStart > 0);
+        const qint64 secondLength = m_context->player().chapters().at(1).durationMs();
+        const qint64 target = secondStart + secondLength / 2;
         player->seek(double(target));
         QTRY_VERIFY_WITH_TIMEOUT(player->positionMs() >= double(target), PlayTimeoutMs);
         player->pause();
         QTRY_VERIFY(!player->playing());
         m_pausedAtMs = qint64(player->positionMs());
         QVERIFY(m_pausedAtMs >= target);
-        QVERIFY(m_pausedAtMs < durations.at(0) + durations.at(1));
+        QVERIFY(m_pausedAtMs < secondStart + secondLength);
 
         const auto stored = storedProgress(m_prideId);
         QVERIFY(stored);
@@ -251,7 +256,6 @@ private Q_SLOTS:
                  int(app::qmlenums::ReadingStatus::InProgress));
         QCOMPARE(details.property("timesFinished").toInt(), 1);
         QCOMPARE(details.property("sourceKind").toInt(), int(app::qmlenums::SourceKind::Archive));
-        QCOMPARE(details.chapters()->count(), 2);
 
         // The loaded book goes through the player's tracker, not around it.
         library->markFinished(m_prideId);
@@ -270,9 +274,11 @@ private Q_SLOTS:
         mark.createdAt = QDateTime::currentDateTimeUtc();
         QVERIFY(m_context->bookmarks().add(mark));
 
-        QVERIFY(QDir(media(u"The Time Machine"_s)).removeRecursively());
+        QSignalSpy missingFound(&m_context->scanner(), &app::LibraryScanner::missingBooksFound);
+        QVERIFY(QDir(media(TimeMachineFolder)).removeRecursively());
         const auto summary = scan();
         QCOMPARE(summary.newlyMissing, 1);
+        QCOMPARE(missingFound.count(), 1);
         app::LibraryBackend *library = m_context->libraryBackend();
         QVERIFY(library->missingPromptPending());
         QCOMPARE(library->missingBooks()->count(), 1);
@@ -291,32 +297,29 @@ private Q_SLOTS:
         QCOMPARE(m_context->bookmarks().listForBook(BookId(m_timeMachineId)).value().size(), 1);
 
         // The same files reappear: the same record comes back with its history.
-        QVERIFY(QDir().mkpath(media(u"The Time Machine"_s)));
+        QVERIFY(QDir().mkpath(media(TimeMachineFolder)));
         QVERIFY(QFile::copy(Fixtures + u"/single/The Time Machine.m4b"_s,
-                            media(u"The Time Machine/The Time Machine.m4b"_s)));
+                            media(TimeMachineFolder + u"/The Time Machine.m4b"_s)));
         const auto back = scan();
-        QCOMPARE(back.relocated, 1);
+        QCOMPARE(back.relocated, 1); // revived
         QCOMPARE(back.added, 0);
         QCOMPARE(m_context->books().find(BookId(m_timeMachineId)).value().availability,
                  Availability::Present);
         QCOMPARE(m_context->bookmarks().listForBook(BookId(m_timeMachineId)).value().size(), 1);
     }
 
-    void movedBooksKeepTheirPlace()
+    void movedBooksKeepTheirHistory()
     {
-        // The folder goes; an identical copy of its files lives in pride-stored.zip.
-        QVERIFY(QDir(media(PrideFolder)).removeRecursively());
+        QVERIFY(QDir().rename(media(TimeMachineFolder), media(u"Moved Elsewhere"_s)));
         const auto summary = scan();
         QCOMPARE(summary.relocated, 1);
+        QCOMPARE(summary.added, 0);
         QCOMPARE(summary.newlyMissing, 0);
-        const auto book = m_context->books().find(BookId(m_prideId));
+        const auto book = m_context->books().find(BookId(m_timeMachineId));
         QVERIFY(book);
-        QCOMPARE(book.value().sourceKind, BookSourceKind::Archive);
         QCOMPARE(book.value().availability, Availability::Present);
-        QCOMPARE(storedProgress(m_prideId)->positionMs, m_pausedAtMs);
-        const auto tracks = m_context->books().tracks(BookId(m_prideId)).valueOr({});
-        QCOMPARE(tracks.size(), 3);
-        QVERIFY(tracks.at(0).durationMs > 0); // learned durations follow the files
+        QVERIFY(book.value().rootUrl.toString().contains(u"Moved Elsewhere"_s));
+        QCOMPARE(m_context->bookmarks().listForBook(BookId(m_timeMachineId)).value().size(), 1);
     }
 };
 

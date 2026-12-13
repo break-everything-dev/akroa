@@ -313,28 +313,6 @@ Result<void> writeLists(Session &session, BookId id, const BookRecord &record,
     return ok();
 }
 
-int strength(MetadataSource source)
-{
-    // Higher is stronger; mirrors the order documented in core/Metadata.h.
-    switch (source) {
-    case MetadataSource::User:
-        return 7;
-    case MetadataSource::Sidecar:
-        return 6;
-    case MetadataSource::Catalog:
-        return 5;
-    case MetadataSource::EmbeddedTags:
-        return 4;
-    case MetadataSource::OnlineLookup:
-        return 3;
-    case MetadataSource::Path:
-        return 2;
-    case MetadataSource::Inferred:
-        return 1;
-    }
-    return 0;
-}
-
 /// Shared by people and series: find by alias or natural key, else create.
 Result<qint64> upsertNamed(Session &session, const QString &table, const QString &aliasTable,
                            const QString &name, QLatin1StringView what)
