@@ -89,7 +89,9 @@ qt_add_executable(akroa main.cpp)
 target_link_libraries(akroa PRIVATE
     akroa_app akroa_appplugin
     akroa_ui akroa_uiplugin
-    Qt6::Quick)
+    # Named here, not only inside the static modules, so that androiddeployqt
+    # bundles their plugins (SQLite driver, FFmpeg media backend).
+    Qt6::Quick Qt6::Sql Qt6::Multimedia)
 set_target_properties(akroa PROPERTIES WIN32_EXECUTABLE ON MACOSX_BUNDLE ON)
 akroa_target_defaults(akroa)
 if(ANDROID)
