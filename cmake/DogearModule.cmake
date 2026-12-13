@@ -63,6 +63,19 @@ function(dogear_add_module name)
     dogear_target_defaults(${target})
 endfunction()
 
+# Sets <out_var> to the environment every Dogear test runs with: headless Qt
+# and, in sanitizer builds, the shared suppression list. Use it for any test
+# not created through dogear_add_test().
+function(dogear_test_environment out_var)
+    set(environment "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1")
+    if(DOGEAR_SANITIZE)
+        list(APPEND environment
+            "LSAN_OPTIONS=suppressions=${PROJECT_SOURCE_DIR}/tests/lsan-suppressions.txt:print_suppressions=0"
+            "UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1")
+    endif()
+    set(${out_var} "${environment}" PARENT_SCOPE)
+endfunction()
+
 # dogear_add_test(<name>
 #     SOURCES <files...>
 #     LIBRARIES <targets...>
@@ -86,12 +99,7 @@ function(dogear_add_test name)
     dogear_target_defaults(${name})
 
     add_test(NAME ${name} COMMAND ${name})
-    set(test_environment "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1")
-    if(DOGEAR_SANITIZE)
-        list(APPEND test_environment
-            "LSAN_OPTIONS=suppressions=${PROJECT_SOURCE_DIR}/tests/lsan-suppressions.txt:print_suppressions=0"
-            "UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1")
-    endif()
+    dogear_test_environment(test_environment)
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "${test_environment}" TIMEOUT 120)
     if(ARG_LABELS)
         set_tests_properties(${name} PROPERTIES LABELS "${ARG_LABELS}")
