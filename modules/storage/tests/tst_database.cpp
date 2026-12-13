@@ -159,7 +159,10 @@ private Q_SLOTS:
         QVERIFY(qtThread->wait());
         QVERIFY(saved);
         QCOMPARE(connectionsWhileRunning, 2);
-        QCOMPARE(database->connectionCount(), 1);
+        // QThread::wait() returns before the OS thread has run its
+        // thread_local destructors, which is where the connection is
+        // released; under load that lands a moment later.
+        QTRY_COMPARE(database->connectionCount(), 1);
         QCOMPARE(storedPosition(*database, book), qint64(43));
     }
 
