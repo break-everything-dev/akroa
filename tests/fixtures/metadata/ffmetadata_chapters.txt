@@ -1,0 +1,47 @@
+;FFMETADATA1
+title=Anne of Green Gables
+artist=L. M. Montgomery
+album_artist=L. M. Montgomery
+album=Anne of Green Gables
+composer=Example Reader
+genre=Audiobook
+date=1908
+; a comment line, ignored
+# another comment line, ignored
+
+comment=Synthetic fixture\; with an escaped semicolon, an escaped equals sign (1+1\=2), a hash \#1 and a backslash \\
+description=First line of the description\
+second line of the description
+
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=754000
+title=Chapter 1: Mrs. Rachel Lynde Is Surprised
+
+[CHAPTER]
+TIMEBASE=1/1000
+START=754000
+END=1522500
+title=Chapter 2: Matthew Cuthbert Is Surprised
+
+[CHAPTER]
+TIMEBASE=1/1000
+START=1522500
+END=2310000
+title=Chapter 3: Marilla Cuthbert Is Surprised
+
+[CHAPTER]
+TIMEBASE=1/1
+START=2310
+#chapter 4 uses a time base of one second
+END=3005
+title=Chapter 4: Morning at Green Gables
+
+[CHAPTER]
+TIMEBASE=1/1000
+START=3005000
+END=3650000
+title=Chapter 5: Anne's History
+[STREAM]
+title=stream-level tag, not book metadata

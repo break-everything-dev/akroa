@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='utf-8'?>
+<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="uuid_id" version="2.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+    <dc:identifier opf:scheme="calibre" id="calibre_id">42</dc:identifier>
+    <dc:identifier opf:scheme="uuid" id="uuid_id">00000000-0000-4000-8000-000000000001</dc:identifier>
+    <dc:title>Anne of Green Gables</dc:title>
+    <dc:creator opf:file-as="Montgomery, L. M." opf:role="aut">L. M. Montgomery</dc:creator>
+    <dc:creator opf:file-as="Reader, Example" opf:role="nrt">Example Reader</dc:creator>
+    <dc:contributor opf:file-as="calibre" opf:role="bkp">calibre (0.0.0) [https://calibre-ebook.com]</dc:contributor>
+    <dc:date>1908-06-01T00:00:00+00:00</dc:date>
+    <dc:description>&lt;p&gt;A synthetic description written for this fixture.&lt;/p&gt;&lt;p&gt;An orphan girl is sent by mistake to a brother and sister who wanted a boy, and &lt;i&gt;stays&lt;/i&gt;.&lt;/p&gt;</dc:description>
+    <dc:publisher>Example Audio (synthetic)</dc:publisher>
+    <dc:identifier opf:scheme="ISBN">9780000000019</dc:identifier>
+    <dc:identifier opf:scheme="ASIN">B0EXAMPLE3</dc:identifier>
+    <dc:language>en</dc:language>
+    <dc:subject>Children's Fiction</dc:subject>
+    <dc:subject>Classics</dc:subject>
+    <meta name="calibre:series" content="Anne of Green Gables"/>
+    <meta name="calibre:series_index" content="1.0"/>
+    <meta name="calibre:title_sort" content="Anne of Green Gables"/>
+    <meta name="calibre:author_link_map" content="{&quot;L. M. Montgomery&quot;: &quot;&quot;}"/>
+    <meta name="calibre:timestamp" content="2026-01-01T00:00:00+00:00"/>
+    <meta name="cover" content="cover"/>
+  </metadata>
+  <guide>
+    <reference type="cover" title="Cover" href="cover.jpg"/>
+  </guide>
+</package>
