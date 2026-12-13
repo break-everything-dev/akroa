@@ -89,7 +89,9 @@ qt_add_executable(dogear main.cpp)
 target_link_libraries(dogear PRIVATE
     dogear_app dogear_appplugin
     dogear_ui dogear_uiplugin
-    Qt6::Quick)
+    # Named here, not only inside the static modules, so that androiddeployqt
+    # bundles their plugins (SQLite driver, FFmpeg media backend).
+    Qt6::Quick Qt6::Sql Qt6::Multimedia)
 set_target_properties(dogear PROPERTIES WIN32_EXECUTABLE ON MACOSX_BUNDLE ON)
 dogear_target_defaults(dogear)
 if(ANDROID)
