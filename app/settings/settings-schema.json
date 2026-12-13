@@ -305,7 +305,9 @@
                 { "value": "sepia", "label": "Sepia", "description": "Warm paper tones for long sessions." },
                 { "value": "dark", "label": "Dark" },
                 { "value": "black", "label": "Black", "description": "True black, for OLED screens and night-time." },
-                { "value": "highContrast", "label": "High contrast" }
+                { "value": "highContrast", "label": "High contrast" },
+                { "value": "systemColors", "label": "System colours", "description": "Use your desktop's colour scheme.",
+                  "platforms": ["linux", "windows"] }
               ],
               "title": "Theme", "advanced": false, "keywords": ["dark mode", "night", "colours"] },
             { "key": "appearance/darkStyle", "type": "choice", "default": "dark",
@@ -319,7 +321,8 @@
                 { "value": "ink", "label": "Ink blue" },
                 { "value": "plum", "label": "Plum" }
               ],
-              "title": "Accent colour", "description": "High contrast uses its own colours.", "advanced": false }
+              "title": "Accent colour", "description": "High contrast uses its own colours; System colours use your desktop's highlight.",
+              "advanced": false, "dependsOn": { "key": "appearance/theme", "notEquals": "systemColors" } }
           ]
         },
         {
