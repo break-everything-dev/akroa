@@ -132,9 +132,9 @@ private Q_SLOTS:
         const TasteProfile profile = buildTasteProfile(records, now());
         const double prolific = profile.weight(FeatureDimension::Author, DickensKey);
         const double rare = profile.weight(FeatureDimension::Author, AustenKey);
-        QVERIFY(prolific > rare);        // More evidence still counts...
-        QVERIFY(rare > 0.4);             // ...but two finished books are a clear like
-        QVERIFY(prolific / rare < 2.5);  // ...and 15x the books is not 15x the weight.
+        QVERIFY(prolific > rare);       // More evidence still counts...
+        QVERIFY(rare > 0.4);            // ...but two finished books are a clear like
+        QVERIFY(prolific / rare < 2.5); // ...and 15x the books is not 15x the weight.
         QVERIFY(prolific <= 1.0);
     }
 
@@ -142,10 +142,9 @@ private Q_SLOTS:
     {
         const QList<Candidate> books = austen();
         const double one = authorWeight({finished(books.at(0), 1)}, AustenKey);
-        const double three =
-            authorWeight({finished(books.at(0), 1), finished(books.at(1), 1),
-                          finished(books.at(2), 1)},
-                         AustenKey);
+        const double three = authorWeight(
+            {finished(books.at(0), 1), finished(books.at(1), 1), finished(books.at(2), 1)},
+            AustenKey);
         QVERIFY(three > one);
     }
 
@@ -158,8 +157,8 @@ private Q_SLOTS:
                                     QStringLiteral("Travel"), QStringLiteral("Poetry")},
                                    1900, 5);
         const QString mystery = QStringLiteral("mystery");
-        const double fromFocused =
-            buildTasteProfile({finished(focused, 1)}, now()).weight(FeatureDimension::Genre, mystery);
+        const double fromFocused = buildTasteProfile({finished(focused, 1)}, now())
+                                       .weight(FeatureDimension::Genre, mystery);
         const double fromScattered = buildTasteProfile({finished(scattered, 1)}, now())
                                          .weight(FeatureDimension::Genre, mystery);
         QVERIFY(fromFocused > fromScattered);
@@ -169,10 +168,10 @@ private Q_SLOTS:
     void theProfileSaysWhyItThinksSo()
     {
         const QList<Candidate> books = austen();
-        const TasteProfile profile = buildTasteProfile(
-            {finished(books.at(0), 3, 2), finished(books.at(1), 30), inProgress(books.at(2), 0.5, 1),
-             finished(dickens().at(0), 300)},
-            now());
+        const TasteProfile profile =
+            buildTasteProfile({finished(books.at(0), 3, 2), finished(books.at(1), 30),
+                               inProgress(books.at(2), 0.5, 1), finished(dickens().at(0), 300)},
+                              now());
 
         QCOMPARE(profile.engagedBooks(), 4);
         QCOMPARE(profile.builtAt(), now());
@@ -202,11 +201,12 @@ private Q_SLOTS:
 
     void narratorsSeriesAndTopicsAreLearned()
     {
-        const Candidate first =
-            about(readBy(anne().at(0), QStringLiteral("Karen Savage")), {QStringLiteral("Orphans")});
+        const Candidate first = about(readBy(anne().at(0), QStringLiteral("Karen Savage")),
+                                      {QStringLiteral("Orphans")});
         const TasteProfile profile = buildTasteProfile({finished(first, 1)}, now());
         QVERIFY(profile.weight(FeatureDimension::Narrator, QStringLiteral("karensavage")) > 0.0);
-        QVERIFY(profile.weight(FeatureDimension::Series, QStringLiteral("anneofgreengables")) > 0.0);
+        QVERIFY(profile.weight(FeatureDimension::Series, QStringLiteral("anneofgreengables"))
+                > 0.0);
         QVERIFY(profile.weight(FeatureDimension::Topic, QStringLiteral("orphans")) > 0.0);
     }
 
@@ -246,8 +246,8 @@ private Q_SLOTS:
         for (const Candidate &candidate : wholeLibrary())
             records.append(finished(readBy(candidate, QStringLiteral("Élodie Müller")), age += 11));
         records.append(abandoned(book(QStringLiteral("x"), QStringLiteral("Faust"),
-                                      QStringLiteral("J. W. von Goethe"),
-                                      {QStringLiteral("Drama")}, 1808, 6, QStringLiteral("de")),
+                                      QStringLiteral("J. W. von Goethe"), {QStringLiteral("Drama")},
+                                      1808, 6, QStringLiteral("de")),
                                  60));
         const TasteProfile original = buildTasteProfile(records, now());
         QVERIFY(!original.isEmpty());
