@@ -1,0 +1,115 @@
+{
+  "alternate_locations": {
+    "servers": [],
+    "workable": []
+  },
+  "created": 1700000000,
+  "d1": "dn000000.us.archive.org",
+  "dir": "/0/items/letters_brides_0709_librivox",
+  "files": [
+    {
+      "name": "LettersOfTwoBridesPart1_librivox.m4b",
+      "source": "original",
+      "format": "Audiobook",
+      "size": "135963063"
+    },
+    {
+      "name": "Letters_Two_Brides_1110.jpg",
+      "source": "original",
+      "format": "JPEG",
+      "size": "136018",
+      "rotation": "0"
+    },
+    {
+      "name": "Letters_Two_Brides_1110_thumb.jpg",
+      "format": "JPEG Thumb"
+    },
+    {
+      "name": "letters_of_two_brides_01_debalzac.mp3",
+      "source": "original",
+      "format": "VBR MP3",
+      "size": "28232014",
+      "length": "1764.5",
+      "track": "1/57",
+      "genre": "Speech"
+    },
+    {
+      "name": "letters_of_two_brides_01_debalzac_64kb.mp3",
+      "source": "derivative",
+      "creator": "Honore de Balzac",
+      "title": "Letter 01",
+      "album": "Letters of Two Brides",
+      "bitrate": "64",
+      "length": "29:24",
+      "format": "64Kbps MP3",
+      "original": "letters_of_two_brides_01_debalzac.mp3",
+      "md5": "22b2f5a53d183f2455a79464d5ac3eea",
+      "mtime": "1189204687",
+      "size": "14115653",
+      "crc32": "74a80ebf",
+      "sha1": "af95063122334f5f8ba68eb12d616409e95778db",
+      "height": "0",
+      "width": "0"
+    },
+    {
+      "name": "letters_of_two_brides_01_debalzac.ogg",
+      "source": "derivative",
+      "format": "Ogg Vorbis"
+    },
+    {
+      "name": "letters_of_two_brides_01_debalzac_spectrogram.png",
+      "source": "derivative",
+      "format": "Spectrogram"
+    },
+    {
+      "name": "letters_brides_0709_librivox_64kb_mp3.zip",
+      "source": "derivative",
+      "format": "ZIP",
+      "size": "263949903",
+      "md5": "d5dda17b95a7b6e84c94ff5d1bf636b8",
+      "filecount": "57",
+      "length": "32993.73"
+    },
+    {
+      "name": "letters_brides_0709_librivox_meta.xml",
+      "source": "metadata",
+      "format": "Metadata",
+      "size": "3473"
+    },
+    {
+      "name": "letters_brides_0709_librivox_files.xml",
+      "source": "metadata",
+      "format": "Metadata",
+      "summation": "md5"
+    }
+  ],
+  "files_count": 481,
+  "item_last_updated": 1775175258,
+  "item_size": 1630402939,
+  "metadata": {
+    "identifier": "letters_brides_0709_librivox",
+    "title": "Letters of Two Brides",
+    "creator": "Honore de Balzac",
+    "mediatype": "audio",
+    "description": "[FIXTURE PLACEHOLDER: the real value is an HTML string]",
+    "date": "2007-09-07",
+    "year": "2007",
+    "subject": "librivox; literature; audiobooks; epistolary; letters; balzac",
+    "licenseurl": "http://creativecommons.org/licenses/publicdomain/",
+    "runtime": "9:09:20",
+    "collection": [
+      "librivoxaudio",
+      "audio_bookspoetry"
+    ],
+    "language": "eng",
+    "call_number": "52"
+  },
+  "reviews": [],
+  "server": "dn000000.us.archive.org",
+  "simplelists": {},
+  "solo": true,
+  "uniq": 1000000001,
+  "workable_servers": [
+    "dn000000.us.archive.org"
+  ]
+}
