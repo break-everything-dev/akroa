@@ -17,6 +17,7 @@ concurrency:
 
 env:
   QT_VERSION: '6.12.1'
+  SCCACHE_GHA_ENABLED: 'true'
 
 jobs:
   linux-qt-floor:
@@ -85,10 +86,13 @@ jobs:
           path: .deps-cache
           key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/AkroaDependencies.cmake') }}
 
+      - uses: mozilla-actions/sccache-action@v0.0.9   # compiler cache in the Actions cache
+
       - name: Configure (pinned TagLib/libarchive)
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DAKROA_USE_SYSTEM_DEPS=OFF -DAKROA_DEPS_DOWNLOAD_DIR=.deps-cache
+          -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Build
         run: cmake --build build
@@ -109,8 +113,8 @@ jobs:
           id=io.github.break_everything_dev.akroa
           mkdir -p ../icon && cp packaging/icons/akroa.svg "../icon/$id.svg"
           # Only the SQLite driver is used; the others need client libraries
-          # (Mimer, MySQL, PostgreSQL, ODBC) that linuxdeploy cannot bundle.
-          rm -f "$QT_ROOT_DIR"/plugins/sqldrivers/libqsql{mimer,mysql,psql,odbc}.so
+          # (Mimer, MySQL, Oracle, PostgreSQL, ODBC ...) that linuxdeploy cannot bundle.
+          find "$QT_ROOT_DIR/plugins/sqldrivers" -type f ! -name libqsqlite.so -delete
           export APPIMAGE_EXTRACT_AND_RUN=1
           export QMAKE="$QT_ROOT_DIR/bin/qmake"
           export QML_SOURCES_PATHS="$PWD/ui/Akroa"
@@ -157,8 +161,12 @@ jobs:
           path: .deps-cache
           key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/AkroaDependencies.cmake') }}
 
+      - uses: mozilla-actions/sccache-action@v0.0.9   # compiler cache in the Actions cache
+
       - name: Configure (pinned TagLib/libarchive/zlib)
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAKROA_DEPS_DOWNLOAD_DIR=.deps-cache
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAKROA_DEPS_DOWNLOAD_DIR=.deps-cache
+          -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Build
         run: cmake --build build
@@ -170,7 +178,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/Akroa | Out-Null
-          Copy-Item build/app/akroa.exe dist/Akroa/
+          # qt_standard_project_setup() puts Windows executables in the build root.
+          $exe = Get-ChildItem build -Recurse -Filter akroa.exe | Select-Object -First 1
+          Copy-Item $exe.FullName dist/Akroa/
           windeployqt --release --qmldir ui/Akroa dist/Akroa/akroa.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Output "Multimedia plugins and FFmpeg in the folder:"
@@ -222,6 +232,15 @@ jobs:
           path: .deps-cache
           key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/AkroaDependencies.cmake') }}
 
+      - name: Qt for Android plugins and FFmpeg (diagnostic)
+        continue-on-error: true
+        run: |
+          cd "$QT_ROOT_DIR"
+          ls plugins/sqldrivers plugins/multimedia || true
+          ls -la lib | grep -E 'libav|libsw|FFmpeg' || true
+          grep -l sqldrivers modules/*.json || true
+          ls lib/*Sql*.xml lib/*Multimedia*.xml 2>/dev/null && cat lib/Qt6Sql_*android-dependencies.xml lib/Qt6Multimedia_*android-dependencies.xml || true
+
       - uses: actions/cache@v4
         with:
           path: |
@@ -229,6 +248,8 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ env.QT_VERSION }}-${{ hashFiles('android/**') }}
           restore-keys: gradle-${{ env.QT_VERSION }}-
+
+      - uses: mozilla-actions/sccache-action@v0.0.9   # compiler cache in the Actions cache
 
       - name: Configure
         run: |
@@ -239,7 +260,8 @@ jobs:
             -DQT_HOST_PATH="$host" \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
             -DQT_ANDROID_DEPLOYMENT_TYPE=Debug \
-            -DAKROA_BUILD_TESTS=OFF -DAKROA_DEPS_DOWNLOAD_DIR=.deps-cache
+            -DAKROA_BUILD_TESTS=OFF -DAKROA_DEPS_DOWNLOAD_DIR=.deps-cache \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Build the APK (debug-signed; release signing needs secrets, TODO)
         run: cmake --build build --target akroa_make_apk
