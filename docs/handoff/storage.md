@@ -43,12 +43,14 @@ Search: accent/case-folded `search_text` + `LIKE` (no FTS dependency). Book ids 
 
 ## Durability and pragmas (why)
 * `journal_mode=WAL`: readers never block the progress writer; commits are appends.
-* `synchronous=FULL` (default, `DatabaseConfig::synchronous`): every commit fsyncs the WAL, so an
-  acknowledged save survives power loss, not only a process kill. Cost measured: **0.32 ms/save** here
-  (NORMAL: 0.08 ms). Saves happen every few seconds, so FULL is affordable; NORMAL is available if a
-  device's flash makes it expensive (then an OS crash may lose the last few seconds, never corrupts).
+* `synchronous=NORMAL` (default since ADR-028, `DatabaseConfig::synchronous`): a process kill loses
+  nothing (the crash-safety test kills the writer with SIGKILL); an OS crash or power cut may lose the
+  last few seconds but never corrupts. FULL (fsync every commit) is available: 0.32 ms/save on Linux
+  CI but ~54 ms on the Windows runner, too slow for a save every few seconds on the GUI thread.
 * `foreign_keys=ON`, `busy_timeout=5000`, `temp_store=MEMORY`, `journal_size_limit=8 MiB`.
-* Write transactions use `BEGIN IMMEDIATE` (lock taken up front, where the busy timeout applies).
+* Write transactions first take the Database's in-process writer lock (writers queue fairly instead of
+  racing SQLite's busy handler, which on slow disks once refused a save), then `BEGIN IMMEDIATE`; the
+  busy timeout still covers other processes.
 * Startup: `quick_check`. A file that is corrupt or not ours (`application_id` "DGER") is renamed to
   `<file>.corrupt-<UTC stamp>` (plus -wal/-shm) and `Corrupt` is returned with
   `OpenReport::quarantinedPath`; never deleted. A newer `user_version` returns `Unsupported` untouched.

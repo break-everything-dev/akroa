@@ -391,17 +391,19 @@ private Q_SLOTS:
 
     void saveIsCheapEnoughToCallEveryFewSeconds()
     {
-#ifdef Q_OS_WIN
-        QSKIP("FlushFileBuffers on the Windows CI runner's disk makes a FULL save take ~54 ms; "
-              "the 50 ms bound is about flash storage, not about this code");
-#endif
-        // Measured on a real file with the default (FULL) durability, which
-        // is what the player gets. The bound is generous: a phone's flash is
-        // slower than a CI disk, and the player saves at most every ~5 s.
+        // The default durability (NORMAL, ADR-028) is what the player gets; it
+        // must stay cheap on any disk. FULL is an option whose cost is one
+        // flush per save (about 50 ms on the Windows CI runner), so it only
+        // gets a sanity bound.
         constexpr int Saves = 200;
-        constexpr double BoundMsPerSave = 50.0;
-        for (const SynchronousMode mode : {SynchronousMode::Full, SynchronousMode::Normal}) {
-            const auto database = temporaryDatabase(mode);
+        struct Case {
+            SynchronousMode mode;
+            const char *name;
+            double boundMsPerSave;
+        };
+        for (const Case &c : {Case{SynchronousMode::Normal, "NORMAL", 10.0},
+                              Case{SynchronousMode::Full, "FULL", 250.0}}) {
+            const auto database = temporaryDatabase(c.mode);
             const BookId book = insertBareBook(*database);
             ProgressRepository repository(*database);
             Progress progress = inProgressAt(book, 0);
@@ -415,9 +417,8 @@ private Q_SLOTS:
                 VERIFY_OK(repository.save(progress));
             }
             const double perSaveMs = double(timer.nsecsElapsed()) / 1e6 / Saves;
-            qInfo("progress save, synchronous=%s: %.3f ms per save",
-                  mode == SynchronousMode::Full ? "FULL" : "NORMAL", perSaveMs);
-            QVERIFY2(perSaveMs < BoundMsPerSave, qPrintable(QString::number(perSaveMs)));
+            qInfo("progress save, synchronous=%s: %.3f ms per save", c.name, perSaveMs);
+            QVERIFY2(perSaveMs < c.boundMsPerSave, qPrintable(QString::number(perSaveMs)));
         }
     }
 };

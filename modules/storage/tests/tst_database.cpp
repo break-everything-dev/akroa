@@ -76,15 +76,15 @@ private Q_SLOTS:
         QVERIFY(Database::latestSchemaVersion() >= 1);
     }
 
-    void usesWriteAheadLogForeignKeysAndFullSynchronousByDefault()
+    void usesWriteAheadLogForeignKeysAndNormalSynchronousByDefault()
     {
         const auto opened = Database::open(configFor(freshPath()));
         VERIFY_OK(opened);
         const Database &database = *opened.value();
         QCOMPARE(rawScalar(database, u"PRAGMA journal_mode"_s).toString(), u"wal"_s);
         QCOMPARE(rawScalar(database, u"PRAGMA foreign_keys"_s).toInt(), 1);
-        constexpr int SynchronousFull = 2;
-        QCOMPARE(rawScalar(database, u"PRAGMA synchronous"_s).toInt(), SynchronousFull);
+        constexpr int SynchronousNormal = 1; // ADR-028
+        QCOMPARE(rawScalar(database, u"PRAGMA synchronous"_s).toInt(), SynchronousNormal);
         constexpr int TempStoreMemory = 2;
         QCOMPARE(rawScalar(database, u"PRAGMA temp_store"_s).toInt(), TempStoreMemory);
         QCOMPARE(rawScalar(database, u"PRAGMA busy_timeout"_s).toInt(), 5000);

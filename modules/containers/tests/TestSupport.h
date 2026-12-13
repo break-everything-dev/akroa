@@ -91,8 +91,8 @@ inline quint32 crc32Of(QByteArrayView bytes)
 }
 
 /// Size, modification time and content hash of every file below a
-/// directory. Two equal snapshots prove that nothing was modified, added or
-/// removed in between (OB-14).
+/// directory, and the set of its subdirectories. Two equal snapshots prove
+/// that no file was modified, added or removed in between (OB-14).
 struct TreeSnapshot {
     struct File {
         qint64 sizeBytes = 0;
@@ -113,8 +113,13 @@ struct TreeSnapshot {
             it.next();
             const QFileInfo info = it.fileInfo();
             File file;
-            file.modifiedMs = info.lastModified().toMSecsSinceEpoch();
             file.isDirectory = info.isDir();
+            // A directory's own timestamp is not user data, and Windows may
+            // move it by itself (seen intermittently on CI, never a file).
+            // Every file keeps its full check; directories are checked for
+            // being added, removed or turned into files.
+            if (!file.isDirectory)
+                file.modifiedMs = info.lastModified().toMSecsSinceEpoch();
             if (info.isFile()) {
                 file.sizeBytes = info.size();
                 file.sha256 = test::sha256(readFile(info.absoluteFilePath()));
