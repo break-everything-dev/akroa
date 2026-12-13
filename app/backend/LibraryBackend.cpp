@@ -337,15 +337,25 @@ void LibraryBackend::restart(int bookId)
 void LibraryBackend::removeBook(int bookId, bool deleteHistory)
 {
     const BookId id(bookId);
-    if (!deleteHistory) {
-        // Needs a "binned" record state in storage (books.binned_at, LR-MIS-5).
-        m_context.appBackend()->post(
-            Notice::Info, tr("Removing a book but keeping its history is not available yet."));
-        return;
-    }
     const QString title = titleOf(id);
     if (isLoaded(id))
         m_context.playerBackend()->unloadBook();
+    if (!deleteHistory) {
+        // LR-MIS-5: hidden from the shelves with its history kept; back if
+        // its files are found again, deleted after 30 days.
+        if (auto binned = m_context.books().setBinned({id}, m_context.clock().nowUtc()); !binned) {
+            qCWarning(lcApp) << "Removing a book failed:" << binned.error();
+            return;
+        }
+        changed();
+        m_context.appBackend()->post(
+            Notice::Info, tr("Removed “%1”. Its files and your history are kept.").arg(title),
+            tr("Undo"), [this, id]() {
+                (void)m_context.books().setBinned({id}, {});
+                changed();
+            });
+        return;
+    }
     if (auto removed = m_context.books().removeWithHistory(id); !removed) {
         qCWarning(lcApp) << "Removing a book failed:" << removed.error();
         return;

@@ -241,7 +241,15 @@
             { "key": "downloads/autoNextInSeries", "type": "bool", "default": false,
               "title": "Download the next book in a series", "description": "When you are near the end of a book, on Wi-Fi only.", "advanced": false },
             { "key": "downloads/autoSuggestions", "type": "bool", "default": false,
-              "title": "Download suggested books", "description": "Up to two books, on Wi-Fi only.", "advanced": true }
+              "title": "Download suggested books", "description": "Up to two books, on Wi-Fi only.", "advanced": true },
+            { "key": "downloads/autoSeriesAhead", "type": "int", "default": 1, "min": 1, "max": 3, "step": 1,
+              "title": "Books ahead in a series", "description": "How many upcoming books of a series to fetch.", "advanced": true,
+              "dependsOn": { "key": "downloads/autoNextInSeries", "equals": true } },
+            { "key": "downloads/autoSuggestionCount", "type": "int", "default": 2, "min": 1, "max": 5, "step": 1,
+              "title": "Suggested books kept", "description": "Unstarted automatic downloads at most.", "advanced": true,
+              "dependsOn": { "key": "downloads/autoSuggestions", "equals": true } },
+            { "key": "downloads/autoBudgetGb", "type": "int", "default": 1, "min": 1, "max": 50, "step": 1, "unit": "GB",
+              "title": "Space for automatic downloads", "description": "All automatic downloads together.", "advanced": true }
           ]
         }
       ]
@@ -260,7 +268,12 @@
               "title": "Offer the next book in the series", "advanced": false },
             { "key": "series/autoplayNext", "type": "bool", "default": false,
               "title": "Play the next book automatically", "description": "Never while a sleep timer is running.", "advanced": false,
-              "dependsOn": { "key": "series/offerNext", "equals": true } }
+              "dependsOn": { "key": "series/offerNext", "equals": true } },
+            { "key": "series/autoplayStopAfter", "type": "int", "default": 0, "min": 0, "max": 10, "step": 1,
+              "title": "Stop autoplay after", "description": "Books played in a row; 0 means no limit.", "advanced": true,
+              "dependsOn": { "key": "series/autoplayNext", "equals": true } },
+            { "key": "series/includeNovellas", "type": "bool", "default": true,
+              "title": "Include in-between books", "description": "Novellas numbered 1.5, 2.5 … count as the next book.", "advanced": true }
           ]
         },
         {

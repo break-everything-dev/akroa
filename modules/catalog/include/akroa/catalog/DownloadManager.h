@@ -99,6 +99,16 @@ public:
     void cancel(const QString &id);
     /// Re-queues a failed download (resuming when possible).
     void retry(const QString &id);
+    /// Deletes a finished download's file and its manifest, and forgets the
+    /// download. Only a file this manager wrote is touched: it must lie in the
+    /// download directory and carry our manifest; nothing else is ever
+    /// deleted. Listening history lives elsewhere and is not affected.
+    /// `NotFound` for an unknown id, `InvalidArgument` for an unfinished one
+    /// (cancel() it), `PermissionDenied` for a file that is not ours.
+    Result<void> remove(const QString &id);
+    /// remove() for a finished file of an earlier session (finished downloads
+    /// are not kept in the queue across restarts), by its URL.
+    Result<void> removeFinishedFile(const QUrl &fileUrl);
     /// Re-evaluates allowedNow: stops running downloads (back to Queued,
     /// partial files kept) when not allowed, starts queued ones when allowed.
     void reschedule();

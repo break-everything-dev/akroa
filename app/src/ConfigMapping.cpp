@@ -87,6 +87,28 @@ catalog::LinkResolverConfig linkResolverConfigFrom(const SettingsStore &s)
     return c;
 }
 
+recommend::AutoDownloadSettings autoDownloadSettingsFrom(const SettingsStore &s)
+{
+    recommend::AutoDownloadSettings a;
+    a.nextInSeries = s.value(u"downloads/autoNextInSeries"_s).toBool();
+    a.seriesBooksAhead = s.value(u"downloads/autoSeriesAhead"_s).toInt();
+    a.recommended = s.value(u"downloads/autoSuggestions"_s).toBool();
+    a.recommendedCount = s.value(u"downloads/autoSuggestionCount"_s).toInt();
+    a.unmeteredOnly = s.value(u"downloads/wifiOnly"_s).toBool();
+    a.budgetBytes = s.value(u"downloads/autoBudgetGb"_s).toLongLong() * recommend::BytesPerGigabyte;
+    return a;
+}
+
+recommend::SeriesNavigatorConfig seriesNavigatorConfigFrom(const SettingsStore &s)
+{
+    recommend::SeriesNavigatorConfig c;
+    c.offerNextBook = s.value(u"series/offerNext"_s).toBool();
+    c.autoplayNextBook = s.value(u"series/autoplayNext"_s).toBool();
+    c.autoplayStopAfterBooks = s.value(u"series/autoplayStopAfter"_s).toInt();
+    c.includeNovellas = s.value(u"series/includeNovellas"_s).toBool();
+    return c;
+}
+
 bool affectsCatalog(const QString &key)
 {
     return key.startsWith("downloads/"_L1) || key.startsWith("privacy/"_L1);

@@ -29,3 +29,10 @@ akroa_add_test(tst_app_catalog
     LABELS multimedia)
 set_property(TEST tst_app_catalog APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=gstreamer")
 set_tests_properties(tst_app_catalog PROPERTIES TIMEOUT 300)
+
+akroa_add_test(tst_app_recommend
+    SOURCES tst_recommend.cpp
+    LIBRARIES akroa_app
+    LABELS multimedia)
+set_property(TEST tst_app_recommend APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=gstreamer")
+set_tests_properties(tst_app_recommend PROPERTIES TIMEOUT 300)

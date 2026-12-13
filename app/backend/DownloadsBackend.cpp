@@ -9,6 +9,9 @@
 #include "LibraryScanner.h"
 #include "Logging.h"
 #include "PlayerBackend.h"
+#include "RecommendationService.h"
+
+#include <akroa/recommend/Candidate.h>
 
 #include <akroa/catalog/CatalogProvider.h>
 #include <akroa/catalog/DownloadManager.h>
@@ -340,13 +343,24 @@ void DownloadsBackend::resumeAll()
 void DownloadsBackend::remove(const QString &downloadId)
 {
     const auto info = m_context.downloadManager().download(downloadId);
-    if (info && info->state != catalog::DownloadState::Finished) {
+    if (!info)
+        return;
+    if (info->state != catalog::DownloadState::Finished) {
         m_context.downloadManager().cancel(downloadId);
         return;
     }
-    // Deleting a finished file needs DownloadManager::remove() (catalog handoff).
+    if (auto removed = m_context.downloadManager().remove(downloadId); !removed) {
+        qCWarning(lcApp) << "Removing a download failed:" << removed.error();
+        m_context.appBackend()->post(Notice::Error, tr("The download could not be removed."));
+        return;
+    }
+    m_context.recommendations().declineAutoDownload(
+        recommend::externalKey(info->request.provider, info->request.bookId));
+    refresh();
+    // The book stays with its history; the scan marks its files missing.
+    m_context.scanner().start({m_context.downloadsRoot()});
     m_context.appBackend()->post(Notice::Info,
-                                 tr("Removing a finished download is not available yet."));
+                                 tr("Removed the download. Your place and history are kept."));
 }
 
 void DownloadsBackend::exportTo(const QString &downloadId, const QUrl &folderUrl)

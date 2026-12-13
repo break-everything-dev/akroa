@@ -45,6 +45,9 @@ Result<void> validate(const Progress &progress)
     return ok();
 }
 
+// The status is stored as given. A book only becomes "in progress" after
+// 10 s of listening (LR-RES-8, decided by playback's ProgressTracker); a
+// sampled or seeked book keeps its position but stays "not started".
 Result<void> writeProgress(Session &session, ListenerId listener, const Progress &progress)
 {
     static_assert(detail::toCode(ReadingStatus::Finished) == 2,

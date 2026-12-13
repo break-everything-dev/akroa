@@ -10,6 +10,7 @@
 #include "CatalogModels.h"
 #include "DownloadsBackend.h"
 #include "Enums.h"
+#include "LibraryScanner.h"
 
 #include <akroa/catalog/FakeHttpClient.h>
 #include <akroa/catalog/InternetArchiveResolver.h>
@@ -271,6 +272,22 @@ private Q_SLOTS:
         QCOMPARE(
             readFile(QDir(target).filePath(copied.first())),
             readFile(Fixtures + u"/media/librivox/prideandprejudice_1005_librivox_64kb_mp3.zip"_s));
+    }
+
+    void removingADownloadKeepsTheBookAndItsHistory()
+    {
+        app::DownloadsBackend *downloads = m_context->downloadsBackend();
+        const BookId id(m_bookId);
+        const QString file = m_context->books().find(id).value().rootUrl.toLocalFile();
+        QVERIFY(QFile::exists(file));
+        QSignalSpy scanned(&m_context->scanner(), &app::LibraryScanner::finished);
+        downloads->remove(m_downloadId);
+        QVERIFY(!QFile::exists(file));
+        QVERIFY(!QFile::exists(file + u".akroa.json"_s));
+        QCOMPARE(downloads->items()->count(), 0);
+        QVERIFY(scanned.wait(NetworkTimeoutMs));
+        QCOMPARE(m_context->books().find(id).value().availability, Availability::Missing);
+        QCOMPARE(m_context->progress().load(id).value()->positionMs, qint64(3000));
     }
 };
 
