@@ -95,6 +95,7 @@ akroa_target_defaults(akroa)
 if(ANDROID)
     # APK packaging (docs/BUILDING.md). SDK levels: ADR-023. The QML root is
     # where androiddeployqt looks for the imports whose Qt plugins it bundles.
+    set(AKROA_ANDROID_TARGET_SDK 37 CACHE STRING "Android targetSdkVersion (ADR-023)")
     math(EXPR akroa_version_code
         "${PROJECT_VERSION_MAJOR} * 10000 + ${PROJECT_VERSION_MINOR} * 100 + ${PROJECT_VERSION_PATCH}")
     set_target_properties(akroa PROPERTIES
@@ -102,7 +103,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "${AKROA_APP_ID}"
         QT_ANDROID_APP_NAME "${AKROA_APP_NAME}"
         QT_ANDROID_MIN_SDK_VERSION 28
-        QT_ANDROID_TARGET_SDK_VERSION 37
+        QT_ANDROID_TARGET_SDK_VERSION ${AKROA_ANDROID_TARGET_SDK}
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
         QT_ANDROID_VERSION_CODE ${akroa_version_code}
         QT_QML_ROOT_PATH "${PROJECT_SOURCE_DIR}/ui/Akroa")

@@ -77,7 +77,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             ninja-build zlib1g-dev libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
-            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libegl1 libfontconfig1 libpulse0
+            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libegl1 libfontconfig1 libpulse0 \
+            libva2 libva-drm2 libva-x11-2
 
       - uses: actions/cache@v4
         with:
@@ -136,6 +137,15 @@ jobs:
         with:
           arch: x64
 
+      - name: Qt online repository layout (diagnostic)
+        shell: bash
+        continue-on-error: true
+        run: |
+          base=https://download.qt.io/online/qtsdkrepository
+          list() { echo "== $1"; curl -sfL "$base/$1/" | grep -oE 'href="[^"?/]+/"' | sed 's/href=//' | grep -E "${2:-.}" | tr '\n' ' '; echo; }
+          list "" ; list windows_x86/desktop qt6_61 ; list windows_x86/desktop/qt6_6121
+          list windows_x64/desktop qt6_61 ; list all_os/android qt6_61 ; list linux_x64/android qt6_61
+
       - uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
@@ -144,6 +154,8 @@ jobs:
           arch: win64_msvc2022_64
           modules: qtmultimedia
           cache: true
+          # aqtinstall 3.3.0 (the latest release) cannot find Qt 6.12 for Windows.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git
 
       - uses: actions/cache@v4
         with:
@@ -184,7 +196,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -195,14 +207,29 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$sdkmanager" --licenses > /dev/null || true
-          "$sdkmanager" --install "platforms;android-37" > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
-          if "$sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" > ndk.log 2>&1; then
-            echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          "$sdkmanager" --list > sdk-list.txt 2>/dev/null || true
+          echo "Platforms and NDKs on offer:"
+          grep -oE '(platforms;android-[0-9.]+|ndk;[0-9.]+)' sdk-list.txt | sort -uV | tail -12 | tr '\n' ' '; echo
+          # targetSdk 37 (ADR-023) needs that platform; fall back to 36 with a warning.
+          platform=$(grep -oE 'platforms;android-37(\.[0-9]+)?' sdk-list.txt | sort -uV | tail -n 1 || true)
+          if [ -n "$platform" ]; then
+            echo "AKROA_ANDROID_TARGET_SDK=37" >> "$GITHUB_ENV"
           else
-            tail -5 ndk.log
-            echo "::warning::NDK $ANDROID_NDK_VERSION unavailable, using $ANDROID_NDK_LATEST_HOME"
+            platform="platforms;android-36"
+            echo "::warning::Android API 37 platform not available; targeting 36"
+            echo "AKROA_ANDROID_TARGET_SDK=36" >> "$GITHUB_ENV"
+          fi
+          # The NDK Qt was built with, else the newest r30, else the image's newest.
+          ndk="ndk;$ANDROID_NDK_VERSION"
+          grep -qF "$ndk" sdk-list.txt || ndk=$(grep -oE 'ndk;30\.[0-9.]+' sdk-list.txt | sort -uV | tail -n 1 || true)
+          "$sdkmanager" --install "$platform" ${ndk:+"$ndk"} > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
+          if [ -n "$ndk" ]; then
+            echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/${ndk#ndk;}" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No NDK r30 available, using $ANDROID_NDK_LATEST_HOME"
             echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
           fi
+          echo "Installing $platform ${ndk:-}"
 
       - uses: jurplel/install-qt-action@v4
         with:
@@ -234,7 +261,7 @@ jobs:
           "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DQT_HOST_PATH="$host" \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
-            -DQT_ANDROID_DEPLOYMENT_TYPE=Debug \
+            -DQT_ANDROID_DEPLOYMENT_TYPE=Debug -DAKROA_ANDROID_TARGET_SDK="$AKROA_ANDROID_TARGET_SDK" \
             -DAKROA_BUILD_TESTS=OFF -DAKROA_DEPS_DOWNLOAD_DIR=.deps-cache
 
       - name: Build the APK (debug-signed; release signing needs secrets, TODO)
