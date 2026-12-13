@@ -190,3 +190,58 @@ come from an identified record (the catalogue entry, or a Wikidata item
 matched with confidence). Encyclopaedia and catalogue links come first;
 social profiles are shown when the identified record has them. No links from
 loose name searches: a wrong-person link is worse than none.
+
+---
+
+*ADR-023 to ADR-028 lock the technical researcher's recommendations
+(`research/tech-notes.md`, final table). Evidence and fallbacks are there.*
+
+## ADR-023 — Release Qt is 6.12 LTS; Android is exempt from the 6.4 floor
+**Decision.** CI and releases build with Qt 6.12.x (LTS). The Qt 6.4 floor
+(ADR-002) applies to Linux desktop builds against distro packages only;
+Android and Windows are built only with the release Qt. Android toolchain as
+required by that Qt (NDK r30, JDK 21, minSdk 28, targetSdk 37; arm64-v8a and
+armeabi-v7a, plus x86_64 for CI).
+
+## ADR-024 — One media backend: FFmpeg
+**Decision.** Akroa selects Qt Multimedia's FFmpeg backend on every platform
+and Qt version (`QT_MEDIA_BACKEND=ffmpeg` set in `main()` before the first
+multimedia object). Native backends differ in codecs and shift pitch when the
+speed changes. Pitch-preserving speed needs Qt ≥ 6.9; the
+`pitchCompensation` API is used behind a version guard from 6.10, and the
+engine reports a capability flag so the UI can warn on older Qt.
+**Consequences.** Unit tests still run the engine against both local plugins
+so a distro build on the GStreamer default is known to work.
+
+## ADR-025 — Third-party libraries via pinned FetchContent, system-first optional
+**Decision.** TagLib (≥ 2.3.2, needed for chapter reading), libarchive
+(3.8.x), zlib, xz and zstd are fetched and built by CMake from pinned
+URL + hash. A switch (`AKROA_USE_SYSTEM_DEPS`) lets Linux packagers use
+distro libraries; features that need a newer library than the distro has
+(chapters with TagLib < 2.3) are compiled out with a warning rather than
+failing the build.
+**Consequences.** Identical dependency versions on Android, Windows and
+Linux release builds; no package manager to install first.
+
+## ADR-026 — Android playback: engine in the activity process, Media3 session service
+**Decision.** The audio engine stays in the Qt activity process. A
+same-process Java `MediaSessionService` (Media3) with a proxy player provides
+the notification, lock-screen controls and Bluetooth keys and keeps the
+process in the foreground; audio focus, the becoming-noisy receiver and wake
+locks are handled explicitly. Swiping the app away ends playback (Qt exits
+the process), so the position is persisted aggressively. Android Auto is out
+of scope for v1. **This needs a device spike before it is called done.**
+
+## ADR-027 — Android storage through the Storage Access Framework only
+**Decision.** Library folders are picked as SAF trees and the grant is
+persisted. Scanning goes through one batched JNI helper; files are read
+through detached file descriptors. No `QDir` on `content://` URLs outside
+prototypes, and no `MANAGE_EXTERNAL_STORAGE`.
+
+## ADR-028 — SQLite durability settings
+**Decision.** WAL journal, `synchronous=NORMAL`, `foreign_keys=ON`, a busy
+timeout, one connection per thread. The position is written about every ten
+seconds while playing and on every state change. A process kill never loses
+an acknowledged write; a power cut can lose only the last transactions
+without corrupting the file. `synchronous=FULL` on the writer remains
+available as a setting-free fallback if field reports ever show otherwise.
