@@ -36,15 +36,14 @@ void countingHandler(QtMsgType type, const QMessageLogContext &context, const QS
         g_previousHandler(type, context, message);
 }
 
-struct Options
-{
+struct Options {
     int width = 1440;
     int height = 900;
     QString route = QStringLiteral("home");
     QString out;
     int settleMs = 900;
     bool rtl = false;
-    QStringList mockArguments;  // passed to the mock backend through argv
+    QStringList mockArguments; // passed to the mock backend through argv
 };
 
 // Parses uishot's own options and translates them into mock-backend
@@ -54,22 +53,42 @@ bool parseOptions(const QStringList &arguments, Options &options, QString &error
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("Renders Akroa's UI with the mock backend."));
     parser.addHelpOption();
-    const QCommandLineOption size(QStringLiteral("size"), QStringLiteral("Window size WxH in dp."), QStringLiteral("WxH"));
-    const QCommandLineOption theme(QStringLiteral("theme"), QStringLiteral("system|light|dark|black|sepia|highContrast"), QStringLiteral("name"));
-    const QCommandLineOption accent(QStringLiteral("accent"), QStringLiteral("binding|oxblood|ink|plum"), QStringLiteral("name"));
-    const QCommandLineOption textScale(QStringLiteral("text-scale"), QStringLiteral("Text scale, 1 to 2."), QStringLiteral("factor"));
-    const QCommandLineOption scenario(QStringLiteral("scenario"), QStringLiteral("default|empty|missing"), QStringLiteral("name"));
+    const QCommandLineOption size(QStringLiteral("size"), QStringLiteral("Window size WxH in dp."),
+                                  QStringLiteral("WxH"));
+    const QCommandLineOption theme(QStringLiteral("theme"),
+                                   QStringLiteral("system|light|dark|black|sepia|highContrast"),
+                                   QStringLiteral("name"));
+    const QCommandLineOption accent(QStringLiteral("accent"),
+                                    QStringLiteral("binding|oxblood|ink|plum"),
+                                    QStringLiteral("name"));
+    const QCommandLineOption textScale(QStringLiteral("text-scale"),
+                                       QStringLiteral("Text scale, 1 to 2."),
+                                       QStringLiteral("factor"));
+    const QCommandLineOption scenario(QStringLiteral("scenario"),
+                                      QStringLiteral("default|empty|missing"),
+                                      QStringLiteral("name"));
     const QCommandLineOption rtl(QStringLiteral("rtl"), QStringLiteral("Right-to-left layout."));
-    const QCommandLineOption route(QStringLiteral("route"), QStringLiteral("Screen or sheet to show (see Main.openRoute)."), QStringLiteral("route"));
-    const QCommandLineOption out(QStringLiteral("out"), QStringLiteral("PNG file to write."), QStringLiteral("file"));
-    const QCommandLineOption input(QStringLiteral("input"), QStringLiteral("touch|pointer"), QStringLiteral("kind"));
-    const QCommandLineOption platform(QStringLiteral("platform"), QStringLiteral("android|linux|windows"), QStringLiteral("name"));
-    const QCommandLineOption systemScheme(QStringLiteral("system-scheme"), QStringLiteral("light|dark"), QStringLiteral("scheme"));
-    const QCommandLineOption settle(QStringLiteral("settle"), QStringLiteral("Milliseconds to wait before grabbing."), QStringLiteral("ms"));
-    const QCommandLineOption playing(QStringLiteral("playing"), QStringLiteral("Start playback before grabbing."));
-    const QCommandLineOption motion(QStringLiteral("motion"), QStringLiteral("Keep animations (default: reduced motion)."));
-    parser.addOptions({ size, theme, accent, textScale, scenario, rtl, route, out, input, platform,
-                        systemScheme, settle, playing, motion });
+    const QCommandLineOption route(QStringLiteral("route"),
+                                   QStringLiteral("Screen or sheet to show (see Main.openRoute)."),
+                                   QStringLiteral("route"));
+    const QCommandLineOption out(QStringLiteral("out"), QStringLiteral("PNG file to write."),
+                                 QStringLiteral("file"));
+    const QCommandLineOption input(QStringLiteral("input"), QStringLiteral("touch|pointer"),
+                                   QStringLiteral("kind"));
+    const QCommandLineOption platform(QStringLiteral("platform"),
+                                      QStringLiteral("android|linux|windows"),
+                                      QStringLiteral("name"));
+    const QCommandLineOption systemScheme(QStringLiteral("system-scheme"),
+                                          QStringLiteral("light|dark"), QStringLiteral("scheme"));
+    const QCommandLineOption settle(QStringLiteral("settle"),
+                                    QStringLiteral("Milliseconds to wait before grabbing."),
+                                    QStringLiteral("ms"));
+    const QCommandLineOption playing(QStringLiteral("playing"),
+                                     QStringLiteral("Start playback before grabbing."));
+    const QCommandLineOption motion(QStringLiteral("motion"),
+                                    QStringLiteral("Keep animations (default: reduced motion)."));
+    parser.addOptions({size, theme, accent, textScale, scenario, rtl, route, out, input, platform,
+                       systemScheme, settle, playing, motion});
     if (!parser.parse(arguments)) {
         error = parser.errorText();
         return false;
@@ -116,7 +135,7 @@ bool parseOptions(const QStringList &arguments, Options &options, QString &error
     return true;
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -178,7 +197,8 @@ int main(int argc, char *argv[])
                 return;
             }
             if (g_problems > 0) {
-                std::fprintf(stderr, "uishot: %d QML warning(s) or error(s) were logged\n", g_problems);
+                std::fprintf(stderr, "uishot: %d QML warning(s) or error(s) were logged\n",
+                             g_problems);
                 QCoreApplication::exit(1);
                 return;
             }

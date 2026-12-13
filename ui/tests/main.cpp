@@ -25,7 +25,7 @@ void countingHandler(QtMsgType type, const QMessageLogContext &context, const QS
         g_previousHandler(type, context, message);
 }
 
-}  // namespace
+} // namespace
 
 class Setup : public QObject
 {
@@ -49,7 +49,8 @@ int main(int argc, char **argv)
 {
     QTEST_SET_MAIN_SOURCE_PATH
     Setup setup;
-    const int result = quick_test_main_with_setup(argc, argv, "akroa_ui", QUICK_TEST_SOURCE_DIR, &setup);
+    const int result =
+        quick_test_main_with_setup(argc, argv, "akroa_ui", QUICK_TEST_SOURCE_DIR, &setup);
     if (g_warnings > 0) {
         std::fprintf(stderr, "FAIL: %d QML warning(s) were logged during the tests\n", g_warnings);
         return result == 0 ? 1 : result;
