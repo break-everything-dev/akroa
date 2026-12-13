@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Akroa
+GenericName=Audiobook Player
+Comment=Listen to audiobooks and always keep your place
+Exec=akroa
+Icon=io.github.break_everything_dev.akroa
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=audiobook;audio;book;player;librivox;
