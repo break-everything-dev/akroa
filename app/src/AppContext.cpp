@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: MIT
+#include "AppContext.h"
+
+#include "AppBackend.h"
+#include "ConfigMapping.h"
+#include "LibraryBackend.h"
+#include "Logging.h"
+#include "PlaceholderBackends.h"
+#include "PlayerBackend.h"
+#include "SettingsBackend.h"
+#include "SettingsStore.h"
+#include "SimpleLibraryScanner.h"
+
+#include <akroa/containers/CompositeFileAccess.h>
+#include <akroa/containers/ContainerMediaOpener.h>
+#include <akroa/containers/LocalFileAccess.h>
+#include <akroa/core/ports/MediaSession.h>
+#include <akroa/playback/PlayerController.h>
+#include <akroa/playback/ProgressTracker.h>
+#include <akroa/playback/QtMultimediaEngine.h>
+#include <akroa/storage/AppStateRepository.h>
+#include <akroa/storage/BookRepository.h>
+#include <akroa/storage/BookmarkRepository.h>
+#include <akroa/storage/Database.h>
+#include <akroa/storage/LibraryRootRepository.h>
+#include <akroa/storage/ProgressRepository.h>
+#include <akroa/storage/ProvenanceRepository.h>
+
+#include <QDir>
+#include <QSettings>
+#include <QStandardPaths>
+
+using namespace Qt::StringLiterals;
+
+namespace akroa::app {
+
+namespace {
+
+AppContext *s_current = nullptr;
+/// Library changes are coalesced for this long before views refresh.
+constexpr int ChangeCoalesceMs = 100;
+
+} // namespace
+
+AppContext::AppContext() = default;
+
+AppContext::~AppContext()
+{
+    if (m_player)
+        (void)flush();
+    if (s_current == this)
+        s_current = nullptr;
+    // Explicit order: views first, then the scanner thread, then playback,
+    // then what playback and the scanner use.
+    m_downloads.reset();
+    m_catalog.reset();
+    m_recommendations.reset();
+    m_playerBackend.reset();
+    m_libraryBackend.reset();
+    m_settingsBackend.reset();
+    m_appBackend.reset();
+    m_scanner.reset();
+    m_player.reset();
+    m_tracker.reset();
+    m_engine.reset();
+}
+
+AppContext *AppContext::current()
+{
+    return s_current;
+}
+
+Result<std::unique_ptr<AppContext>> AppContext::create(Options options)
+{
+    std::unique_ptr<AppContext> context(new AppContext());
+    if (auto result = context->init(options); !result)
+        return result.error();
+    return context;
+}
+
+Result<void> AppContext::init(Options &options)
+{
+    m_dataDirectory = options.dataDirectory.isEmpty()
+        ? QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+        : options.dataDirectory;
+    if (!QDir().mkpath(m_dataDirectory))
+        return makeError(ErrorCode::Io, u"cannot create the data directory"_s);
+
+    auto settings = SettingsStore::create(SettingsStore::bundledSchema(),
+                                          options.settings ? std::move(options.settings)
+                                                           : std::make_unique<QSettings>());
+    if (!settings)
+        return settings.error();
+    m_settings = std::move(settings).value();
+
+    if (auto opened = openDatabase(); !opened)
+        return opened;
+    createModules();
+    s_current = this;
+    createBackends();
+    wire();
+    if (!m_startupNotice.isEmpty())
+        m_appBackend->post(qmlenums::NoticeKind::Warning, m_startupNotice);
+    if (options.restoreLastBook)
+        m_playerBackend->restoreLastBook();
+    return ok();
+}
+
+Result<void> AppContext::openDatabase()
+{
+    storage::DatabaseConfig config;
+    config.filePath = QDir(m_dataDirectory).filePath(u"akroa.sqlite"_s);
+    config.synchronous = storage::SynchronousMode::Normal; // ADR-028
+    config.preMigrationSnapshotDirectory = QDir(m_dataDirectory).filePath(u"snapshots"_s);
+    storage::OpenReport report;
+    auto database = storage::Database::open(config, &report);
+    if (!database && database.error().code == ErrorCode::Corrupt) {
+        qCWarning(lcApp) << "The database was unreadable and has been set aside; starting afresh";
+        m_startupNotice = tr("Your library database could not be read. It was kept as a copy "
+                             "and a new one was started; your audiobook files are untouched.");
+        database = storage::Database::open(config, &report);
+    }
+    if (!database)
+        return database.error();
+    m_database = std::move(database).value();
+    m_books = std::make_unique<storage::BookRepository>(*m_database);
+    m_progress = std::make_unique<storage::ProgressRepository>(*m_database);
+    m_bookmarks = std::make_unique<storage::BookmarkRepository>(*m_database);
+    m_roots = std::make_unique<storage::LibraryRootRepository>(*m_database);
+    m_appState = std::make_unique<storage::AppStateRepository>(*m_database);
+    m_provenance = std::make_unique<storage::ProvenanceRepository>(*m_database);
+    return ok();
+}
+
+void AppContext::createModules()
+{
+    m_files = std::make_unique<containers::CompositeFileAccess>();
+    m_files->add(std::make_unique<containers::LocalFileAccess>());
+    m_opener = std::make_unique<containers::ContainerMediaOpener>(*m_files);
+    m_session = std::make_unique<NullMediaSession>(); // the platform module replaces this
+    m_engine = std::make_unique<playback::QtMultimediaEngine>(*m_opener);
+    m_tracker = std::make_unique<playback::ProgressTracker>(*m_progress, m_clock);
+    m_player = std::make_unique<playback::PlayerController>(*m_engine, *m_tracker, m_clock);
+    applySettings(u"playback/"_s);
+    m_scanner = std::make_unique<SimpleLibraryScanner>(*m_files, *m_database, m_clock,
+                                                       containers::Config{});
+}
+
+void AppContext::createBackends()
+{
+    m_appBackend = std::make_unique<AppBackend>(*this);
+    m_settingsBackend = std::make_unique<SettingsBackend>(*this);
+    m_playerBackend = std::make_unique<PlayerBackend>(*this);
+    m_libraryBackend = std::make_unique<LibraryBackend>(*this);
+    m_recommendations = std::make_unique<RecommendationsBackend>();
+    m_catalog = std::make_unique<CatalogBackend>();
+    m_downloads = std::make_unique<DownloadsBackend>(*this);
+}
+
+void AppContext::wire()
+{
+    using playback::PlayerController;
+    MediaSession *session = m_session.get();
+    PlayerController *player = m_player.get();
+    connect(player, &PlayerController::nowPlayingChanged, session, &MediaSession::setNowPlaying);
+    connect(player, &PlayerController::snapshotChanged, session, &MediaSession::setPlaybackState);
+    connect(session, &MediaSession::togglePlayPauseRequested, player, &PlayerController::toggle);
+    connect(session, &MediaSession::playRequested, player, &PlayerController::play);
+    connect(session, &MediaSession::pauseRequested, player, &PlayerController::pause);
+    connect(session, &MediaSession::stopRequested, player, &PlayerController::stop);
+    connect(session, &MediaSession::skipForwardRequested, player, &PlayerController::skipForward);
+    connect(session, &MediaSession::skipBackwardRequested, player, &PlayerController::skipBack);
+    connect(session, &MediaSession::nextRequested, this, [this]() {
+        if (m_settings->value(u"controls/nextPrevious"_s).toString() == "chapter"_L1)
+            m_player->nextChapter();
+        else
+            m_player->skipForward();
+    });
+    connect(session, &MediaSession::previousRequested, this, [this]() {
+        if (m_settings->value(u"controls/nextPrevious"_s).toString() == "chapter"_L1)
+            m_player->previousChapter();
+        else
+            m_player->skipBack();
+    });
+    connect(session, &MediaSession::seekRequested, player, &PlayerController::seek);
+    connect(session, &MediaSession::speedRequested, player, &PlayerController::setSpeed);
+    connect(session, &MediaSession::interruptionBegan, player,
+            &PlayerController::beginInterruption);
+    connect(session, &MediaSession::interruptionEnded, player, &PlayerController::endInterruption);
+    connect(session, &MediaSession::becomingNoisy, player, &PlayerController::audioBecomingNoisy);
+
+    connect(m_settings.get(), &SettingsStore::changed, this, &AppContext::applySettings);
+    connect(m_tracker.get(), &playback::ProgressTracker::progressSaved, this,
+            &AppContext::notifyLibraryChanged);
+    connect(m_scanner.get(), &LibraryScanner::libraryChanged, this,
+            &AppContext::notifyLibraryChanged);
+    m_changeTimer.setSingleShot(true);
+    m_changeTimer.setInterval(ChangeCoalesceMs);
+    connect(&m_changeTimer, &QTimer::timeout, this, &AppContext::libraryChanged);
+}
+
+void AppContext::applySettings(const QString &key)
+{
+    if (!affectsPlayback(key))
+        return;
+    const playback::PlaybackConfig config = playbackConfigFrom(*m_settings);
+    m_player->setConfig(config);
+    m_tracker->setConfig(config);
+}
+
+const FileAccess &AppContext::files() const
+{
+    return *m_files;
+}
+
+QString AppContext::coversDirectory() const
+{
+    return QDir(m_dataDirectory).filePath(u"covers"_s);
+}
+
+RowContext AppContext::rowContext() const
+{
+    RowContext context;
+    context.coversDirectory = coversDirectory();
+    context.defaultSpeed = m_settings->value(u"playback/defaultSpeed"_s).toDouble();
+    context.timeLeftAtSpeed = m_settings->value(u"playback/timeLeftReflectsSpeed"_s).toBool();
+    return context;
+}
+
+void AppContext::notifyLibraryChanged()
+{
+    if (!m_changeTimer.isActive())
+        m_changeTimer.start();
+}
+
+Result<void> AppContext::flush()
+{
+    m_settings->sync();
+    return m_player->flush();
+}
+
+} // namespace akroa::app

@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#include "BookRows.h"
+
+#include <akroa/core/Result.h>
+#include <akroa/core/ports/Clock.h>
+
+#include <QObject>
+#include <QTimer>
+
+#include <memory>
+
+#include <QSettings>
+
+namespace akroa {
+class FileAccess;
+class MediaSession;
+namespace containers {
+class CompositeFileAccess;
+class ContainerMediaOpener;
+} // namespace containers
+namespace storage {
+class AppStateRepository;
+class BookRepository;
+class BookmarkRepository;
+class Database;
+class LibraryRootRepository;
+class ProgressRepository;
+class ProvenanceRepository;
+} // namespace storage
+namespace playback {
+class PlayerController;
+class ProgressTracker;
+class QtMultimediaEngine;
+} // namespace playback
+} // namespace akroa
+
+namespace akroa::app {
+
+class AppBackend;
+class CatalogBackend;
+class DownloadsBackend;
+class LibraryBackend;
+class LibraryScanner;
+class PlayerBackend;
+class RecommendationsBackend;
+class SettingsBackend;
+class SettingsStore;
+
+/// The composition root: owns every module object and the QML backend
+/// singletons, wires them together (docs/handoff/app.md has the graph) and
+/// maps settings onto module configs.
+///
+/// One instance per process, created before the QML engine and destroyed
+/// after it; current() is how the QML singletons and instantiable types
+/// find it. Thread-confined to the GUI thread (the scanner and storage do
+/// their own threading).
+class AppContext : public QObject
+{
+    Q_OBJECT
+
+public:
+    struct Options {
+        /// Database, covers and backups. Empty: QStandardPaths::AppLocalDataLocation.
+        QString dataDirectory;
+        /// Settings storage. Null: a default-constructed QSettings.
+        std::unique_ptr<QSettings> settings;
+        /// Load the last played book, paused, as the app starts (LR-RES-4).
+        bool restoreLastBook = true;
+    };
+
+    /// `Io` when the data directory cannot be created; database errors as
+    /// storage reports them (a corrupt file is quarantined and replaced).
+    [[nodiscard]] static Result<std::unique_ptr<AppContext>> create(Options options);
+    ~AppContext() override;
+
+    /// The live context, or nullptr.
+    [[nodiscard]] static AppContext *current();
+
+    [[nodiscard]] SettingsStore &settings() { return *m_settings; }
+    [[nodiscard]] storage::Database &database() { return *m_database; }
+    [[nodiscard]] storage::BookRepository &books() { return *m_books; }
+    [[nodiscard]] storage::ProgressRepository &progress() { return *m_progress; }
+    [[nodiscard]] storage::BookmarkRepository &bookmarks() { return *m_bookmarks; }
+    [[nodiscard]] storage::LibraryRootRepository &roots() { return *m_roots; }
+    [[nodiscard]] storage::AppStateRepository &appState() { return *m_appState; }
+    [[nodiscard]] storage::ProvenanceRepository &provenance() { return *m_provenance; }
+    [[nodiscard]] const Clock &clock() const { return m_clock; }
+    [[nodiscard]] const FileAccess &files() const;
+    [[nodiscard]] playback::PlayerController &player() { return *m_player; }
+    [[nodiscard]] playback::ProgressTracker &tracker() { return *m_tracker; }
+    [[nodiscard]] LibraryScanner &scanner() { return *m_scanner; }
+
+    [[nodiscard]] AppBackend *appBackend() const { return m_appBackend.get(); }
+    [[nodiscard]] SettingsBackend *settingsBackend() const { return m_settingsBackend.get(); }
+    [[nodiscard]] LibraryBackend *libraryBackend() const { return m_libraryBackend.get(); }
+    [[nodiscard]] PlayerBackend *playerBackend() const { return m_playerBackend.get(); }
+    [[nodiscard]] RecommendationsBackend *recommendationsBackend() const
+    {
+        return m_recommendations.get();
+    }
+    [[nodiscard]] CatalogBackend *catalogBackend() const { return m_catalog.get(); }
+    [[nodiscard]] DownloadsBackend *downloadsBackend() const { return m_downloads.get(); }
+
+    [[nodiscard]] QString dataDirectory() const { return m_dataDirectory; }
+    [[nodiscard]] QString coversDirectory() const;
+    [[nodiscard]] RowContext rowContext() const;
+
+    /// Book records, progress or roots changed: libraryChanged() follows
+    /// once, shortly (changes are coalesced).
+    void notifyLibraryChanged();
+    /// Saves the position and settings now (suspend, quit).
+    Result<void> flush();
+
+Q_SIGNALS:
+    void libraryChanged();
+
+private:
+    AppContext();
+    Result<void> init(Options &options);
+    Result<void> openDatabase();
+    void createModules();
+    void createBackends();
+    void wire();
+    void applySettings(const QString &key);
+
+    QString m_dataDirectory;
+    QString m_startupNotice;
+    SystemClock m_clock;
+    QTimer m_changeTimer;
+
+    // Declaration order is construction order; destruction runs backwards,
+    // so users are always destroyed before what they use.
+    std::unique_ptr<SettingsStore> m_settings;
+    std::unique_ptr<storage::Database> m_database;
+    std::unique_ptr<storage::BookRepository> m_books;
+    std::unique_ptr<storage::ProgressRepository> m_progress;
+    std::unique_ptr<storage::BookmarkRepository> m_bookmarks;
+    std::unique_ptr<storage::LibraryRootRepository> m_roots;
+    std::unique_ptr<storage::AppStateRepository> m_appState;
+    std::unique_ptr<storage::ProvenanceRepository> m_provenance;
+    std::unique_ptr<containers::CompositeFileAccess> m_files;
+    std::unique_ptr<containers::ContainerMediaOpener> m_opener;
+    std::unique_ptr<MediaSession> m_session;
+    std::unique_ptr<playback::QtMultimediaEngine> m_engine;
+    std::unique_ptr<playback::ProgressTracker> m_tracker;
+    std::unique_ptr<playback::PlayerController> m_player;
+    std::unique_ptr<LibraryScanner> m_scanner;
+    std::unique_ptr<AppBackend> m_appBackend;
+    std::unique_ptr<SettingsBackend> m_settingsBackend;
+    std::unique_ptr<LibraryBackend> m_libraryBackend;
+    std::unique_ptr<PlayerBackend> m_playerBackend;
+    std::unique_ptr<RecommendationsBackend> m_recommendations;
+    std::unique_ptr<CatalogBackend> m_catalog;
+    std::unique_ptr<DownloadsBackend> m_downloads;
+};
+
+} // namespace akroa::app
