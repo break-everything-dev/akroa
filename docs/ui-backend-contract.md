@@ -249,3 +249,34 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
   * `Catalog.providers` role `searchHint`; `CatalogBookDetails.download(allowMetered)`
     and authors role `personId`; `Downloads.metered`, items role `statusText`;
     `SeriesDetails.gaps`.
+* v3 — fix round after the QA review (`docs/review/qa-report.md`), set by
+  the PM so the backend and UI can change in parallel:
+  * **Book roles**: `offline` (bool — the book's library folder is
+    unreachable; distinct from `available == false`, QA-6), `formatText`
+    (e.g. "MP3 · 3 files", "M4B · 1 file", "ZIP archive · 57 MP3 files"),
+    `locationHint` (short folder or archive name, to tell copies apart, QA-18).
+  * **`BookDetails`**: `formatText`, `sizeBytes` (already listed) filled for
+    real, `canShowInFileManager` (bool); **`App.showInFileManager(url)`**.
+  * **`Library`**: `rescanRoot(rootId)`; roots model gains roles `offline`
+    (bool) and `bookCount` (filled); `lastScanSummary` (object:
+    `{newCount, updatedCount, relocatedCount, missingCount, failedCount,
+    failures: [{name, reason}]}`), `scanFailed(summary)` signal raised only
+    when `failedCount > 0` (QA-8). Routine "up to date" results raise **no
+    notice** (QA-9); notices are for results that changed something or need
+    attention.
+  * **`BookListModel`**: `facetKind` + `facetValue` filtering works for
+    Authors, Narrators, Series, Genres, Languages, Tags (QA-5);
+    `sourceFilter` (int: −1 any, 0 local only, 1 downloads only);
+    `includeMissing` honoured; `count` reflects the filtered set (QA-21).
+  * **`FacetModel`**: real, for every `FacetKind`.
+  * **`PersonDetails`**: `written`/`narrated` list the person's books in the
+    library (QA-4); `links` and `biography` filled when known (empty is fine).
+  * **`Player`**: `errorText` names the file and says the place is saved
+    ("Chapter 3 (03 - Chapter 3.mp3) could not be played. Your place is
+    saved."), new `errorCanSkip` (bool) and `skipFailedTrack()` (QA-7).
+  * **`CatalogBookDetails`**: when the request fails (offline), `status`
+    is `Error` with `errorText` and `retry()`; `sizeBytes` is −1 when the
+    size is not known before download — the UI shows "size unknown", never
+    "0 MB" (QA-11).
+  * **`CatalogSearch` / `CatalogBrowse`**: input `language` honoured
+    (default: the device languages); the UI offers a language filter (QA-15).
