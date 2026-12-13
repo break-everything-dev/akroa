@@ -12,3 +12,7 @@ leak:libpulse.so
 leak:libpulsecommon
 leak:libfontconfig.so
 leak:libdbus-1.so
+# Qt Quick 6.4 keeps decoded images and scene-graph textures in global caches
+# that outlive QQmlEngine teardown; reported as indirect leaks at exit.
+leak:QQuickImage::updatePaintNode
+leak:libqjpeg.so
