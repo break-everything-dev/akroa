@@ -2,6 +2,8 @@
 #include "MockPalette.h"
 
 #include <QColor>
+#include <QCoreApplication>
+#include <QEvent>
 #include <QFile>
 #include <QGuiApplication>
 #include <QJsonDocument>
@@ -13,6 +15,39 @@ namespace dogear::mock {
 MockPalette::MockPalette(QObject *parent)
     : QObject(parent)
 {
+    if (QCoreApplication::instance())
+        QCoreApplication::instance()->installEventFilter(this);
+}
+
+MockPalette::~MockPalette()
+{
+    if (QCoreApplication::instance())
+        QCoreApplication::instance()->removeEventFilter(this);
+}
+
+QVariantMap MockPalette::roles() const
+{
+    // Same roles and source as the real App.desktopPalette.
+    QVariantMap result;
+    const QPalette palette = QGuiApplication::palette();
+    const QMetaEnum roleEnum = QMetaEnum::fromType<QPalette::ColorRole>();
+    for (const char *name :
+         {"Window", "WindowText", "Base", "AlternateBase", "Text", "PlaceholderText", "Button",
+          "ButtonText", "Highlight", "HighlightedText", "Light", "Midlight", "Mid", "Dark"}) {
+        QString key = QString::fromLatin1(name);
+        key[0] = key[0].toLower();
+        const auto role = static_cast<QPalette::ColorRole>(roleEnum.keyToValue(name));
+        result.insert(key, palette.color(QPalette::Active, role));
+    }
+    return result;
+}
+
+bool MockPalette::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == QCoreApplication::instance()
+        && event->type() == QEvent::ApplicationPaletteChange)
+        Q_EMIT rolesChanged();
+    return QObject::eventFilter(watched, event);
 }
 
 QString MockPalette::apply(const QVariantMap &roles)
