@@ -68,6 +68,8 @@ Rectangle {
                             width: Math.min(implicitWidth, item.width - 4)
                             text: item.text
                             font: Theme.navLabel
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 10
                             color: item.current ? Theme.text : Theme.textMuted
                             elide: Text.ElideRight
                             horizontalAlignment: Text.AlignHCenter

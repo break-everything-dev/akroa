@@ -41,9 +41,9 @@ struct PlaybackConfig {
     /// "Previous chapter" restarts the current chapter when playback is
     /// further into it than this; otherwise it goes to the chapter before.
     qint64 previousChapterRestartThresholdMs = 3'000;
-    /// A seek or skip never lands closer to the end of the book than this
-    /// (capped at a quarter of the book), so a slip of the finger cannot end
-    /// and finish a book before the listener can undo it.
+    /// A skip (forward/back buttons, headset keys) never lands closer to the
+    /// end of the book than this (capped at a quarter of the book). Seeks with
+    /// the scrubber go exactly where asked.
     qint64 seekEndGuardMs = 5'000;
 
     // --- speed -----------------------------------------------------------

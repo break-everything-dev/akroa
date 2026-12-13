@@ -6,6 +6,9 @@
 #include "Logging.h"
 
 #include <dogear/storage/BookRepository.h>
+#include <dogear/storage/PersonRepository.h>
+#include <dogear/storage/SeriesRepository.h>
+#include <dogear/storage/TagRepository.h>
 
 namespace dogear::app {
 
@@ -74,27 +77,118 @@ void BookListModel::rebuildNow()
     query.sort = librarySort(m_sort, m_seriesId > 0);
     query.descending = m_descending;
     query.limit = m_limit;
+    if (m_sourceFilter == 1)
+        query.libraryRoot = m_context->downloadsRoot();
+    const bool matchesSomething = applyFacet(query);
+    // Filters storage cannot express are applied here, on the full result.
+    const bool languageFacet =
+        m_facetKind == qmlenums::FacetKind::Languages && !m_facetValue.isEmpty();
+    const bool clientSide = languageFacet || m_sourceFilter == 0;
+    if (clientSide)
+        query.limit = -1;
 
     storage::BookRepository &books = m_context->books();
-    auto entries = books.list(query);
+    auto entries = matchesSomething
+        ? books.list(query)
+        : Result<QList<storage::LibraryEntry>>(QList<storage::LibraryEntry>());
     if (!entries) {
         qCWarning(lcApp) << "Listing books failed:" << entries.error();
         m_status = qmlenums::LoadStatus::Error;
         Q_EMIT statusChanged();
         return;
     }
-    m_total = books.count(query).valueOr(static_cast<int>(entries.value().size()));
-    setRows(bookRows(entries.value(), m_context->rowContext()));
-    const int status = count() > 0 ? qmlenums::LoadStatus::Ready : qmlenums::LoadStatus::Empty;
+    QList<storage::LibraryEntry> found = std::move(entries).value();
+    if (clientSide) {
+        const LibraryRootId downloads = m_context->downloadsRoot();
+        found.removeIf([&](const storage::LibraryEntry &e) {
+            return (languageFacet
+                    && e.book.language.compare(m_facetValue, Qt::CaseInsensitive) != 0)
+                || (m_sourceFilter == 0 && e.book.libraryRootId == downloads);
+        });
+    }
+    const int total = clientSide || !matchesSomething
+        ? static_cast<int>(found.size())
+        : books.count(query).valueOr(static_cast<int>(found.size()));
+    if (clientSide && found.size() > m_limit)
+        found.resize(m_limit);
+    if (total != m_total) {
+        m_total = total;
+        Q_EMIT totalChanged();
+    }
+    setRows(bookRows(found, m_context->rowContext()));
+    const int status = m_total > 0 ? qmlenums::LoadStatus::Ready : qmlenums::LoadStatus::Empty;
     if (status != m_status) {
         m_status = status;
         Q_EMIT statusChanged();
     }
 }
 
+bool BookListModel::applyFacet(storage::LibraryQuery &query) const
+{
+    namespace Facet = qmlenums::FacetKind;
+    const QString value = m_facetValue.trimmed();
+    if (value.isEmpty() || m_facetKind < 0)
+        return true;
+    bool isId = false;
+    const qint64 id = value.toLongLong(&isId);
+    storage::Database &db = m_context->database();
+    switch (m_facetKind) {
+    case Facet::Authors:
+    case Facet::Narrators: {
+        query.personRole =
+            m_facetKind == Facet::Authors ? ContributorRole::Author : ContributorRole::Narrator;
+        if (isId) {
+            query.person = PersonId(id);
+            return true;
+        }
+        const auto person = storage::PersonRepository(db).findByName(value);
+        if (!person || !person.value())
+            return false;
+        query.person = person.value()->id;
+        return true;
+    }
+    case Facet::Series:
+        if (isId) {
+            query.series = SeriesId(id);
+            return true;
+        }
+        for (const storage::SeriesFacet &f :
+             storage::SeriesRepository(db).listWithBookCounts().valueOr({})) {
+            if (f.series.name.compare(value, Qt::CaseInsensitive) == 0) {
+                query.series = f.series.id;
+                return true;
+            }
+        }
+        return false;
+    case Facet::Genres:
+    case Facet::Topics:
+    case Facet::AgeGroups:
+    case Facet::Tags: {
+        if (isId) {
+            query.tag = TagId(id);
+            return true;
+        }
+        const TagKind kind = m_facetKind == Facet::Genres ? TagKind::Genre
+            : m_facetKind == Facet::Topics                ? TagKind::Topic
+            : m_facetKind == Facet::AgeGroups             ? TagKind::AgeGroup
+                                                          : TagKind::Custom;
+        for (const storage::TagFacet &f :
+             storage::TagRepository(db).listWithBookCounts(kind).valueOr({})) {
+            if (f.tag.name.compare(value, Qt::CaseInsensitive) == 0) {
+                query.tag = f.tag.id;
+                return true;
+            }
+        }
+        return false;
+    }
+    default:
+        return true; // Languages: filtered after the query
+    }
+}
+
 bool BookListModel::canFetchMore(const QModelIndex &parent) const
 {
-    return !parent.isValid() && count() < m_total && count() >= m_limit;
+    return !parent.isValid() && rowCount() < m_total && rowCount() >= m_limit;
 }
 
 void BookListModel::fetchMore(const QModelIndex &parent)

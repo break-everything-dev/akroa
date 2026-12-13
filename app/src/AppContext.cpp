@@ -8,7 +8,6 @@
 #include "LibraryBackend.h"
 #include "Logging.h"
 #include "ModuleLibraryScanner.h"
-#include "PlaceholderBackends.h"
 #include "PlayerBackend.h"
 #include "RecommendationModels.h"
 #include "RecommendationService.h"
@@ -309,6 +308,7 @@ RowContext AppContext::rowContext() const
 {
     RowContext context;
     context.coversDirectory = coversDirectory();
+    context.books = m_books.get();
     context.defaultSpeed = m_settings->value(u"playback/defaultSpeed"_s).toDouble();
     context.timeLeftAtSpeed = m_settings->value(u"playback/timeLeftReflectsSpeed"_s).toBool();
     return context;

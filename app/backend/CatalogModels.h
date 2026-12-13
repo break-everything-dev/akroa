@@ -47,6 +47,8 @@ protected:
     /// Rows for the books received so far (default: one catalogue row each).
     [[nodiscard]] virtual QList<QVariantMap> rowsFor(const QList<catalog::CatalogBook> &books);
     [[nodiscard]] virtual bool pages() const { return true; }
+    /// The `language` input: empty = the device languages, "*" = any.
+    [[nodiscard]] virtual QString languageInput() const { return {}; }
     QPointer<AppContext> m_context;
 
 private:
@@ -80,6 +82,7 @@ public:
 protected:
     [[nodiscard]] std::optional<catalog::CatalogQuery> query() const override;
     [[nodiscard]] QString providerId() const override { return m_providerId; }
+    [[nodiscard]] QString languageInput() const override { return m_language; }
 
 private:
     QString m_providerId, m_query, m_genre, m_author, m_language;
@@ -94,6 +97,7 @@ class CatalogBrowse : public CatalogListModel
     Q_PROPERTY(QString providerId MEMBER m_providerId NOTIFY inputChanged)
     Q_PROPERTY(QString kind MEMBER m_kind NOTIFY inputChanged)
     Q_PROPERTY(QString value MEMBER m_value NOTIFY inputChanged)
+    Q_PROPERTY(QString language MEMBER m_language NOTIFY inputChanged)
 
 public:
     explicit CatalogBrowse(QObject *parent = nullptr);
@@ -101,11 +105,13 @@ public:
 protected:
     [[nodiscard]] std::optional<catalog::CatalogQuery> query() const override;
     [[nodiscard]] QString providerId() const override { return m_providerId; }
+    [[nodiscard]] QString languageInput() const override { return m_language; }
 
 private:
     QString m_providerId;
     QString m_kind = QStringLiteral("newest");
     QString m_value;
+    QString m_language;
 };
 
 /// `CatalogGenres { providerId }`: LibriVox has no genre list, so the genres
@@ -124,6 +130,7 @@ protected:
     [[nodiscard]] QString providerId() const override { return m_providerId; }
     [[nodiscard]] QList<QVariantMap> rowsFor(const QList<catalog::CatalogBook> &books) override;
     [[nodiscard]] bool pages() const override { return false; }
+    [[nodiscard]] QString languageInput() const override { return QStringLiteral("*"); }
 
 private:
     QString m_providerId;
@@ -181,6 +188,8 @@ public:
     /// @p allowMetered: start even on mobile data with “Wi-Fi only” on.
     Q_INVOKABLE void download(bool allowMetered = false);
     Q_INVOKABLE void cancelDownload();
+    /// Asks again after an error (e.g. back online).
+    Q_INVOKABLE void retry();
 
 Q_SIGNALS:
     void inputChanged();
@@ -200,7 +209,7 @@ private:
     QString m_title, m_description, m_language, m_errorText;
     QVariant m_readers = QStringList(), m_genres = QStringList();
     int m_year = 0, m_libraryBookId = 0, m_downloadState = 0, m_status = 0;
-    double m_durationMs = 0, m_sizeBytes = 0, m_downloadProgress = 0;
+    double m_durationMs = 0, m_sizeBytes = -1, m_downloadProgress = 0;
     QUrl m_coverUrl;
     bool m_inLibrary = false;
     RoleListModel *m_authors;

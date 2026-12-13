@@ -18,7 +18,9 @@
 #include <dogear/storage/BookmarkRepository.h>
 #include <dogear/storage/ProgressRepository.h>
 
+#include <QApplication>
 #include <QDir>
+#include <QFileDialog>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -117,6 +119,7 @@ private Q_SLOTS:
         QVERIFY(QDir().mkpath(media(TimeMachineFolder)));
         QVERIFY(QFile::copy(Fixtures + u"/single/The Time Machine.m4b"_s,
                             media(TimeMachineFolder + u"/The Time Machine.m4b"_s)));
+        QVERIFY(QFile::copy(Fixtures + u"/archives/corrupt.zip"_s, media(u"corrupt.zip"_s)));
         openContext();
         // Resume must be exact whatever the time between pause and restart.
         QVERIFY(m_context->settings().setValue(u"playback/autoRewind"_s, u"off"_s));
@@ -127,12 +130,35 @@ private Q_SLOTS:
     void scanFindsBooksWithTheirMetadata()
     {
         QSignalSpy finished(&m_context->scanner(), &app::LibraryScanner::finished);
+        QSignalSpy failed(m_context->libraryBackend(), &app::LibraryBackend::scanFailed);
         m_context->libraryBackend()->addRoot(QUrl::fromLocalFile(media()));
         QVERIFY(finished.wait(ScanTimeoutMs));
         const auto summary = finished.first().first().value<app::ScanSummary>();
         QCOMPARE(summary.added, 3);
+        // QA-8: the damaged archive is reported by name.
+        QCOMPARE(summary.unreadable, 1);
+        QCOMPARE(failed.count(), 1);
+        const QVariantMap report = m_context->libraryBackend()->lastScanSummary().toMap();
+        QCOMPARE(report.value(u"failedCount"_s).toInt(), 1);
+        QCOMPARE(report.value(u"newCount"_s).toInt(), 3);
+        QVERIFY(report.value(u"failures"_s)
+                    .toList()
+                    .first()
+                    .toMap()
+                    .value(u"name"_s)
+                    .toString()
+                    .contains(u"corrupt.zip"_s));
         QCOMPARE(summary.newlyMissing, 0);
         QVERIFY(!m_context->libraryBackend()->scanning());
+
+        // The same damaged file again: reported in the summary, not re-announced.
+        finished.clear();
+        m_context->libraryBackend()->rescan();
+        QVERIFY(finished.wait(ScanTimeoutMs));
+        QCOMPARE(failed.count(), 1);
+        QCOMPARE(
+            m_context->libraryBackend()->lastScanSummary().toMap().value(u"failedCount"_s).toInt(),
+            1);
 
         m_prideId = bookIdAt(PrideFolder);
         m_archiveId = bookIdAt(u"prideandprejudice_librivox.zip"_s);
@@ -147,6 +173,10 @@ private Q_SLOTS:
         QVERIFY(pride.property("authors").toString().contains(u"Jane Austen"_s));
         QVERIFY(pride.property("narrators").toString().contains(u"Karen Savage"_s));
         QCOMPARE(pride.chapters()->count(), 3);
+        QCOMPARE(pride.property("formatText").toString(), u"MP3 · 3 files"_s); // QA-14
+        QCOMPARE(pride.property("locationHint").toString(), PrideFolder);      // QA-18
+        QVERIFY(pride.property("canShowInFileManager").toBool());
+        QVERIFY(!pride.property("offline").toBool());
         QVERIFY(pride.property("durationMs").toDouble() > 0); // read from tags at scan time
 
         const auto archive = m_context->books().load(BookId(m_archiveId));
@@ -165,8 +195,13 @@ private Q_SLOTS:
         books.rebuildNow();
         QVERIFY(books.count() >= 1);
 
-        // A second scan changes nothing.
+        // A second scan changes nothing and says nothing routine (QA-9).
+        app::AppBackend *app = m_context->appBackend();
+        const int notices = app->notices()->count();
         const auto again = scan();
+        for (int i = notices; i < app->notices()->count(); ++i)
+            QCOMPARE(app->notices()->get(i).value(u"kind"_s).toInt(),
+                     int(app::qmlenums::NoticeKind::Warning)); // only the damaged archive
         QCOMPARE(again.booksSeen, 3);
         QCOMPARE(again.added + again.relocated + again.updated + again.newlyMissing, 0);
     }
@@ -265,6 +300,56 @@ private Q_SLOTS:
         QCOMPARE(storedProgress(m_prideId)->positionMs, m_pausedAtMs);
     }
 
+    void aFinishedBookReopensWhereItWasUntilPlayed()
+    {
+        // QA-3: finish, quit, relaunch: the place is kept and unfinish keeps it.
+        m_context->libraryBackend()->markFinished(m_prideId);
+        QCOMPARE(storedProgress(m_prideId)->status, ReadingStatus::Finished);
+        m_context.reset();
+        openContext();
+        app::PlayerBackend *player = m_context->playerBackend();
+        QCOMPARE(player->bookId(), m_prideId);
+        QCOMPARE(qint64(player->positionMs()), m_pausedAtMs);
+        QVERIFY(!player->canUndoSeek()); // no "Jumped from" without an action
+        m_context->libraryBackend()->markUnfinished(m_prideId);
+        QCOMPARE(storedProgress(m_prideId)->positionMs, m_pausedAtMs);
+        QVERIFY(storedProgress(m_prideId)->status != ReadingStatus::Finished);
+
+        // Pressing play on a finished book is a re-listen; the place is one undo away.
+        m_context->libraryBackend()->markFinished(m_prideId);
+        player->play();
+        QCOMPARE(qint64(player->positionMs()), qint64(0));
+        QVERIFY(player->canUndoSeek());
+        player->pause();
+        QTRY_VERIFY(!player->playing());
+        player->undoSeek();
+        m_context->libraryBackend()->markUnfinished(m_prideId);
+    }
+
+    void pickFolderWorksWithQtsOwnDialog()
+    {
+        // QA-1: Qt's non-native dialog never emitted urlSelected.
+        QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+        app::AppBackend *app = m_context->appBackend();
+        QSignalSpy picked(app, &app::AppBackend::folderPicked);
+        app->pickFolder(u"library"_s);
+        QFileDialog *dialog = nullptr;
+        QTRY_VERIFY([&dialog]() {
+            for (QWidget *w : QApplication::topLevelWidgets()) {
+                if (w->objectName() == "dogearFolderDialog"_L1)
+                    dialog = qobject_cast<QFileDialog *>(w);
+            }
+            return dialog != nullptr;
+        }());
+        dialog->setDirectory(m_dir.path());
+        dialog->selectFile(u"media"_s);
+        QMetaObject::invokeMethod(dialog, "accept"); // as the Choose button does
+        QCOMPARE(picked.count(), 1);
+        QCOMPARE(picked.first().at(0).toString(), u"library"_s);
+        QCOMPARE(QDir::cleanPath(picked.first().at(1).toUrl().toLocalFile()),
+                 QDir::cleanPath(media()));
+    }
+
     void missingBooksKeepTheirHistoryAndComeBack()
     {
         Bookmark mark;
@@ -320,6 +405,43 @@ private Q_SLOTS:
         QCOMPARE(book.value().availability, Availability::Present);
         QVERIFY(book.value().rootUrl.toString().contains(u"Moved Elsewhere"_s));
         QCOMPARE(m_context->bookmarks().listForBook(BookId(m_timeMachineId)).value().size(), 1);
+    }
+
+    void anUnreachableFolderIsOfflineNotMissing()
+    {
+        // QA-6: a whole library folder gone is "storage offline", not missing.
+        const QString away = m_dir.filePath(u"away"_s);
+        QVERIFY(QDir().rename(media(), away));
+        const auto summary = scan();
+        QCOMPARE(summary.rootsOffline, 1);
+        QCOMPARE(summary.newlyMissing, 0);
+        bool rootOffline = false;
+        for (const QVariantMap &root : m_context->libraryBackend()->roots()->rows())
+            rootOffline = rootOffline || root.value(u"offline"_s).toBool();
+        QVERIFY(rootOffline);
+        app::BookListModel books;
+        books.rebuildNow();
+        for (const QVariantMap &row : books.rows()) {
+            QVERIFY(row.value(u"offline"_s).toBool());
+            QVERIFY(row.value(u"available"_s).toBool());
+        }
+        QVERIFY(QDir().rename(away, media()));
+        QCOMPARE(scan().rootsOffline, 0);
+    }
+
+    void aFileThatCannotBePlayedIsNamedAndCanBeSkipped()
+    {
+        // QA-7: the error names the file, says the place is saved, offers skipping.
+        QVERIFY(QFile::remove(media(PrideFolder + u"/02 - Chapter 2.mp3"_s)));
+        app::PlayerBackend *player = m_context->playerBackend();
+        QVERIFY(player->loadBook(BookId(m_prideId)));
+        player->goToChapter(1);
+        QTRY_VERIFY_WITH_TIMEOUT(player->errorText().contains(u"02 - Chapter 2.mp3"_s),
+                                 PlayTimeoutMs);
+        QVERIFY(player->errorText().contains(u"saved"_s));
+        QVERIFY(player->errorCanSkip());
+        player->skipFailedTrack();
+        QTRY_COMPARE(m_context->player().trackIndex(), 2);
     }
 };
 

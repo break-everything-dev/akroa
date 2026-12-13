@@ -127,9 +127,18 @@ void CatalogListModel::run(bool more)
 
 QList<QVariantMap> CatalogListModel::rowsFor(const QList<catalog::CatalogBook> &books)
 {
+    // LibriVox cannot filter by language: done here, on the results (QA-15).
+    const QString input = languageInput().trimmed();
+    const QStringList wanted = input == "*"_L1 ? QStringList()
+        : input.isEmpty()                      ? deviceLanguages()
+                                               : QStringList{input.toLower()};
     QList<QVariantMap> rows;
-    for (const catalog::CatalogBook &book : books)
+    for (const catalog::CatalogBook &book : books) {
+        const QString language = bcp47FromLanguageName(book.language);
+        if (!wanted.isEmpty() && !language.isEmpty() && !wanted.contains(language))
+            continue;
         rows.append(catalogRow(*m_context, book));
+    }
     return rows;
 }
 
@@ -148,8 +157,6 @@ std::optional<catalog::CatalogQuery> CatalogSearch::query() const
         q = makeQuery(Kind::Author, m_author.trimmed());
     else if (!m_genre.trimmed().isEmpty())
         q = makeQuery(Kind::Genre, m_genre.trimmed());
-    else if (!m_language.trimmed().isEmpty())
-        q = makeQuery(Kind::Language, m_language.trimmed());
     else if (!m_query.trimmed().isEmpty())
         q = makeQuery(Kind::Title, m_query.trimmed());
     else
@@ -169,8 +176,8 @@ std::optional<catalog::CatalogQuery> CatalogBrowse::query() const
         return makeQuery(Kind::Genre, m_value);
     if (m_kind == "author"_L1 && !m_value.isEmpty())
         return makeQuery(Kind::Author, m_value);
-    if (m_kind == "language"_L1 && !m_value.isEmpty())
-        return makeQuery(Kind::Language, m_value);
+    if (m_kind == "language"_L1)
+        return makeQuery(Kind::Newest); // filtered by language on the results
     if (m_kind == "newest"_L1 || m_kind == "popular"_L1)
         return makeQuery(Kind::Newest);
     return std::nullopt;
@@ -278,7 +285,7 @@ void CatalogBookDetails::fill(const catalog::CatalogBook &book)
     m_language = book.language;
     m_year = book.copyrightYear.toInt();
     m_durationMs = double(std::max<qint64>(0, book.durationMs));
-    m_sizeBytes = m_durationMs / 1000.0 * catalog::LibriVoxProvider::ZipBytesPerSecondOfAudio;
+    m_sizeBytes = -1; // not known before the archive is fetched (QA-11)
     m_genres = book.genres;
     m_coverUrl = book.coverUrl;
     m_errorText.clear();
@@ -368,6 +375,11 @@ void CatalogBookDetails::download(bool allowMetered)
 {
     if (m_context && m_book)
         m_context->downloadsBackend()->download(*m_book, allowMetered);
+}
+
+void CatalogBookDetails::retry()
+{
+    load();
 }
 
 void CatalogBookDetails::cancelDownload()

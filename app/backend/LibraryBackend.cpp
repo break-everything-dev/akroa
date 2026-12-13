@@ -12,6 +12,7 @@
 #include <dogear/library/CoverStore.h>
 #include <dogear/playback/PlayerController.h>
 #include <dogear/playback/ProgressTracker.h>
+#include <dogear/storage/AppStateRepository.h>
 #include <dogear/storage/BookRepository.h>
 #include <dogear/storage/LibraryRootRepository.h>
 #include <dogear/storage/ProgressRepository.h>
@@ -80,9 +81,9 @@ void replaceContributors(Book &book, ContributorRole role, const QStringList &na
 LibraryBackend::LibraryBackend(AppContext &context, QObject *parent)
     : QObject(parent)
     , m_context(context)
-    , m_roots(new RoleListModel(
-          {"rootId", "url", "displayName", "bookCount", "lastScanAt", "isDownloads", "reachable"},
-          this))
+    , m_roots(new RoleListModel({"rootId", "url", "displayName", "bookCount", "lastScanAt",
+                                 "isDownloads", "reachable", "offline"},
+                                this))
     , m_continue(new RoleListModel(bookRoleNames(), this))
     , m_recentlyAdded(new RoleListModel(bookRoleNames(), this))
     , m_recentlyFinished(new RoleListModel(bookRoleNames(), this))
@@ -146,7 +147,8 @@ void LibraryBackend::refresh()
                       {u"bookCount"_s, books.count(inRoot).valueOr(0)},
                       {u"lastScanAt"_s, jsDate(root.lastScanAt)},
                       {u"isDownloads"_s, root.managedDownloads},
-                      {u"reachable"_s, status ? status.value().reachable : true}});
+                      {u"reachable"_s, status ? status.value().reachable : true},
+                      {u"offline"_s, status ? !status.value().reachable : false}});
     }
     m_roots->setRows(roots);
 }
@@ -178,6 +180,8 @@ void LibraryBackend::addRoot(const QUrl &location)
         return;
     }
     refresh();
+    m_context.appBackend()->post(Notice::Info,
+                                 tr("Added “%1”. Looking for books…").arg(root.displayName));
     rescan();
 }
 
@@ -217,14 +221,58 @@ void LibraryBackend::onScanFinished(const ScanSummary &summary)
     m_scanStatusText.clear();
     Q_EMIT scanChanged();
     refresh();
+    QVariantList failures;
+    for (const auto &[name, reason] : summary.failures)
+        failures.append(QVariantMap{{u"name"_s, name}, {u"reason"_s, reason}});
+    m_lastScanSummary = {
+        {u"newCount"_s, summary.added},           {u"updatedCount"_s, summary.updated},
+        {u"relocatedCount"_s, summary.relocated}, {u"missingCount"_s, summary.newlyMissing},
+        {u"failedCount"_s, summary.unreadable},   {u"failures"_s, failures}};
+    Q_EMIT scanChanged();
+    // Notices only for results that changed something or need attention (QA-9).
     AppBackend *app = m_context.appBackend();
     if (summary.cancelled)
         app->post(Notice::Info, tr("Stopped looking for books."));
     else if (summary.added > 0)
         app->post(Notice::Success,
                   plural(summary.added, tr("Found 1 new book."), tr("Found %1 new books.")));
-    else
-        app->post(Notice::Success, tr("Your library is up to date."));
+    else if (summary.relocated + summary.updated > 0)
+        app->post(Notice::Success,
+                  plural(summary.relocated + summary.updated, tr("Updated 1 book."),
+                         tr("Updated %1 books.")));
+    if (!summary.cancelled)
+        reportScanFailures(summary);
+}
+
+void LibraryBackend::reportScanFailures(const ScanSummary &summary)
+{
+    // Warn when the set of unreadable items changes, not on every scan: a
+    // damaged file the listener already knows about must not nag at each
+    // launch (AR-2). The banner data (lastScanSummary) is always current.
+    QStringList names;
+    for (const auto &[name, reason] : summary.failures)
+        names.append(name);
+    names.sort();
+    const QString signature = names.join(QLatin1Char('\n'));
+    const QString key = u"library/lastReportedScanFailures"_s;
+    const auto previous = m_context.appState().value(key);
+    const QString previousSignature =
+        previous && previous.value() ? previous.value()->toString() : QString();
+    if (signature == previousSignature)
+        return;
+    (void)m_context.appState().set(key, signature);
+    if (summary.unreadable == 0)
+        return;
+    m_context.appBackend()->post(Notice::Warning,
+                                 plural(summary.unreadable,
+                                        tr("1 item in your folders could not be read."),
+                                        tr("%1 items in your folders could not be read.")));
+    Q_EMIT scanFailed(m_lastScanSummary);
+}
+
+void LibraryBackend::rescanRoot(int rootId)
+{
+    m_context.scanner().start({LibraryRootId(rootId)});
 }
 
 void LibraryBackend::setMissingPrompt(bool pending)

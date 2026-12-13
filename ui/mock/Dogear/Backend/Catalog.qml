@@ -42,8 +42,10 @@ QtObject {
         }
     }
     // Entries for a browse/search request, as role objects.
-    function _select(kind, value, query) {
-        let list = _entries.slice()
+    // language: "" = the device languages (English in the mock), "*" = any.
+    function _select(kind, value, query, language) {
+        const lang = language === undefined || language === "" ? "English" : language
+        let list = _entries.filter(e => lang === "*" || e.language === lang)
         if (kind === "search")
             list = list.filter(e => CatalogData.matches(e, query))
         else if (kind === "genre")

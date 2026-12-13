@@ -13,6 +13,14 @@ FocusScope {
 
     property string browseKind: "newest"
     property string genre: ""
+    property string language: ""        // "" = the device's languages, "*" = all
+    readonly property var languages: [
+        { value: "", label: qsTr("Your languages") }, { value: "*", label: qsTr("All languages") },
+        { value: "English", label: "English" }, { value: "Français", label: "Français" },
+        { value: "Deutsch", label: "Deutsch" }, { value: "Español", label: "Español" },
+        { value: "Italiano", label: "Italiano" }, { value: "Русский", label: "Русский" }
+    ]
+    readonly property string languageLabel: (languages.find(l => l.value === language) || languages[0]).label
     readonly property bool searching: search.text.trim() !== ""
     readonly property var activeModel: searching ? results : browse
     readonly property int columns: Math.max(2, Math.floor((column.width + Theme.spaceL) / (Adaptive.compact ? 124 : 172)))
@@ -31,12 +39,14 @@ FocusScope {
         id: results
         providerId: "librivox"
         query: search.text
+        language: page.language
     }
     CatalogBrowse {
         id: browse
         providerId: "librivox"
         kind: page.genre !== "" ? "genre" : page.browseKind
         value: page.genre
+        language: page.language
     }
     CatalogGenres {
         id: genres
@@ -98,19 +108,44 @@ FocusScope {
                 }
             }
 
-            // Browse choices.
+            // Language, then browse choices.
             Flow {
-                visible: !page.searching && Catalog.online
+                visible: Catalog.online
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.spaceS
                 spacing: Theme.spaceS
                 Chip {
+                    id: languageChip
+                    iconName: "language"
+                    checkable: false
+                    checked: page.language !== ""
+                    text: page.languageLabel
+                    Accessible.name: qsTr("Language: %1").arg(page.languageLabel)
+                    onClicked: languageMenu.open()
+                    Menu {
+                        id: languageMenu
+                        y: languageChip.height
+                        Repeater {
+                            model: page.languages
+                            delegate: MenuItem {
+                                required property var modelData
+                                text: modelData.label
+                                checkable: true
+                                checked: page.language === modelData.value
+                                onTriggered: page.language = modelData.value
+                            }
+                        }
+                    }
+                }
+                Chip {
+                    visible: !page.searching
                     text: qsTr("Newest")
                     checkable: false
                     checked: page.genre === "" && page.browseKind === "newest"
                     onClicked: { page.genre = ""; page.browseKind = "newest" }
                 }
                 Chip {
+                    visible: !page.searching
                     text: qsTr("Popular")
                     checkable: false
                     checked: page.genre === "" && page.browseKind === "popular"
@@ -120,6 +155,7 @@ FocusScope {
                     model: genres
                     delegate: Chip {
                         required property string name
+                        visible: !page.searching
                         text: name
                         checkable: false
                         checked: page.genre === name

@@ -15,6 +15,8 @@ QtObject {
     property real scanProgress: -1
     property string scanStatusText: ""
     property bool missingPromptPending: false
+    property var lastScanSummary: ({ newCount: 0, updatedCount: 0, relocatedCount: 0, missingCount: 0, failedCount: 0, failures: [] })
+    signal scanFailed(var summary)
     readonly property var roots: MockListModel {}
     readonly property var continueListening: MockListModel {}
     readonly property var recentlyAdded: MockListModel {}
@@ -35,11 +37,15 @@ QtObject {
                 break
             }
         }
+        _books.forEach(b => { if (b.rootId === rootId) b.removed = true })
+        _refresh()
     }
+    function rescanRoot(rootId) { rescan() }
     function rescan() {
         scanning = true
         scanProgress = -1
         _scanSteps = 0
+        _countBefore = _books.length
         scanStatusText = qsTr("Looking for books…")
         _scanTimer.start()
     }
@@ -133,6 +139,8 @@ QtObject {
     property int revision: 0
     property int _count: 0
     property int _scanSteps: 0
+    property int _countBefore: 0
+    property var _offlineRoots: []
     readonly property string _coverBase: Qt.resolvedUrl("covers/")
 
     readonly property Timer _scanTimer: Timer {
@@ -151,12 +159,22 @@ QtObject {
         scanning = false
         _pending = []
         _books = s === "empty" ? [] : SampleData.books(_coverBase)
+        _offlineRoots = s === "problems" ? [2] : []
         roots._clear()
-        if (s !== "empty")
+        if (s !== "empty") {
             roots._append({ rootId: 1, url: "file:///home/listener/Audiobooks", displayName: "Audiobooks",
-                           bookCount: _books.length, lastScanAt: new Date(), isDownloads: false, reachable: true })
-        missingPromptPending = s === "missing"
+                            bookCount: _books.filter(b => b.rootId === 1).length, lastScanAt: new Date(Date.now() - 3600000),
+                            isDownloads: false, reachable: true, offline: false })
+            roots._append({ rootId: 2, url: "file:///media/listener/Archive%20drive", displayName: "Archive drive",
+                            bookCount: _books.filter(b => b.rootId === 2).length, lastScanAt: new Date(Date.now() - 5 * 86400000),
+                            isDownloads: false, reachable: _offlineRoots.length === 0, offline: _offlineRoots.length > 0 })
+            roots._append({ rootId: 3, url: "file:///home/listener/.local/share/Dogear/downloads", displayName: "Downloads",
+                            bookCount: 2, lastScanAt: new Date(), isDownloads: true, reachable: true, offline: false })
+        }
+        missingPromptPending = s === "missing" || s === "problems"
         _refresh()
+        if (s === "problems")
+            _failTimer.start()
     }
     function _scanStep() {
         _scanSteps += 1
@@ -176,7 +194,20 @@ QtObject {
         scanning = false
         scanProgress = -1
         scanStatusText = ""
-        App._post(NoticeKind.Success, qsTr("Your library is up to date."), "", null)
+        // Routine "nothing changed" results raise no notice (QA-9).
+        const found = _books.length - _countBefore
+        lastScanSummary = { newCount: Math.max(0, found), updatedCount: 0, relocatedCount: 0, missingCount: 0, failedCount: 0, failures: [] }
+        if (found > 0)
+            App._post(NoticeKind.Success, qsTr("Found %1 new books.").arg(found), "", null)
+    }
+    readonly property Timer _failTimer: Timer {
+        interval: 300
+        onTriggered: {
+            library.lastScanSummary = { newCount: 0, updatedCount: 2, relocatedCount: 0, missingCount: 2, failedCount: 2,
+                failures: [{ name: "corrupt.zip", reason: qsTr("The archive is damaged and can’t be read.") },
+                           { name: "Dracula (disc 2)", reason: qsTr("The folder has no audio Dogear can play.") }] }
+            library.scanFailed(library.lastScanSummary)
+        }
     }
     function _book(bookId) {
         for (let i = 0; i < _books.length; ++i) {
@@ -193,7 +224,8 @@ QtObject {
             progress: b.durationMs > 0 ? b.positionMs / b.durationMs : 0,
             readingStatus: b.status, available: b.available, sourceKind: b.sourceKind,
             isDownload: b.isDownload, addedAt: b.addedAt, lastPlayedAt: b.lastPlayedAt,
-            remainingMs: Math.max(0, b.durationMs - b.positionMs) / (b.speed || 1)
+            remainingMs: Math.max(0, b.durationMs - b.positionMs) / (b.speed || 1),
+            offline: _offlineRoots.indexOf(b.rootId) >= 0, formatText: b.formatText, locationHint: b.locationHint
         }
     }
     function _fill(model, list) {
@@ -212,6 +244,9 @@ QtObject {
             if (opts.readingStatusFilter >= 0 && b.status !== opts.readingStatusFilter) return false
             if (opts.seriesId > 0 && b.seriesId !== opts.seriesId) return false
             if (opts.personId > 0 && b.authorIds.indexOf(opts.personId) < 0 && b.narratorIds.indexOf(opts.personId) < 0) return false
+            if (opts.sourceFilter === 0 && b.isDownload) return false
+            if (opts.sourceFilter === 1 && !b.isDownload) return false
+            if (opts.facetKind >= 0 && opts.facetValue !== "" && _facetValues(b, opts.facetKind).indexOf(opts.facetValue) < 0) return false
             if (needle === "") return true
             return _fold([b.title, b.subtitle, b.authors, b.narrators, b.seriesName].join(" ")).indexOf(needle) >= 0
         })
@@ -230,6 +265,17 @@ QtObject {
             return opts.descending ? -c : c
         })
         return list.map(_roles)
+    }
+    function _facetValues(b, kind) {
+        switch (kind) {
+        case FacetKind.Authors: return b.authors.split(", ")
+        case FacetKind.Narrators: return b.narrators ? b.narrators.split(", ") : []
+        case FacetKind.Series: return b.seriesName ? [b.seriesName] : []
+        case FacetKind.Genres: return b.genres
+        case FacetKind.Languages: return [b.language]
+        case FacetKind.Tags: return b.tags.map(t => t.name)
+        }
+        return []
     }
     function _savePosition(bookId, positionMs) {
         const b = _book(bookId)

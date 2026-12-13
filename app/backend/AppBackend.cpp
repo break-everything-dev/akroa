@@ -6,6 +6,7 @@
 
 #include <QDesktopServices>
 #include <QEvent>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QInputDevice>
 #include <QJSEngine>
@@ -163,8 +164,14 @@ void AppBackend::pickFolder(const QString &purpose)
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         dialog->setFileMode(QFileDialog::Directory);
         dialog->setOption(QFileDialog::ShowDirsOnly);
-        connect(dialog, &QFileDialog::urlSelected, this,
-                [this, purpose](const QUrl &url) { Q_EMIT folderPicked(purpose, url); });
+        dialog->setObjectName(u"dogearFolderDialog"_s);
+        // QA-1: Qt's own (non-native) dialog does not emit urlSelected;
+        // accepted + selectedUrls() works for both kinds.
+        connect(dialog, &QDialog::accepted, this, [this, dialog, purpose]() {
+            const QUrl url = dialog->selectedUrls().value(0);
+            if (url.isValid() && !url.isEmpty())
+                Q_EMIT folderPicked(purpose, url);
+        });
         dialog->open();
         return;
     }
@@ -181,8 +188,12 @@ void AppBackend::pickImage()
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         dialog->setFileMode(QFileDialog::ExistingFile);
         dialog->setNameFilter(tr("Pictures (*.jpg *.jpeg *.png *.webp)"));
-        connect(dialog, &QFileDialog::urlSelected, this,
-                [this](const QUrl &url) { Q_EMIT imagePicked(url); });
+        dialog->setObjectName(u"dogearImageDialog"_s);
+        connect(dialog, &QDialog::accepted, this, [this, dialog]() {
+            const QUrl url = dialog->selectedUrls().value(0);
+            if (url.isValid() && !url.isEmpty())
+                Q_EMIT imagePicked(url);
+        });
         dialog->open();
         return;
     }
@@ -222,6 +233,18 @@ void AppBackend::saveWindowState(const QVariant &state)
     m_context.settings().setUiState(WindowStateKey, state.toMap());
     m_context.settings().sync();
     Q_EMIT windowStateChanged();
+}
+
+void AppBackend::showInFileManager(const QVariant &location)
+{
+    const QUrl url = location.toUrl().isValid() && !location.toUrl().isEmpty()
+        ? location.toUrl()
+        : QUrl::fromUserInput(location.toString());
+    if (!url.isLocalFile())
+        return;
+    const QFileInfo info(url.adjusted(QUrl::RemoveFragment).toLocalFile());
+    QDesktopServices::openUrl(
+        QUrl::fromLocalFile(info.isDir() ? info.absoluteFilePath() : info.absolutePath()));
 }
 
 bool AppBackend::eventFilter(QObject *watched, QEvent *event)

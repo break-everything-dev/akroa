@@ -3,6 +3,8 @@
 
 #include "RoleListModel.h"
 
+#include <dogear/storage/BookQuery.h>
+
 #include <QPointer>
 
 namespace dogear::app {
@@ -14,7 +16,8 @@ class AppContext;
 /// loaded as views ask for more (fetchMore); a change of any input or of the
 /// library re-queries the rows already loaded.
 ///
-/// Not mapped yet: facetKind/facetValue (needs the library module's facets).
+/// facetKind + facetValue (a name, or a FacetModel facetId) and sourceFilter
+/// narrow the list; `count` is the number of matching books.
 class BookListModel : public RoleListModel
 {
     Q_OBJECT
@@ -31,6 +34,10 @@ class BookListModel : public RoleListModel
     Q_PROPERTY(QString facetValue MEMBER m_facetValue NOTIFY inputChanged)
     Q_PROPERTY(bool includeMissing MEMBER m_includeMissing NOTIFY inputChanged)
     Q_PROPERTY(bool missingOnly MEMBER m_missingOnly NOTIFY inputChanged)
+    /// −1 any, 0 local folders only, 1 downloads only.
+    Q_PROPERTY(int sourceFilter MEMBER m_sourceFilter NOTIFY inputChanged)
+    /// The number of books matching the inputs (not just the loaded page, QA-21).
+    Q_PROPERTY(int count READ totalCount NOTIFY totalChanged)
     Q_PROPERTY(int status READ status NOTIFY statusChanged)
 
 public:
@@ -39,6 +46,7 @@ public:
     explicit BookListModel(QObject *parent = nullptr);
 
     [[nodiscard]] int status() const { return m_status; }
+    [[nodiscard]] int totalCount() const { return m_total; }
     [[nodiscard]] bool canFetchMore(const QModelIndex &parent) const override;
     void fetchMore(const QModelIndex &parent) override;
 
@@ -48,9 +56,12 @@ public:
 Q_SIGNALS:
     void inputChanged();
     void statusChanged();
+    void totalChanged();
 
 private:
     void schedule();
+    /// Applies facetKind/facetValue to @p query; false when it matches nothing.
+    bool applyFacet(storage::LibraryQuery &query) const;
 
     QPointer<AppContext> m_context;
     QString m_filterText;
@@ -67,6 +78,7 @@ private:
     int m_status = 0;
     int m_limit = PageSize;
     int m_total = 0;
+    int m_sourceFilter = -1;
     bool m_scheduled = false;
 };
 

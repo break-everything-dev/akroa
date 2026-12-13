@@ -81,6 +81,9 @@ public:
     Q_INVOKABLE void triggerNoticeAction(int noticeId);
     Q_INVOKABLE void completeFirstRun();
     Q_INVOKABLE void saveWindowState(const QVariant &state);
+    /// Opens the folder holding @p location (a folder book: the folder itself)
+    /// in the desktop's file manager. Local files only.
+    Q_INVOKABLE void showInFileManager(const QVariant &location);
 
 Q_SIGNALS:
     void firstRunChanged();

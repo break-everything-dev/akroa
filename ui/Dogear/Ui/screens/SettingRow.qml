@@ -52,7 +52,11 @@ FocusScope {
     }
     function runAction() {
         const id = setting.action || ""
-        if (id.startsWith("ui.")) {
+        if (id === "ui.libraryFolders") {
+            Router.push(Qt.resolvedUrl("LibraryFoldersPage.qml"), {})
+        } else if (id === "ui.shortcuts") {
+            Router.openSheet("shortcuts", {})
+        } else if (id.startsWith("ui.")) {
             const titles = { "ui.libraryFolders": qsTr("Library folders"), "ui.shortcuts": qsTr("Keyboard shortcuts"), "ui.licences": qsTr("Licences") }
             Router.push(Qt.resolvedUrl("PlaceholderPage.qml"), { title: titles[id] || setting.title, showBack: true, iconName: "info",
                         message: qsTr("This page is not built yet.") })

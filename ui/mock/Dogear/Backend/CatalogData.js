@@ -70,7 +70,7 @@ var raw = [
      "An orphan becomes a governess at Thornfield Hall and keeps her independence."],
     ["wuthering-heights", "Wuthering Heights", ["ebronte"], ["Margaret Hale"], "English", 1847, hm(12, 33), 345, ["Romance", "Gothic"], 34, 90, 17, "", null,
      "A love that outlasts its lovers on the Yorkshire moors."],
-    ["war-and-peace-ru", "Война и мир", ["tolstoy"], group, "Русский", 1869, hm(61, 40), 1690, ["Classics"], 361, 4, 30, "", null,
+    ["war-and-peace-ru", "Война и мир", ["tolstoy"], group, "Русский", 1869, hm(61, 40), -1, ["Classics"], 361, 4, 30, "", null,
      "Роман о русском обществе в эпоху наполеоновских войн."],
     ["time-machine", "The Time Machine", ["wells"], ["Samuel Ashby"], "English", 1895, hm(3, 22), 92, ["Science fiction"], 12, 600, 18, "time-machine", null,
      "A Victorian inventor travels to the year 802,701."],
@@ -105,7 +105,7 @@ function entries(coverBase) {
                 return { name: a.name, authorKey: k, personId: a.personId,
                          links: [{ kind: Wikipedia, url: "https://en.wikipedia.org/wiki/" + a.wiki, label: "Wikipedia" }] }
             }),
-            readers: r[3], language: r[4], year: r[5], durationMs: r[6], sizeBytes: r[7] * 1048576,
+            readers: r[3], language: r[4], year: r[5], durationMs: r[6], sizeBytes: r[7] < 0 ? -1 : r[7] * 1048576,
             genres: r[8], sections: sections(r[9], r[6], r[3]),
             addedAt: new Date(now - r[10] * 86400000), popularity: r[11],
             coverUrl: r[12] ? coverBase + r[12] + ".jpg" : "",

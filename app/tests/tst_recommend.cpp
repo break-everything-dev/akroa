@@ -9,8 +9,10 @@
 #include "BookDetails.h"
 #include "BookListModel.h"
 #include "Enums.h"
+#include "FacetModel.h"
 #include "LibraryBackend.h"
 #include "LibraryScanner.h"
+#include "PersonDetails.h"
 #include "PlayerBackend.h"
 #include "RecommendationModels.h"
 #include "RecommendationService.h"
@@ -218,6 +220,61 @@ private Q_SLOTS:
         app->triggerNoticeAction(notice.value(u"noticeId"_s).toInt());
         books.rebuildNow();
         QCOMPARE(books.count(), 3);
+    }
+
+    void peopleAndFacetsListTheLibrary()
+    {
+        namespace Facet = app::qmlenums::FacetKind;
+        auto facetRow = [](app::RoleListModel &model, const QString &name) {
+            for (const QVariantMap &row : model.rows()) {
+                if (row.value(u"name"_s).toString() == name)
+                    return row;
+            }
+            return QVariantMap();
+        };
+        // QA-5: facets for every kind, with counts.
+        app::FacetModel authors;
+        authors.setProperty("kind", int(Facet::Authors));
+        const QVariantMap austen = facetRow(authors, u"Jane Austen"_s);
+        QVERIFY(austen.value(u"bookCount"_s).toInt() >= 1);
+        app::FacetModel narrators;
+        narrators.setProperty("kind", int(Facet::Narrators));
+        const QVariantMap savage = facetRow(narrators, u"Karen Savage"_s);
+        QVERIFY(savage.value(u"bookCount"_s).toInt() >= 1);
+        app::FacetModel series;
+        series.setProperty("kind", int(Facet::Series));
+        QCOMPARE(facetRow(series, u"Test Series"_s).value(u"bookCount"_s).toInt(), 3);
+
+        // QA-4: the person page lists the person's books.
+        app::PersonDetails person;
+        person.setPersonId(austen.value(u"facetId"_s).toInt());
+        QCOMPARE(person.property("name").toString(), u"Jane Austen"_s);
+        QCOMPARE(person.written()->count(), austen.value(u"bookCount"_s).toInt());
+        app::PersonDetails reader;
+        reader.setPersonId(savage.value(u"facetId"_s).toInt());
+        QCOMPARE(reader.narrated()->count(), savage.value(u"bookCount"_s).toInt());
+
+        // Facet and source filters narrow the list; count is the filtered count (QA-21).
+        app::BookListModel books;
+        books.setProperty("facetKind", int(Facet::Authors));
+        books.setProperty("facetValue", u"Jane Austen"_s);
+        books.rebuildNow();
+        QCOMPARE(books.property("count").toInt(), austen.value(u"bookCount"_s).toInt());
+        books.setProperty("facetKind", int(Facet::Series));
+        books.setProperty("facetValue", u"Test Series"_s);
+        books.rebuildNow();
+        QCOMPARE(books.property("count").toInt(), 3);
+        books.setProperty("facetKind", -1);
+        books.setProperty("sourceFilter", 1);
+        books.rebuildNow();
+        QCOMPARE(books.property("count").toInt(), 0); // nothing downloaded
+        books.setProperty("sourceFilter", 0);
+        books.rebuildNow();
+        QCOMPARE(books.property("count").toInt(), 3);
+        books.setProperty("sourceFilter", -1);
+        books.setProperty("filterText", u"savage"_s);
+        books.rebuildNow();
+        QCOMPARE(books.property("count").toInt(), savage.value(u"bookCount"_s).toInt());
     }
 
     void catalogueRequestsWaitForTheListener()

@@ -21,6 +21,8 @@ struct ScanSummary {
     int duplicates = 0;   ///< New records identical to a book that is still elsewhere.
     int newlyMissing = 0; ///< Books marked missing by this scan (OB-10).
     int unreadable = 0;   ///< Archives, folders or files that could not be read.
+    /// What could not be read: (file or folder name, localised reason).
+    QList<std::pair<QString, QString>> failures;
     bool cancelled = false;
 };
 

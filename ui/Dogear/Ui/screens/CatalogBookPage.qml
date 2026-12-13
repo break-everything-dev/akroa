@@ -31,6 +31,8 @@ FocusScope {
     Setting { id: wifiOnly; key: "downloads/wifiOnly" }
 
     function sizeText(bytes) {
+        if (bytes < 0)
+            return qsTr("size unknown")
         return bytes >= 1073741824 ? qsTr("%1\u00a0GB").arg((bytes / 1073741824).toFixed(1))
                                    : qsTr("%1\u00a0MB").arg(Math.round(bytes / 1048576))
     }
@@ -43,7 +45,7 @@ FocusScope {
     function requestDownload() {
         if (Downloads.metered && wifiOnly.value === true) {
             Router.openSheet("confirm", {
-                title: qsTr("%1 on mobile data?").arg(page.sizeText(book.sizeBytes)),
+                title: book.sizeBytes > 0 ? qsTr("%1 on mobile data?").arg(page.sizeText(book.sizeBytes)) : qsTr("Download on mobile data?"),
                 message: qsTr("You are on mobile data. Downloads normally wait for Wi-Fi, so this won’t use your data allowance unless you choose to."),
                 confirmText: qsTr("Wait for Wi-Fi"),
                 action: function () { book.download(false) },
@@ -67,8 +69,24 @@ FocusScope {
             onBackClicked: Router.back()
         }
 
+        EmptyState {
+            visible: book.status === LoadStatus.Error
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            iconName: Catalog.online ? "error" : "offline"
+            title: Catalog.online ? qsTr("This book could not be loaded") : qsTr("You are offline")
+            message: book.errorText
+            Button {
+                Layout.alignment: Qt.AlignHCenter
+                kind: "tonal"
+                iconName: "restart"
+                text: qsTr("Try again")
+                onClicked: book.retry()
+            }
+        }
         Flickable {
             id: flick
+            visible: book.status !== LoadStatus.Error
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentHeight: layout.implicitHeight + Theme.spaceHuge
@@ -172,7 +190,8 @@ FocusScope {
                     }
                     UiText {
                         Layout.fillWidth: true
-                        text: qsTr("%1, %2 to download").arg(Format.shortDuration(book.durationMs)).arg(page.sizeText(book.sizeBytes))
+                        text: book.sizeBytes > 0 ? qsTr("%1, %2 to download").arg(Format.shortDuration(book.durationMs)).arg(page.sizeText(book.sizeBytes))
+                                                 : qsTr("%1. The size is known once the download starts.").arg(Format.shortDuration(book.durationMs))
                         role: "bodySmall"
                         muted: true
                         wrapMode: Text.Wrap
@@ -245,7 +264,7 @@ FocusScope {
                         Repeater {
                             model: [
                                 { label: qsTr("Length"), value: Format.shortDuration(book.durationMs) },
-                                { label: qsTr("Download size"), value: page.sizeText(book.sizeBytes) },
+                                { label: qsTr("Download size"), value: book.sizeBytes > 0 ? page.sizeText(book.sizeBytes) : qsTr("Not known before downloading") },
                                 { label: qsTr("Language"), value: book.language },
                                 { label: qsTr("First published"), value: book.year > 0 ? String(book.year) : "" },
                                 { label: qsTr("Genres"), value: (book.genres || []).join(", ") },

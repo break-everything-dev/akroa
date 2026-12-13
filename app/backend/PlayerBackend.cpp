@@ -11,6 +11,7 @@
 
 #include <dogear/core/Text.h>
 #include <dogear/playback/PlayerController.h>
+#include <dogear/playback/ProgressTracker.h>
 #include <dogear/storage/AppStateRepository.h>
 #include <dogear/storage/BookRepository.h>
 #include <dogear/storage/BookmarkRepository.h>
@@ -301,7 +302,7 @@ void PlayerBackend::onBookFinished(BookId id)
 
 // ---- loading -----------------------------------------------------------------
 
-Result<void> PlayerBackend::loadBook(BookId id)
+Result<void> PlayerBackend::loadBook(BookId id, bool relisten)
 {
     auto record = m_context.books().load(id);
     if (!record)
@@ -309,7 +310,17 @@ Result<void> PlayerBackend::loadBook(BookId id)
     const storage::BookRecord &r = record.value();
     m_filesMissing = r.book.availability == Availability::Missing;
     m_sleepTimerRan = false;
-    if (auto loaded = m_controller.load(r.book, r.tracks, r.chapters); !loaded) {
+    // QA-3: start-up and selection keep a finished book's place; only an
+    // explicit play turns it into a re-listen from 0:00.
+    playback::PlaybackConfig config = m_controller.config();
+    const bool reopenAtStart = config.finishedBookReopensAtStart;
+    config.finishedBookReopensAtStart = relisten;
+    m_controller.setConfig(config);
+    const Result<void> loaded = m_controller.load(r.book, r.tracks, r.chapters);
+    config.finishedBookReopensAtStart = reopenAtStart;
+    m_controller.setConfig(config);
+    m_relistening = relisten;
+    if (!loaded) {
         onError(loaded.error());
         return loaded;
     }
@@ -405,17 +416,25 @@ void PlayerBackend::refreshBookmarks()
 void PlayerBackend::onError(const dogear::Error &error)
 {
     qCInfo(lcApp) << "Playback error:" << error.code;
-    switch (error.code) {
-    case ErrorCode::NotFound:
-        m_errorText = tr("A file of this book can’t be found. Your place is saved.");
-        break;
-    case ErrorCode::Unsupported:
-        m_errorText = tr("This file can’t be played on this device.");
-        break;
-    default:
-        m_errorText = tr("This part of the book could not be played.");
-        break;
-    }
+    // Name the part and the file, and say the place is safe (QA-7).
+    const int index = m_controller.trackIndex();
+    const QList<Track> &tracks = m_controller.tracks();
+    const QString file = index >= 0 && index < tracks.size()
+        ? tracks.at(index).relativePath.section(u'/', -1)
+        : QString();
+    QString part =
+        m_controller.chapterIndex() >= 0 ? m_controller.currentChapter().title : QString();
+    if (part.isEmpty() && index >= 0 && index < tracks.size())
+        part = tracks.at(index).title;
+    if (file.isEmpty())
+        m_errorText = tr("This part of the book could not be played. Your place is saved.");
+    else if (error.code == ErrorCode::NotFound)
+        m_errorText = tr("%1 (%2) cannot be found. Your place is saved.").arg(part, file);
+    else if (error.code == ErrorCode::Unsupported)
+        m_errorText =
+            tr("%1 (%2) cannot be played on this device. Your place is saved.").arg(part, file);
+    else
+        m_errorText = tr("%1 (%2) could not be played. Your place is saved.").arg(part, file);
     Q_EMIT stateChanged();
 }
 
@@ -503,7 +522,23 @@ void PlayerBackend::play()
         postNotice(m_errorText);
         return;
     }
+    // Pressing play on a finished book listens again from 0:00 (LR-RES-12).
+    if (m_controller.hasBook() && !m_relistening
+        && m_context.tracker().progress().status == ReadingStatus::Finished) {
+        if (auto reloaded = loadBook(m_controller.book().id, true); !reloaded)
+            return;
+    }
     m_controller.play();
+}
+
+bool PlayerBackend::errorCanSkip() const
+{
+    return m_controller.hasError() && m_controller.canSkipFailedTrack();
+}
+
+void PlayerBackend::skipFailedTrack()
+{
+    m_controller.skipFailedTrack();
 }
 
 void PlayerBackend::pause()
