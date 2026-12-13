@@ -60,6 +60,16 @@ categories with a few plain choices each; an experienced user can switch on
 | `color` | — | `"#rrggbb"` | Colour swatches |
 | `action` | `action: "<id>"`, `buttonText`, optional `confirm` — no stored value | — | Button; the backend runs the named action via `Settings.runAction(id)` (e.g. `library.rescan`, `storage.clearCache`); asks first when `confirm` is set |
 
+Optional on any setting: `keywords` (extra words the settings search
+matches), `platforms`, `dependsOn`, `restartRequired`. On `action` only:
+`buttonText` (the button label) and `confirm` (question asked first).
+
+The backend (`app/src/SettingsStore.cpp`) refuses writes that do not match
+the type, `min`/`max`, `choices` or `maxLength`; a stored value that no
+longer validates reads as the default; a value equal to the default is not
+stored. Implemented actions: `library.rescan`, `settings.resetAll`,
+`data.backup`; the others answer "not available yet".
+
 ## Rules
 
 * Keys never change once shipped. To replace a setting, add a new key and

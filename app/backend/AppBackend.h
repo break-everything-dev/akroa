@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#include "Enums.h"
+#include "RoleListModel.h"
+
+#include <QHash>
+#include <QObject>
+#include <QUrl>
+#include <QVariant>
+#include <QtQml/qqmlregistration.h>
+
+#include <functional>
+
+class QJSEngine;
+class QQmlEngine;
+
+namespace akroa::app {
+
+class AppContext;
+
+/// QML singleton `App` (docs/ui-backend-contract.md): identity, platform,
+/// notices, pickers, window state and the system's appearance preferences.
+class AppBackend : public QObject
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(App)
+    QML_SINGLETON
+
+    Q_PROPERTY(QString name READ name CONSTANT)
+    Q_PROPERTY(QString version READ version CONSTANT)
+    Q_PROPERTY(QString platform READ platform CONSTANT)
+    Q_PROPERTY(bool canPickFolders READ canPickFolders CONSTANT)
+    Q_PROPERTY(bool hasSystemMediaControls READ hasSystemMediaControls CONSTANT)
+    Q_PROPERTY(bool firstRun READ firstRun NOTIFY firstRunChanged)
+    Q_PROPERTY(akroa::app::RoleListModel *notices READ notices CONSTANT)
+    Q_PROPERTY(QString systemColorScheme READ systemColorScheme NOTIFY systemChanged)
+    Q_PROPERTY(bool systemHighContrast READ systemHighContrast NOTIFY systemChanged)
+    Q_PROPERTY(bool systemReducedMotion READ systemReducedMotion NOTIFY systemChanged)
+    Q_PROPERTY(double systemTextScale READ systemTextScale NOTIFY systemChanged)
+    Q_PROPERTY(bool touchPrimary READ touchPrimary CONSTANT)
+    Q_PROPERTY(double insetTop READ inset NOTIFY insetsChanged)
+    Q_PROPERTY(double insetBottom READ inset NOTIFY insetsChanged)
+    Q_PROPERTY(double insetLeft READ inset NOTIFY insetsChanged)
+    Q_PROPERTY(double insetRight READ inset NOTIFY insetsChanged)
+    Q_PROPERTY(QVariant windowState READ windowState NOTIFY windowStateChanged)
+
+public:
+    explicit AppBackend(AppContext &context, QObject *parent = nullptr);
+    ~AppBackend() override;
+    static AppBackend *create(QQmlEngine *qmlEngine, QJSEngine *jsEngine);
+
+    [[nodiscard]] QString name() const;
+    [[nodiscard]] QString version() const;
+    [[nodiscard]] QString platform() const;
+    [[nodiscard]] bool canPickFolders() const;
+    [[nodiscard]] bool hasSystemMediaControls() const { return false; }
+    [[nodiscard]] bool firstRun() const;
+    [[nodiscard]] RoleListModel *notices() const { return m_notices; }
+    [[nodiscard]] QString systemColorScheme() const;
+    [[nodiscard]] bool systemHighContrast() const { return false; }
+    [[nodiscard]] bool systemReducedMotion() const { return false; }
+    [[nodiscard]] double systemTextScale() const { return 1.0; }
+    [[nodiscard]] bool touchPrimary() const;
+    [[nodiscard]] double inset() const { return 0.0; }
+    [[nodiscard]] QVariant windowState() const;
+
+    /// Shows a notice (snackbar); @p action runs when its button is pressed.
+    /// Returns the notice id.
+    int post(qmlenums::NoticeKind::Value kind, const QString &text, const QString &actionLabel = {},
+             std::function<void()> action = {});
+
+    Q_INVOKABLE void openExternal(const QVariant &link);
+    Q_INVOKABLE void pickFolder(const QString &purpose);
+    Q_INVOKABLE void pickImage();
+    Q_INVOKABLE void dismissNotice(int noticeId);
+    Q_INVOKABLE void triggerNoticeAction(int noticeId);
+    Q_INVOKABLE void completeFirstRun();
+    Q_INVOKABLE void saveWindowState(const QVariant &state);
+
+Q_SIGNALS:
+    void firstRunChanged();
+    void systemChanged();
+    void insetsChanged();
+    void windowStateChanged();
+    void folderPicked(const QString &purpose, const QUrl &location);
+    void imagePicked(const QUrl &location);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    AppContext &m_context;
+    RoleListModel *m_notices;
+    QHash<int, std::function<void()>> m_actions;
+    int m_nextNotice = 1;
+};
+
+} // namespace akroa::app

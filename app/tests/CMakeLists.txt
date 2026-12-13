@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+# Tests of the application layer: settings, the composition root with real
+# modules on fixture media (label multimedia: real playback on GStreamer),
+# and Main.qml loaded on the real backend (label ui: any QML warning fails).
+
+akroa_add_test(tst_app_settings
+    SOURCES tst_settings.cpp
+    LIBRARIES akroa_app)
+
+akroa_add_test(tst_app_backend
+    SOURCES tst_backend.cpp
+    LIBRARIES akroa_app
+    LABELS multimedia)
+set_property(TEST tst_app_backend APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=gstreamer")
+set_tests_properties(tst_app_backend PROPERTIES TIMEOUT 300)
+
+akroa_add_test(tst_app_qml
+    SOURCES tst_qml.cpp
+    LIBRARIES akroa_app akroa_appplugin akroa_ui akroa_uiplugin Qt6::Quick
+    LABELS ui)
+set_property(TEST tst_app_qml APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=gstreamer")
+set_tests_properties(tst_app_qml PROPERTIES TIMEOUT 300)

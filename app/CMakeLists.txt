@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: MIT
+# The application: composition root, settings, interim scanner and the real
+# Akroa.Backend QML module (docs/ui-backend-contract.md), plus the `akroa`
+# executable that loads Akroa.Ui's Main.qml on it.
+#
+#   akroa_app        static library + QML module Akroa.Backend (C++ types)
+#   akroa_appplugin  its static QML plugin (Q_IMPORT_QML_PLUGIN(Akroa_BackendPlugin))
+#   akroa            the executable
+#
+# The mock module (ui/mock) has the same URI; an executable links one of them.
+
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick Multimedia Sql)
+if(NOT ANDROID)
+    find_package(Qt6 6.4 QUIET COMPONENTS Widgets)
+endif()
+
+# Imported targets are directory scoped: make the ones `containers` links
+# visible here too, so executables in this directory can be finalized.
+if(NOT TARGET ZLIB::ZLIB)
+    find_package(ZLIB QUIET)
+endif()
+if(NOT TARGET LibArchive::LibArchive)
+    find_package(LibArchive 3.3 QUIET)
+endif()
+
+foreach(module core containers storage playback)
+    if(NOT TARGET akroa::${module})
+        message(FATAL_ERROR "app needs the '${module}' module (add it to AKROA_MODULES)")
+    endif()
+endforeach()
+if(NOT TARGET akroa_ui)
+    message(FATAL_ERROR "app needs the 'ui' directory (add it to AKROA_MODULES)")
+endif()
+
+# Akroa.Ui is compiled against the mock backend's types. qmlcachegen's
+# ahead-of-time C++ then expects the mock's concrete types (e.g. a ListModel
+# where the real backend has a QAbstractListModel) and throws "TypeError" on
+# the real one. Byte code only keeps the UI backend-agnostic: same behaviour,
+# interpreted/JIT bindings. Request to the UI lead in docs/handoff/app.md.
+option(AKROA_UI_BYTECODE_ONLY "Compile Akroa.Ui to byte code only (backend-agnostic)" ON)
+if(AKROA_UI_BYTECODE_ONLY)
+    set_property(TARGET akroa_ui APPEND PROPERTY QT_QMLCACHEGEN_ARGUMENTS --only-bytecode)
+endif()
+
+qt_add_library(akroa_app STATIC)
+qt_add_qml_module(akroa_app
+    URI Akroa.Backend
+    VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
+    OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml-real/Akroa/Backend"
+    SOURCES
+        src/AppContext.h src/AppContext.cpp
+        src/BookRows.h src/BookRows.cpp
+        src/ConfigMapping.h src/ConfigMapping.cpp
+        src/LibraryScanner.h
+        src/Logging.h src/Logging.cpp
+        src/SettingsStore.h src/SettingsStore.cpp
+        src/SimpleLibraryScanner.h src/SimpleLibraryScanner.cpp
+        backend/AppBackend.h backend/AppBackend.cpp
+        backend/BookDetails.h backend/BookDetails.cpp
+        backend/BookListModel.h backend/BookListModel.cpp
+        backend/Enums.h
+        backend/LibraryBackend.h backend/LibraryBackend.cpp
+        backend/PlaceholderBackends.h backend/PlaceholderBackends.cpp
+        backend/PlayerBackend.h backend/PlayerBackend.cpp
+        backend/RoleListModel.h backend/RoleListModel.cpp
+        backend/SettingBinding.h backend/SettingBinding.cpp
+        backend/SettingsBackend.h backend/SettingsBackend.cpp)
+
+qt_add_resources(akroa_app "akroa_settings_schema"
+    PREFIX /akroa/app
+    BASE settings
+    FILES settings/settings-schema.json)
+
+target_include_directories(akroa_app PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/backend")
+target_link_libraries(akroa_app PUBLIC
+    akroa::core akroa::containers akroa::storage akroa::playback
+    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+target_compile_definitions(akroa_app PUBLIC
+    AKROA_APP_NAME="${AKROA_APP_NAME}"
+    AKROA_APP_ID="${AKROA_APP_ID}"
+    AKROA_ORG_NAME="${AKROA_ORG_NAME}"
+    AKROA_ORG_DOMAIN="${AKROA_ORG_DOMAIN}"
+    AKROA_VERSION="${PROJECT_VERSION}")
+if(TARGET Qt6::Widgets)
+    target_link_libraries(akroa_app PUBLIC Qt6::Widgets)
+    target_compile_definitions(akroa_app PUBLIC AKROA_HAS_WIDGETS=1)
+else()
+    target_compile_definitions(akroa_app PUBLIC AKROA_HAS_WIDGETS=0)
+endif()
+akroa_target_defaults(akroa_app)
+
+qt_add_executable(akroa main.cpp)
+target_link_libraries(akroa PRIVATE
+    akroa_app akroa_appplugin
+    akroa_ui akroa_uiplugin
+    Qt6::Quick)
+set_target_properties(akroa PROPERTIES WIN32_EXECUTABLE ON MACOSX_BUNDLE ON)
+akroa_target_defaults(akroa)
+
+if(AKROA_BUILD_TESTS)
+    add_subdirectory(tests)
+endif()
