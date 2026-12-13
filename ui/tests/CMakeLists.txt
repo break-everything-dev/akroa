@@ -14,7 +14,8 @@ target_link_libraries(tst_ui PRIVATE
 akroa_target_defaults(tst_ui)
 
 add_test(NAME tst_ui COMMAND tst_ui)
+akroa_test_environment(_akroa_ui_test_env)
 set_tests_properties(tst_ui PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
+    ENVIRONMENT "${_akroa_ui_test_env}"
     LABELS ui
     TIMEOUT 300)
