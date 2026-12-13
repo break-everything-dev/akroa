@@ -11,11 +11,11 @@
 # zlib is only built on Windows: Linux always has it and the Android NDK
 # ships it as a stable system library.
 #
-# Vendored libarchive is built with zlib only on Windows and Android:
-# ZIP, RAR v4/v5, tar, tar.gz and 7z with Copy/Deflate/PPMd. 7z with
-# LZMA/LZMA2 (the 7-Zip default), .tar.xz, .tar.zst and .tar.bz2 are not
-# readable there yet (TODO: vendor xz and zstd). On Linux it also uses
-# whatever of liblzma, libzstd and libbz2 the build machine has.
+# Vendored libarchive is built with zlib and xz (liblzma): ZIP, RAR v4/v5,
+# 7z (LZMA/LZMA2/Deflate/PPMd), tar, .tar.gz and .tar.xz. On Windows and
+# Android .tar.zst, .tar.bz2 and zipx with zstd/bzip2 are not readable
+# (TODO: vendor zstd); on Linux libarchive also uses the system's libzstd
+# and libbz2 when the build machine has them.
 
 include_guard(GLOBAL)
 include(FetchContent)
@@ -45,6 +45,8 @@ set(DOGEAR_ZLIB_URL "https://github.com/madler/zlib/releases/download/v1.4/zlib-
 set(DOGEAR_ZLIB_SHA256 "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584")
 set(DOGEAR_TAGLIB_URL "https://github.com/taglib/taglib/releases/download/v2.3.2/taglib-2.3.2.tar.gz")
 set(DOGEAR_TAGLIB_SHA256 "3ca2d8afaa7f1cf7f6ed10e511ebc368bfacd6dcaa3dbfa690b89e502e8963dc")
+set(DOGEAR_XZ_URL "https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz")
+set(DOGEAR_XZ_SHA256 "7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789")
 set(DOGEAR_LIBARCHIVE_URL
     "https://github.com/libarchive/libarchive/releases/download/v3.8.11/libarchive-3.8.11.tar.xz")
 set(DOGEAR_LIBARCHIVE_SHA256 "a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2")
@@ -116,6 +118,31 @@ function(_dogear_provide_taglib)
     message(STATUS "Dogear: TagLib 2.3.2 built from source")
 endfunction()
 
+function(_dogear_provide_xz)
+    set(BUILD_SHARED_LIBS OFF)
+    set(BUILD_TESTING OFF)
+    foreach(feature NLS DOC TOOL_XZ TOOL_XZDEC TOOL_LZMADEC TOOL_LZMAINFO TOOL_SCRIPTS
+                    TOOL_SYMLINKS TOOL_SYMLINKS_LZMA)
+        set(XZ_${feature} OFF)
+    endforeach()
+    FetchContent_Declare(xz
+        URL "${DOGEAR_XZ_URL}" URL_HASH SHA256=${DOGEAR_XZ_SHA256}
+        DOWNLOAD_DIR "${DOGEAR_DEPS_DOWNLOAD_DIR}")
+    FetchContent_MakeAvailable(xz)
+    # libarchive runs FindLibLZMA; point it at this build. Its link checks
+    # cannot see a target that is not built yet, so record their answers.
+    set(LIBLZMA_INCLUDE_DIR "${xz_SOURCE_DIR}/src/liblzma/api" CACHE PATH
+        "liblzma headers (vendored)" FORCE)
+    set(LIBLZMA_LIBRARY liblzma CACHE STRING "liblzma library (vendored target)" FORCE)
+    foreach(check AUTO_DECODER EASY_ENCODER LZMA_PRESET)
+        set(LIBLZMA_HAS_${check} TRUE CACHE INTERNAL "vendored xz provides it")
+    endforeach()
+    if(NOT TARGET LibLZMA::LibLZMA)
+        add_library(LibLZMA::LibLZMA ALIAS liblzma)
+    endif()
+    message(STATUS "Dogear: xz (liblzma) 5.8.5 built from source")
+endfunction()
+
 function(_dogear_provide_libarchive)
     if(NOT DOGEAR_WITH_LIBARCHIVE OR TARGET LibArchive::LibArchive)
         return()
@@ -130,15 +157,19 @@ function(_dogear_provide_libarchive)
         endif()
         return()
     endif()
+    _dogear_provide_xz()
     set(BUILD_SHARED_LIBS OFF)
     foreach(feature TAR CPIO CAT UNZIP TEST INSTALL WERROR COVERAGE CLANG_TIDY
                     OPENSSL MBEDTLS NETTLE MD CNG LIBB2 LZ4 LZO LIBXML2 BSDXML EXPAT
                     WIN32_XMLLITE PCREPOSIX PCRE2POSIX LIBGCC ACL XATTR)
         set(ENABLE_${feature} OFF)
     endforeach()
+    # Regular expressions only serve bsdtar's -s option, which we do not build;
+    # without this, libarchive insists on a POSIX regex library on Windows.
+    set(POSIX_REGEX_LIB NONE CACHE STRING "libarchive: no regex library (unused by Dogear)")
     if(WIN32 OR ANDROID)
         # Nothing trustworthy to find there; see the format list at the top.
-        foreach(feature LZMA ZSTD BZip2 ICONV)
+        foreach(feature ZSTD BZip2 ICONV)
             set(ENABLE_${feature} OFF)
         endforeach()
     endif()
