@@ -284,7 +284,12 @@ jobs:
           for want in multimedia_ffmpegmediaplugin libavcodec.so libavutil.so sqldrivers_qsqlite; do
             grep -q "$want" apk-libs.txt || { echo "::error::$want is missing from the APK"; missing=1; }
           done
-          [ "$missing" = 0 ] || { grep -E '"(qml|plugin|extra)' build/app/android-akroa-deployment-settings.json; exit 1; }
+          [ "$missing" = 0 ] || exit 1
+          # The package name must be AKROA_APP_ID, not Qt's template default.
+          pkg=io.github.break_everything_dev.akroa
+          # (Gradle takes namespace and applicationId from androidPackageName.)
+          grep -qx "androidPackageName=$pkg" build/app/android-build/gradle.properties \
+            || { echo "::error::the APK's package is not $pkg"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
