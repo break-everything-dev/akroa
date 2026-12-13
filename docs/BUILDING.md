@@ -77,7 +77,8 @@ prompt:
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.12.1\msvc2022_64
 cmake --build build
 ctest --test-dir build -LE "network|multimedia"
-mkdir dist && copy build\app\dogear.exe dist\
+mkdir dist && copy build\dogear.exe dist\
+rem qt_standard_project_setup() puts executables in the build root on Windows
 C:\Qt\6.12.1\msvc2022_64\bin\windeployqt --release --qmldir ui\Dogear dist\dogear.exe
 ```
 
