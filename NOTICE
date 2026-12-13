@@ -1,0 +1,32 @@
+Akroa
+Copyright (c) 2026 The Akroa contributors
+
+Akroa's own source code is licensed under the MIT License (see LICENSE).
+
+Binary releases of Akroa also contain the third-party components below,
+each under its own licence. The LGPL components are shipped as separate
+shared libraries, so they can be replaced with compatible versions; their
+complete source code is available from the projects listed.
+
+  Qt 6 (Core, Gui, Qml, Quick, Multimedia, Network, Sql, Widgets and their
+  plugins)                       LGPL-3.0     https://www.qt.io/licensing
+  FFmpeg (inside Qt Multimedia)  LGPL-2.1+    https://ffmpeg.org/legal.html
+  TagLib                         MPL-1.1 (TagLib is dual-licensed
+                                 LGPL-2.1 / MPL-1.1; used under the MPL)
+                                              https://taglib.org
+  libarchive                     BSD-2-Clause https://libarchive.org
+  XZ Utils / liblzma             0BSD         https://tukaani.org/xz
+  zlib                           Zlib         https://zlib.net
+  SQLite (through Qt SQL)        Public domain https://sqlite.org/copyright.html
+
+Fonts and icons bundled in the user interface (details and licence files
+in docs/THIRD-PARTY.md and ui/Akroa/Ui/assets/fonts/):
+
+  Literata ("Akroa Serif")                   OFL-1.1
+  Atkinson Hyperlegible Next ("Akroa Sans")  OFL-1.1
+  Phosphor Icons ("Akroa Icons")             MIT
+
+Akroa does not use any Qt module that is available only under the GPL.
+If one is adopted later (see docs/DECISIONS.md, ADR-013), builds that
+include it are distributed under the GPL-3.0, while Akroa's own source
+code remains MIT.
