@@ -5,23 +5,7 @@
 # LibriVox recognition; the confidence-scored metadata merger. Depends on core
 # and TagLib only. No database, no network, no settings.
 
-# TagLib: an existing target (FetchContent / parent project, ADR-025) wins,
-# then pkg-config (distribution packages), then TagLib's own CMake package.
-if(TARGET TagLib::tag)
-    set(dogear_taglib_target TagLib::tag)
-else()
-    find_package(PkgConfig QUIET)
-    if(PkgConfig_FOUND)
-        pkg_check_modules(TAGLIB IMPORTED_TARGET GLOBAL taglib>=1.13)
-    endif()
-    if(TARGET PkgConfig::TAGLIB)
-        set(dogear_taglib_target PkgConfig::TAGLIB)
-    else()
-        find_package(TagLib 1.13 REQUIRED)
-        set_target_properties(TagLib::tag PROPERTIES IMPORTED_GLOBAL TRUE)
-        set(dogear_taglib_target TagLib::tag)
-    endif()
-endif()
+# TagLib::tag comes from cmake/DogearDependencies.cmake (system or pinned 2.x).
 
 dogear_add_module(metadata
     PUBLIC_HEADERS
@@ -57,7 +41,7 @@ dogear_add_module(metadata
     PUBLIC_LIBRARIES
         dogear::core
     PRIVATE_LIBRARIES
-        ${dogear_taglib_target})
+        TagLib::tag)
 
 dogear_add_test(tst_metadata_tagreader SOURCES tests/tst_tagreader.cpp LIBRARIES dogear::metadata)
 dogear_add_test(tst_metadata_sidecars SOURCES tests/tst_sidecars.cpp LIBRARIES dogear::metadata)
