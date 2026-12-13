@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<files>
+  <file name="prideandprejudice_01_austen_64kb.mp3" source="original">
+    <mtime>946782245</mtime>
+    <size>4321024</size>
+    <md5>aa791eaa37adbe9d5ba8178e3ba10550</md5>
+    <crc32>fabe5401</crc32>
+    <sha1>b6322f3cab1eb484363d2cce0a2fa1fc1790a2c4</sha1>
+    <format>64Kbps MP3</format>
+    <length>540.12</length>
+    <height>0</height>
+    <width>0</width>
+    <title>01 - Chapter 01</title>
+    <creator>Jane Austen</creator>
+    <album>Pride and Prejudice (version 9)</album>
+    <track>1</track>
+    <artist>Jane Austen</artist>
+    <genre>speech</genre>
+  </file>
+  <file name="prideandprejudice_02_austen_64kb.mp3" source="original">
+    <mtime>946782245</mtime>
+    <size>3988480</size>
+    <md5>8b5efc580fbbb18725b0188b0d9b6335</md5>
+    <crc32>a9240f85</crc32>
+    <sha1>81f8d508c3b1bc9464e2d510875aef965f845708</sha1>
+    <format>64Kbps MP3</format>
+    <length>498.50</length>
+    <height>0</height>
+    <width>0</width>
+    <title>02 - Chapter 02</title>
+    <creator>Jane Austen</creator>
+    <album>Pride and Prejudice (version 9)</album>
+    <track>2</track>
+    <artist>Jane Austen</artist>
+    <genre>speech</genre>
+  </file>
+  <file name="prideandprejudice_03_austen_64kb.mp3" source="original">
+    <mtime>946782245</mtime>
+    <size>4888064</size>
+    <md5>10243485378f9cee50854db09eed03e0</md5>
+    <crc32>2e82c4c6</crc32>
+    <sha1>3a7dd615f5313af7f279dd3dae4b5a6304abf978</sha1>
+    <format>64Kbps MP3</format>
+    <length>611.00</length>
+    <height>0</height>
+    <width>0</width>
+    <title>03 - Chapter 03</title>
+    <creator>Jane Austen</creator>
+    <album>Pride and Prejudice (version 9)</album>
+    <track>3</track>
+    <artist>Jane Austen</artist>
+    <genre>speech</genre>
+  </file>
+  <file name="prideandprejudice_04_austen_64kb.mp3" source="original">
+    <mtime>946782245</mtime>
+    <size>4606080</size>
+    <md5>4e5e46c5c0965db6f0515ba07bc6d358</md5>
+    <crc32>0e10b88d</crc32>
+    <sha1>94d75318cfe512c310450c9dcaac0b42e0fb9b00</sha1>
+    <format>64Kbps MP3</format>
+    <length>575.75</length>
+    <height>0</height>
+    <width>0</width>
+    <title>04 - Chapter 04</title>
+    <creator>Jane Austen</creator>
+    <album>Pride and Prejudice (version 9)</album>
+    <track>4</track>
+    <artist>Jane Austen</artist>
+    <genre>speech</genre>
+  </file>
+  <file name="prideandprejudice_05_austen_64kb.mp3" source="original">
+    <mtime>946782245</mtime>
+    <size>4053120</size>
+    <md5>4f74a18b73c3942a628ea0a44e618567</md5>
+    <crc32>89b673ce</crc32>
+    <sha1>821d9e0826fc129abda8a4658d38ca5baabbdc6d</sha1>
+    <format>64Kbps MP3</format>
+    <length>506.63</length>
+    <height>0</height>
+    <width>0</width>
+    <title>05 - Chapter 05</title>
+    <creator>Jane Austen</creator>
+    <album>Pride and Prejudice (version 9)</album>
+    <track>5</track>
+    <artist>Jane Austen</artist>
+    <genre>speech</genre>
+  </file>
+  <file name="prideandprejudice_01_austen.ogg" source="derivative">
+    <original>prideandprejudice_01_austen_64kb.mp3</original>
+    <mtime>946782245</mtime>
+    <size>2160512</size>
+    <md5>0a707c506c3c5bd0dcb6851a5efe9fab</md5>
+    <crc32>147eeccf</crc32>
+    <sha1>4ad60e14d81967078f7581ba60712e0134dda38e</sha1>
+    <format>Ogg Vorbis</format>
+    <length>540.12</length>
+    <height>0</height>
+    <width>0</width>
+  </file>
+  <file name="prideandprejudice_02_austen.ogg" source="derivative">
+    <original>prideandprejudice_02_austen_64kb.mp3</original>
+    <mtime>946782245</mtime>
+    <size>1994240</size>
+    <md5>a21bc5f8bab40d5ccd0350920dc44e5f</md5>
+    <crc32>63e03e3f</crc32>
+    <sha1>bbdc6f0f85d491e03bda9cd9e58c19ed5a7cb02c</sha1>
+    <format>Ogg Vorbis</format>
+    <length>498.50</length>
+    <height>0</height>
+    <width>0</width>
+  </file>
+  <file name="example_pride_prejudice_0000_librivox_64kb.m3u" source="derivative">
+    <original>prideandprejudice_01_austen_64kb.mp3</original>
+    <mtime>946782245</mtime>
+    <size>412</size>
+    <md5>f192ed354d61dc307dd683ea6459c22c</md5>
+    <crc32>9a4970b6</crc32>
+    <sha1>4e720db6cf826f6226dabcc6fedbcb9cf0a445b1</sha1>
+    <format>64Kbps M3U</format>
+  </file>
+  <file name="Pride_Prejudice_0000.jpg" source="original">
+    <mtime>946782245</mtime>
+    <size>48213</size>
+    <md5>1c23dcc23359e86808b10c15a1207a66</md5>
+    <crc32>e319a256</crc32>
+    <sha1>0b900f59c96db1385a8e5232f83921211fdcaf17</sha1>
+    <format>JPEG</format>
+  </file>
+  <file name="__ia_thumb.jpg" source="original">
+    <mtime>946782245</mtime>
+    <size>6104</size>
+    <md5>7a7a8e262f27278fabc61680c2cd8bee</md5>
+    <crc32>6bedadf7</crc32>
+    <sha1>e834ca711a395115628d2e65940253495edd34aa</sha1>
+    <format>Item Tile</format>
+  </file>
+  <file name="example_pride_prejudice_0000_librivox_meta.xml" source="original">
+    <mtime>946782245</mtime>
+    <size>1432</size>
+    <md5>ea6c8be3fe47a0d4bf36885f085f95c9</md5>
+    <crc32>f8390e3a</crc32>
+    <sha1>0054eba50eab5ec39dd829ad0e258b66b52c5037</sha1>
+    <format>Metadata</format>
+  </file>
+  <file name="example_pride_prejudice_0000_librivox_archive.torrent" source="metadata">
+    <mtime>946782245</mtime>
+    <size>3310</size>
+    <md5>cd509b12994285f2cab96e9bbcc5aee9</md5>
+    <crc32>26b03669</crc32>
+    <sha1>275d49c8b1469010cb2b0fe4be7335ec7d837b8a</sha1>
+    <format>Archive BitTorrent</format>
+  </file>
+  <file name="example_pride_prejudice_0000_librivox_files.xml" source="original">
+    <format>Metadata</format>
+    <md5>2307306fd16fd55c9355a08c51716f7d</md5>
+  </file>
+</files>

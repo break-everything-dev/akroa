@@ -1,0 +1,23 @@
+{
+  "tags": ["classic", "regency"],
+  "chapters": [
+    { "id": 0, "start": 0, "end": 612.48, "title": "Chapter 1" },
+    { "id": 1, "start": 612.48, "end": 1250, "title": "Chapter 2" },
+    { "id": 2, "start": 1250, "end": 1903.127, "title": "Chapter 3" }
+  ],
+  "title": "Pride and Prejudice",
+  "subtitle": "A Novel",
+  "authors": ["Jane Austen"],
+  "narrators": ["Example Reader", "Sample Voice"],
+  "series": ["Austen Novels #2"],
+  "genres": ["Classics", "Romance"],
+  "publishedYear": "1813",
+  "publishedDate": null,
+  "publisher": "Example Audio (synthetic)",
+  "description": "A synthetic description written for this fixture. Elizabeth Bennet and Mr. Darcy misjudge each other, and both have to change their minds.",
+  "isbn": "9780000000002",
+  "asin": null,
+  "language": "English",
+  "explicit": false,
+  "abridged": false
+}
