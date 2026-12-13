@@ -3,6 +3,8 @@
 
 #include "SettingsStore.h"
 
+#include <QLocale>
+
 #include <limits>
 
 using namespace Qt::StringLiterals;
@@ -54,6 +56,40 @@ playback::PlaybackConfig playbackConfigFrom(const SettingsStore &s)
         c.undoOfferPlayedMs = Never;
     }
     return c;
+}
+
+qint64 downloadBudgetBytes(const SettingsStore &s)
+{
+    constexpr qint64 BytesPerGigabyte = 1'000'000'000;
+    return s.value(u"downloads/storageBudgetGb"_s).toLongLong() * BytesPerGigabyte;
+}
+
+int downloadConcurrency(const SettingsStore &s)
+{
+    return s.value(u"downloads/simultaneous"_s).toInt();
+}
+
+bool downloadsAllowedNow(const SettingsStore &s)
+{
+    // The platform module will report metered connections (Android); until
+    // then every connection is unmetered and wifiOnly has nothing to stop.
+    return !s.value(u"privacy/offlineMode"_s).toBool();
+}
+
+catalog::LinkResolverConfig linkResolverConfigFrom(const SettingsStore &s)
+{
+    catalog::LinkResolverConfig c;
+    c.thirdPartyLookupsAllowed = s.value(u"privacy/onlineLookups"_s).toString() == "on"_L1
+        && !s.value(u"privacy/offlineMode"_s).toBool();
+    const QString language = QLocale().name().section(u'_', 0, 0);
+    c.languages = language.isEmpty() || language == "en"_L1 ? QStringList{u"en"_s}
+                                                            : QStringList{language, u"en"_s};
+    return c;
+}
+
+bool affectsCatalog(const QString &key)
+{
+    return key.startsWith("downloads/"_L1) || key.startsWith("privacy/"_L1);
 }
 
 bool affectsPlayback(const QString &key)

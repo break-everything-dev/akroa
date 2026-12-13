@@ -3,6 +3,8 @@
 
 #include "BookRows.h"
 
+#include <akroa/catalog/HttpClient.h>
+
 #include <akroa/core/Result.h>
 #include <akroa/core/ports/Clock.h>
 
@@ -29,6 +31,15 @@ class LibraryRootRepository;
 class ProgressRepository;
 class ProvenanceRepository;
 } // namespace storage
+namespace library {
+class CoverStore;
+} // namespace library
+namespace catalog {
+class DownloadManager;
+class LibriVoxProvider;
+class LinkResolver;
+struct LibriVoxConfig;
+} // namespace catalog
 namespace playback {
 class PlayerController;
 class ProgressTracker;
@@ -68,6 +79,10 @@ public:
         std::unique_ptr<QSettings> settings;
         /// Load the last played book, paused, as the app starts (LR-RES-4).
         bool restoreLastBook = true;
+        /// All catalogue traffic. Null: the real network client. Tests pass a fake.
+        std::unique_ptr<catalog::HttpClient> http;
+        /// LibriVox request spacing; tests set it to 0. Negative: module default.
+        qint64 libriVoxRequestIntervalMs = -1;
     };
 
     /// `Io` when the data directory cannot be created; database errors as
@@ -91,6 +106,13 @@ public:
     [[nodiscard]] playback::PlayerController &player() { return *m_player; }
     [[nodiscard]] playback::ProgressTracker &tracker() { return *m_tracker; }
     [[nodiscard]] LibraryScanner &scanner() { return *m_scanner; }
+    [[nodiscard]] library::CoverStore &covers() { return *m_covers; }
+    [[nodiscard]] catalog::LibriVoxProvider &libriVox() { return *m_libriVox; }
+    [[nodiscard]] catalog::LinkResolver &links() { return *m_links; }
+    [[nodiscard]] catalog::DownloadManager &downloadManager() { return *m_downloadManager; }
+    /// The managed library root that holds finished downloads (ADR-011).
+    [[nodiscard]] LibraryRootId downloadsRoot() const { return m_downloadsRoot; }
+    [[nodiscard]] QString downloadsDirectory() const;
 
     [[nodiscard]] AppBackend *appBackend() const { return m_appBackend.get(); }
     [[nodiscard]] SettingsBackend *settingsBackend() const { return m_settingsBackend.get(); }
@@ -124,6 +146,8 @@ private:
     void createBackends();
     void wire();
     void applySettings(const QString &key);
+    void createCatalog(Options &options);
+    void ensureDownloadsRoot();
 
     QString m_dataDirectory;
     QString m_startupNotice;
@@ -146,7 +170,13 @@ private:
     std::unique_ptr<playback::QtMultimediaEngine> m_engine;
     std::unique_ptr<playback::ProgressTracker> m_tracker;
     std::unique_ptr<playback::PlayerController> m_player;
+    LibraryRootId m_downloadsRoot;
+    std::unique_ptr<library::CoverStore> m_covers;
     std::unique_ptr<LibraryScanner> m_scanner;
+    std::unique_ptr<catalog::HttpClient> m_http;
+    std::unique_ptr<catalog::LibriVoxProvider> m_libriVox;
+    std::unique_ptr<catalog::LinkResolver> m_links;
+    std::unique_ptr<catalog::DownloadManager> m_downloadManager;
     std::unique_ptr<AppBackend> m_appBackend;
     std::unique_ptr<SettingsBackend> m_settingsBackend;
     std::unique_ptr<LibraryBackend> m_libraryBackend;

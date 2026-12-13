@@ -45,13 +45,13 @@ class BookDetails : public QObject
     Q_PROPERTY(QVariant genres MEMBER m_genres NOTIFY detailsChanged)
     Q_PROPERTY(QVariant topics MEMBER m_topics NOTIFY detailsChanged)
     Q_PROPERTY(QString ageGroup MEMBER m_ageGroup NOTIFY detailsChanged)
-    Q_PROPERTY(akroa::app::RoleListModel *tags READ tags CONSTANT)
-    Q_PROPERTY(akroa::app::RoleListModel *authorsModel READ authorsModel CONSTANT)
-    Q_PROPERTY(akroa::app::RoleListModel *narratorsModel READ narratorsModel CONSTANT)
+    Q_PROPERTY(QVariant tags READ tagsVariant CONSTANT)
+    Q_PROPERTY(QVariant authorsModel READ authorsModelVariant CONSTANT)
+    Q_PROPERTY(QVariant narratorsModel READ narratorsModelVariant CONSTANT)
     Q_PROPERTY(int seriesId MEMBER m_seriesId NOTIFY detailsChanged)
-    Q_PROPERTY(akroa::app::RoleListModel *chapters READ chapters CONSTANT)
-    Q_PROPERTY(akroa::app::RoleListModel *bookmarks READ bookmarks CONSTANT)
-    Q_PROPERTY(akroa::app::RoleListModel *links READ links CONSTANT)
+    Q_PROPERTY(QVariant chapters READ chaptersVariant CONSTANT)
+    Q_PROPERTY(QVariant bookmarks READ bookmarksVariant CONSTANT)
+    Q_PROPERTY(QVariant links READ linksVariant CONSTANT)
     Q_PROPERTY(QVariant fieldSources MEMBER m_fieldSources NOTIFY detailsChanged)
     Q_PROPERTY(int timesFinished MEMBER m_timesFinished NOTIFY detailsChanged)
     Q_PROPERTY(QVariant startedAt MEMBER m_startedAt NOTIFY detailsChanged)
@@ -67,11 +67,29 @@ public:
     [[nodiscard]] int bookId() const { return m_bookId; }
     void setBookId(int bookId);
     [[nodiscard]] RoleListModel *tags() const { return m_tags; }
+    [[nodiscard]] QVariant tagsVariant() const { return QVariant::fromValue<QObject *>(tags()); }
     [[nodiscard]] RoleListModel *authorsModel() const { return m_authorsModel; }
+    [[nodiscard]] QVariant authorsModelVariant() const
+    {
+        return QVariant::fromValue<QObject *>(authorsModel());
+    }
     [[nodiscard]] RoleListModel *narratorsModel() const { return m_narratorsModel; }
+    [[nodiscard]] QVariant narratorsModelVariant() const
+    {
+        return QVariant::fromValue<QObject *>(narratorsModel());
+    }
     [[nodiscard]] RoleListModel *chapters() const { return m_chapters; }
+    [[nodiscard]] QVariant chaptersVariant() const
+    {
+        return QVariant::fromValue<QObject *>(chapters());
+    }
     [[nodiscard]] RoleListModel *bookmarks() const { return m_bookmarks; }
+    [[nodiscard]] QVariant bookmarksVariant() const
+    {
+        return QVariant::fromValue<QObject *>(bookmarks());
+    }
     [[nodiscard]] RoleListModel *links() const { return m_links; }
+    [[nodiscard]] QVariant linksVariant() const { return QVariant::fromValue<QObject *>(links()); }
 
     /// Reads everything now (normally on the next event-loop turn).
     void refresh();

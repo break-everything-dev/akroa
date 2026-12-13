@@ -34,11 +34,11 @@ class LibraryBackend : public QObject
     Q_PROPERTY(double scanProgress READ scanProgress NOTIFY scanChanged)
     Q_PROPERTY(QString scanStatusText READ scanStatusText NOTIFY scanChanged)
     Q_PROPERTY(bool missingPromptPending READ missingPromptPending NOTIFY missingPromptChanged)
-    Q_PROPERTY(akroa::app::RoleListModel *roots READ roots CONSTANT)
-    Q_PROPERTY(akroa::app::RoleListModel *continueListening READ continueListening CONSTANT)
-    Q_PROPERTY(akroa::app::RoleListModel *recentlyAdded READ recentlyAdded CONSTANT)
-    Q_PROPERTY(akroa::app::RoleListModel *recentlyFinished READ recentlyFinished CONSTANT)
-    Q_PROPERTY(akroa::app::RoleListModel *missingBooks READ missingBooks CONSTANT)
+    Q_PROPERTY(QVariant roots READ rootsVariant CONSTANT)
+    Q_PROPERTY(QVariant continueListening READ continueListeningVariant CONSTANT)
+    Q_PROPERTY(QVariant recentlyAdded READ recentlyAddedVariant CONSTANT)
+    Q_PROPERTY(QVariant recentlyFinished READ recentlyFinishedVariant CONSTANT)
+    Q_PROPERTY(QVariant missingBooks READ missingBooksVariant CONSTANT)
 
 public:
     explicit LibraryBackend(AppContext &context, QObject *parent = nullptr);
@@ -51,10 +51,27 @@ public:
     [[nodiscard]] QString scanStatusText() const { return m_scanStatusText; }
     [[nodiscard]] bool missingPromptPending() const { return m_missingPromptPending; }
     [[nodiscard]] RoleListModel *roots() const { return m_roots; }
+    [[nodiscard]] QVariant rootsVariant() const { return QVariant::fromValue<QObject *>(roots()); }
     [[nodiscard]] RoleListModel *continueListening() const { return m_continue; }
+    [[nodiscard]] QVariant continueListeningVariant() const
+    {
+        return QVariant::fromValue<QObject *>(continueListening());
+    }
     [[nodiscard]] RoleListModel *recentlyAdded() const { return m_recentlyAdded; }
+    [[nodiscard]] QVariant recentlyAddedVariant() const
+    {
+        return QVariant::fromValue<QObject *>(recentlyAdded());
+    }
     [[nodiscard]] RoleListModel *recentlyFinished() const { return m_recentlyFinished; }
+    [[nodiscard]] QVariant recentlyFinishedVariant() const
+    {
+        return QVariant::fromValue<QObject *>(recentlyFinished());
+    }
     [[nodiscard]] RoleListModel *missingBooks() const { return m_missing; }
+    [[nodiscard]] QVariant missingBooksVariant() const
+    {
+        return QVariant::fromValue<QObject *>(missingBooks());
+    }
 
     Q_INVOKABLE void addRoot(const QUrl &location);
     Q_INVOKABLE void removeRoot(int rootId);

@@ -9,6 +9,7 @@
 
 #include <akroa/core/Metadata.h>
 #include <akroa/core/Text.h>
+#include <akroa/library/CoverStore.h>
 #include <akroa/playback/PlayerController.h>
 #include <akroa/playback/ProgressTracker.h>
 #include <akroa/storage/BookRepository.h>
@@ -16,11 +17,7 @@
 #include <akroa/storage/ProgressRepository.h>
 #include <akroa/storage/ProvenanceRepository.h>
 
-#include <QCryptographicHash>
 #include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QImage>
 #include <QJSEngine>
 
 using namespace Qt::StringLiterals;
@@ -32,8 +29,6 @@ namespace {
 constexpr int ContinueLimit = 30;
 constexpr int RecentlyAddedLimit = 12;
 constexpr int RecentlyFinishedLimit = 30;
-constexpr qint64 MaxCoverBytes = 20 * 1024 * 1024;
-constexpr int CoverHashChars = 12;
 constexpr double UserConfidence = 1.0;
 namespace Notice = qmlenums::NoticeKind;
 
@@ -101,6 +96,12 @@ LibraryBackend::LibraryBackend(AppContext &context, QObject *parent)
     });
     connect(&scanner, &LibraryScanner::progressed, this, &LibraryBackend::onScanProgress);
     connect(&scanner, &LibraryScanner::finished, this, &LibraryBackend::onScanFinished);
+    connect(&scanner, &LibraryScanner::missingBooksFound, this, [this](const QList<BookId> &ids) {
+        if (ids.isEmpty())
+            return;
+        refresh();
+        setMissingPrompt(true);
+    });
     refresh();
 }
 
@@ -224,8 +225,6 @@ void LibraryBackend::onScanFinished(const ScanSummary &summary)
                   plural(summary.added, tr("Found 1 new book."), tr("Found %1 new books.")));
     else
         app->post(Notice::Success, tr("Your library is up to date."));
-    if (summary.newlyMissing > 0)
-        setMissingPrompt(true);
 }
 
 void LibraryBackend::setMissingPrompt(bool pending)
@@ -358,49 +357,25 @@ void LibraryBackend::removeBook(int bookId, bool deleteHistory)
 
 void LibraryBackend::setCover(int bookId, const QUrl &imageUrl)
 {
-    const BookId id(bookId);
-    QFile file(imageUrl.toLocalFile());
-    QByteArray bytes;
-    if (imageUrl.isLocalFile() && file.open(QIODevice::ReadOnly) && file.size() <= MaxCoverBytes)
-        bytes = file.readAll();
-    auto record = m_context.books().load(id);
-    if (bytes.isEmpty() || QImage::fromData(bytes).isNull() || !record) {
+    if (auto stored = m_context.covers().setUserCover(BookId(bookId), imageUrl); !stored) {
+        qCInfo(lcApp) << "A cover was refused:" << stored.error().code;
         m_context.appBackend()->post(Notice::Error, tr("This picture cannot be used as a cover."));
         return;
     }
-    const QString hash = QString::fromLatin1(
-        QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex().left(CoverHashChars));
-    const QString suffix = QFileInfo(file.fileName()).suffix().toLower();
-    const QString key =
-        u"user-%1-%2.%3"_s.arg(bookId).arg(hash, suffix.isEmpty() ? u"img"_s : suffix);
-    const QDir covers(m_context.coversDirectory());
-    QFile out(covers.filePath(key));
-    if (!QDir().mkpath(covers.path()) || !out.open(QIODevice::WriteOnly) || out.write(bytes) < 0) {
-        m_context.appBackend()->post(Notice::Error, tr("The cover could not be saved."));
-        return;
-    }
-    out.close();
-    storage::BookRecord r = std::move(record).value();
-    r.book.cover = CoverRef{CoverSource::User, key};
-    r.provenance = {FieldProvenance{field::Cover, MetadataSource::User, UserConfidence, true}};
-    if (auto saved = m_context.books().save(r); !saved)
-        qCWarning(lcApp) << "Saving the cover failed:" << saved.error();
     changed();
 }
 
 void LibraryBackend::resetCover(int bookId)
 {
     const BookId id(bookId);
-    auto record = m_context.books().load(id);
-    if (!record)
+    if (auto reset = m_context.covers().resetToAutomatic(id); !reset) {
+        qCWarning(lcApp) << "Resetting the cover failed:" << reset.error();
         return;
-    storage::BookRecord r = std::move(record).value();
-    r.book.cover = CoverRef{};
-    r.provenance.clear();
-    if (auto saved = m_context.books().save(r); !saved)
-        qCWarning(lcApp) << "Resetting the cover failed:" << saved.error();
-    (void)m_context.provenance().release(id, field::Cover);
+    }
     changed();
+    // The automatic cover comes from the book's files: re-read them.
+    if (const auto book = m_context.books().find(id); book && book.value().libraryRootId.isValid())
+        m_context.scanner().start({book.value().libraryRootId}, true);
 }
 
 void LibraryBackend::updateBook(int bookId, const QVariantMap &changes)

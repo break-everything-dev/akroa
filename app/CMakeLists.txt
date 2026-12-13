@@ -23,23 +23,16 @@ if(NOT TARGET LibArchive::LibArchive)
     find_package(LibArchive 3.3 QUIET)
 endif()
 
-foreach(module core containers storage playback)
+foreach(module core containers storage metadata playback catalog library)
     if(NOT TARGET akroa::${module})
         message(FATAL_ERROR "app needs the '${module}' module (add it to AKROA_MODULES)")
     endif()
 endforeach()
-if(NOT TARGET akroa_ui)
-    message(FATAL_ERROR "app needs the 'ui' directory (add it to AKROA_MODULES)")
-endif()
-
-# Akroa.Ui is compiled against the mock backend's types. qmlcachegen's
-# ahead-of-time C++ then expects the mock's concrete types (e.g. a ListModel
-# where the real backend has a QAbstractListModel) and throws "TypeError" on
-# the real one. Byte code only keeps the UI backend-agnostic: same behaviour,
-# interpreted/JIT bindings. Request to the UI lead in docs/handoff/app.md.
-option(AKROA_UI_BYTECODE_ONLY "Compile Akroa.Ui to byte code only (backend-agnostic)" ON)
-if(AKROA_UI_BYTECODE_ONLY)
-    set_property(TARGET akroa_ui APPEND PROPERTY QT_QMLCACHEGEN_ARGUMENTS --only-bytecode)
+set(AKROA_APP_HAS_UI OFF)
+if(TARGET akroa_ui)
+    set(AKROA_APP_HAS_UI ON)
+else()
+    message(STATUS "app: 'ui' not configured; building the backend library and its C++ tests only")
 endif()
 
 qt_add_library(akroa_app STATIC)
@@ -51,14 +44,18 @@ qt_add_qml_module(akroa_app
     SOURCES
         src/AppContext.h src/AppContext.cpp
         src/BookRows.h src/BookRows.cpp
+        src/CatalogBooks.h src/CatalogBooks.cpp
         src/ConfigMapping.h src/ConfigMapping.cpp
         src/LibraryScanner.h
         src/Logging.h src/Logging.cpp
         src/SettingsStore.h src/SettingsStore.cpp
-        src/SimpleLibraryScanner.h src/SimpleLibraryScanner.cpp
+        src/ModuleLibraryScanner.h src/ModuleLibraryScanner.cpp
         backend/AppBackend.h backend/AppBackend.cpp
         backend/BookDetails.h backend/BookDetails.cpp
         backend/BookListModel.h backend/BookListModel.cpp
+        backend/CatalogBackend.h backend/CatalogBackend.cpp
+        backend/CatalogModels.h backend/CatalogModels.cpp
+        backend/DownloadsBackend.h backend/DownloadsBackend.cpp
         backend/Enums.h
         backend/LibraryBackend.h backend/LibraryBackend.cpp
         backend/PlaceholderBackends.h backend/PlaceholderBackends.cpp
@@ -76,7 +73,8 @@ target_include_directories(akroa_app PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/backend")
 target_link_libraries(akroa_app PUBLIC
-    akroa::core akroa::containers akroa::storage akroa::playback
+    akroa::core akroa::containers akroa::storage akroa::playback akroa::library
+    akroa::catalog
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 target_compile_definitions(akroa_app PUBLIC
     AKROA_APP_NAME="${AKROA_APP_NAME}"
@@ -92,6 +90,7 @@ else()
 endif()
 akroa_target_defaults(akroa_app)
 
+if(AKROA_APP_HAS_UI)
 qt_add_executable(akroa main.cpp)
 target_link_libraries(akroa PRIVATE
     akroa_app akroa_appplugin
@@ -99,6 +98,7 @@ target_link_libraries(akroa PRIVATE
     Qt6::Quick)
 set_target_properties(akroa PROPERTIES WIN32_EXECUTABLE ON MACOSX_BUNDLE ON)
 akroa_target_defaults(akroa)
+endif()
 
 if(AKROA_BUILD_TESTS)
     add_subdirectory(tests)

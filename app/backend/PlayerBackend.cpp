@@ -3,6 +3,8 @@
 
 #include "AppBackend.h"
 #include "AppContext.h"
+#include "CatalogBackend.h"
+#include "CatalogBooks.h"
 #include "Logging.h"
 #include "SettingsStore.h"
 
@@ -21,24 +23,6 @@ namespace akroa::app {
 namespace {
 
 constexpr qint64 MsPerMinute = 60'000;
-/// Interim (until the library module reads real durations at scan time):
-/// tracks of unknown length get a size-based estimate when a book is
-/// loaded, because BookTimeline gives zero-length tracks no time at all and
-/// would map 0:00 to the end of the book. The decoder's value replaces the
-/// estimate as soon as a track opens, and only that value is stored.
-constexpr qint64 ProvisionalBitsPerSecond = 32'000;
-constexpr qint64 MinProvisionalMs = 1'000;
-
-QList<Track> withProvisionalDurations(QList<Track> tracks)
-{
-    for (Track &t : tracks) {
-        if (t.durationMs <= 0)
-            t.durationMs =
-                std::max(MinProvisionalMs,
-                         std::max<qint64>(0, t.sizeBytes) * 8 * 1000 / ProvisionalBitsPerSecond);
-    }
-    return tracks;
-}
 namespace Notice = qmlenums::NoticeKind;
 
 } // namespace
@@ -273,8 +257,7 @@ Result<void> PlayerBackend::loadBook(BookId id)
         return record.error();
     const storage::BookRecord &r = record.value();
     m_filesMissing = r.book.availability == Availability::Missing;
-    if (auto loaded = m_controller.load(r.book, withProvisionalDurations(r.tracks), r.chapters);
-        !loaded) {
+    if (auto loaded = m_controller.load(r.book, r.tracks, r.chapters); !loaded) {
         onError(loaded.error());
         return loaded;
     }
@@ -423,9 +406,37 @@ void PlayerBackend::playBook(int bookId)
     play();
 }
 
-void PlayerBackend::playCatalogBook(const QString &, const QString &, int)
+void PlayerBackend::playCatalogBook(const QString &providerId, const QString &bookKey,
+                                    int sectionIndex)
 {
-    postNotice(tr("Streaming from a catalogue is not available yet."));
+    // Streaming is a Stream record like any other book (OB-22): the same
+    // progress, bookmarks and history, and it continues when downloaded.
+    auto start = [this, sectionIndex](BookId id) {
+        if (!m_controller.hasBook() || m_controller.book().id != id) {
+            if (auto loaded = loadBook(id); !loaded) {
+                postNotice(tr("This book could not be opened."));
+                return;
+            }
+        }
+        if (sectionIndex > 0)
+            m_controller.goToChapter(sectionIndex);
+        play();
+    };
+    if (const auto known = catalogBookRecord(m_context, providerId, bookKey)) {
+        start(*known);
+        return;
+    }
+    m_context.catalogBackend()->fetchBook(
+        providerId, bookKey, this, [this, start](const Result<catalog::CatalogBook> &book) {
+            const Result<BookId> id =
+                book ? ensureStreamBook(m_context, book.value()) : Result<BookId>(book.error());
+            if (!id) {
+                qCInfo(lcApp) << "Streaming failed:" << id.error().code;
+                postNotice(tr("This book could not be streamed right now."));
+                return;
+            }
+            start(id.value());
+        });
 }
 
 void PlayerBackend::play()

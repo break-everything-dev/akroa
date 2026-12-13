@@ -14,9 +14,18 @@ akroa_add_test(tst_app_backend
 set_property(TEST tst_app_backend APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=gstreamer")
 set_tests_properties(tst_app_backend PROPERTIES TIMEOUT 300)
 
+if(AKROA_APP_HAS_UI)
 akroa_add_test(tst_app_qml
     SOURCES tst_qml.cpp
     LIBRARIES akroa_app akroa_appplugin akroa_ui akroa_uiplugin Qt6::Quick
     LABELS ui)
 set_property(TEST tst_app_qml APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=gstreamer")
 set_tests_properties(tst_app_qml PROPERTIES TIMEOUT 300)
+endif()
+
+akroa_add_test(tst_app_catalog
+    SOURCES tst_catalog.cpp
+    LIBRARIES akroa_app
+    LABELS multimedia)
+set_property(TEST tst_app_catalog APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=gstreamer")
+set_tests_properties(tst_app_catalog PROPERTIES TIMEOUT 300)
