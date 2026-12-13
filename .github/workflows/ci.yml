@@ -137,15 +137,6 @@ jobs:
         with:
           arch: x64
 
-      - name: Qt online repository layout (diagnostic)
-        shell: bash
-        continue-on-error: true
-        run: |
-          base=https://download.qt.io/online/qtsdkrepository
-          list() { echo "== $1"; curl -sfL "$base/$1/" | grep -oE 'href="[^"?/]+/"' | sed 's/href=//' | grep -E "${2:-.}" | tr '\n' ' '; echo; }
-          list "" ; list windows_x86/desktop qt6_61 ; list windows_x86/desktop/qt6_6121
-          list windows_x64/desktop qt6_61 ; list all_os/android qt6_61 ; list linux_x64/android qt6_61
-
       - uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
@@ -154,8 +145,9 @@ jobs:
           arch: win64_msvc2022_64
           modules: qtmultimedia
           cache: true
-          # aqtinstall 3.3.0 (the latest release) cannot find Qt 6.12 for Windows.
-          aqtsource: git+https://github.com/miurahr/aqtinstall.git
+          # aqtinstall 3.3.0 (the latest release) cannot find Qt 6.12 for Windows
+          # or Android; a pinned commit of its main branch can.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
       - uses: actions/cache@v4
         with:
@@ -193,6 +185,7 @@ jobs:
     timeout-minutes: 40
     env:
       ANDROID_NDK_VERSION: '30.0.16248370'   # the NDK Qt 6.12 is built with (ADR-023)
+      ANDROID_PLATFORM: '37.0'               # compile SDK = targetSdk 37; sdkmanager has no plain "37"
     steps:
       - uses: actions/checkout@v4
 
@@ -207,29 +200,9 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$sdkmanager" --licenses > /dev/null || true
-          "$sdkmanager" --list > sdk-list.txt 2>/dev/null || true
-          echo "Platforms and NDKs on offer:"
-          grep -oE '(platforms;android-[0-9.]+|ndk;[0-9.]+)' sdk-list.txt | sort -uV | tail -12 | tr '\n' ' '; echo
-          # targetSdk 37 (ADR-023) needs that platform; fall back to 36 with a warning.
-          platform=$(grep -oE 'platforms;android-37(\.[0-9]+)?' sdk-list.txt | sort -uV | tail -n 1 || true)
-          if [ -n "$platform" ]; then
-            echo "DOGEAR_ANDROID_TARGET_SDK=37" >> "$GITHUB_ENV"
-          else
-            platform="platforms;android-36"
-            echo "::warning::Android API 37 platform not available; targeting 36"
-            echo "DOGEAR_ANDROID_TARGET_SDK=36" >> "$GITHUB_ENV"
-          fi
-          # The NDK Qt was built with, else the newest r30, else the image's newest.
-          ndk="ndk;$ANDROID_NDK_VERSION"
-          grep -qF "$ndk" sdk-list.txt || ndk=$(grep -oE 'ndk;30\.[0-9.]+' sdk-list.txt | sort -uV | tail -n 1 || true)
-          "$sdkmanager" --install "$platform" ${ndk:+"$ndk"} > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
-          if [ -n "$ndk" ]; then
-            echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/${ndk#ndk;}" >> "$GITHUB_ENV"
-          else
-            echo "::warning::No NDK r30 available, using $ANDROID_NDK_LATEST_HOME"
-            echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
-          fi
-          echo "Installing $platform ${ndk:-}"
+          "$sdkmanager" --install "platforms;android-$ANDROID_PLATFORM" "ndk;$ANDROID_NDK_VERSION" \
+            > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
 
       - uses: jurplel/install-qt-action@v4
         with:
@@ -239,6 +212,7 @@ jobs:
           arch: android_arm64_v8a
           modules: qtmultimedia
           cache: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
       - uses: actions/cache@v4
         with:
@@ -261,7 +235,7 @@ jobs:
           "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DQT_HOST_PATH="$host" \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
-            -DQT_ANDROID_DEPLOYMENT_TYPE=Debug -DDOGEAR_ANDROID_TARGET_SDK="$DOGEAR_ANDROID_TARGET_SDK" \
+            -DQT_ANDROID_DEPLOYMENT_TYPE=Debug \
             -DDOGEAR_BUILD_TESTS=OFF -DDOGEAR_DEPS_DOWNLOAD_DIR=.deps-cache
 
       - name: Build the APK (debug-signed; release signing needs secrets, TODO)
