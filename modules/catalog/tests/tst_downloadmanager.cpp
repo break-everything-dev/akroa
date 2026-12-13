@@ -157,6 +157,29 @@ private Q_SLOTS:
                  u"Letters of Two Brides"_s);
     }
 
+    void removeDeletesOnlyTheFinishedFileAndItsManifest()
+    {
+        FakeHttpClient http;
+        http.setResponse(SourceUrl, serve(m_body));
+        DownloadManager manager(http, m_clock, config());
+        const QString id = manager.enqueue(request(m_body, md5(m_body))).value();
+        QTRY_COMPARE(state(manager, id), DownloadState::Finished);
+        const QString neighbour = m_dir + u"/not-ours.zip"_s;
+        {
+            QFile other(neighbour);
+            QVERIFY(other.open(QIODevice::WriteOnly));
+            other.write("keep me");
+        }
+        QCOMPARE(manager.removeFinishedFile(QUrl::fromLocalFile(neighbour)).error().code,
+                 ErrorCode::PermissionDenied); // no manifest: not ours
+        QVERIFY(manager.remove(id).ok());
+        QVERIFY(!QFile::exists(finalPath()));
+        QVERIFY(!QFile::exists(finalPath() + DownloadManager::ManifestSuffix));
+        QVERIFY(QFile::exists(neighbour));
+        QVERIFY(!manager.download(id).has_value());
+        QCOMPARE(manager.remove(id).error().code, ErrorCode::NotFound);
+    }
+
     void checksumMismatchDeletesThePartialFile()
     {
         FakeHttpClient http;

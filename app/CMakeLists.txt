@@ -23,7 +23,7 @@ if(NOT TARGET LibArchive::LibArchive)
     find_package(LibArchive 3.3 QUIET)
 endif()
 
-foreach(module core containers storage metadata playback catalog library)
+foreach(module core containers storage metadata playback catalog recommend library)
     if(NOT TARGET akroa::${module})
         message(FATAL_ERROR "app needs the '${module}' module (add it to AKROA_MODULES)")
     endif()
@@ -50,6 +50,7 @@ qt_add_qml_module(akroa_app
         src/Logging.h src/Logging.cpp
         src/SettingsStore.h src/SettingsStore.cpp
         src/ModuleLibraryScanner.h src/ModuleLibraryScanner.cpp
+        src/RecommendationService.h src/RecommendationService.cpp
         backend/AppBackend.h backend/AppBackend.cpp
         backend/BookDetails.h backend/BookDetails.cpp
         backend/BookListModel.h backend/BookListModel.cpp
@@ -60,6 +61,7 @@ qt_add_qml_module(akroa_app
         backend/LibraryBackend.h backend/LibraryBackend.cpp
         backend/PlaceholderBackends.h backend/PlaceholderBackends.cpp
         backend/PlayerBackend.h backend/PlayerBackend.cpp
+        backend/RecommendationModels.h backend/RecommendationModels.cpp
         backend/RoleListModel.h backend/RoleListModel.cpp
         backend/SettingBinding.h backend/SettingBinding.cpp
         backend/SettingsBackend.h backend/SettingsBackend.cpp)
@@ -74,7 +76,7 @@ target_include_directories(akroa_app PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/backend")
 target_link_libraries(akroa_app PUBLIC
     akroa::core akroa::containers akroa::storage akroa::playback akroa::library
-    akroa::catalog
+    akroa::catalog akroa::recommend
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 target_compile_definitions(akroa_app PUBLIC
     AKROA_APP_NAME="${AKROA_APP_NAME}"

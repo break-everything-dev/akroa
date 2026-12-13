@@ -752,6 +752,37 @@ void DownloadManager::retry(const QString &id)
     d->scheduleSoon();
 }
 
+Result<void> DownloadManager::remove(const QString &id)
+{
+    DownloadItem *item = d->find(id);
+    if (!item)
+        return makeError(ErrorCode::NotFound, u"no such download"_s);
+    if (item->info.state != DownloadState::Finished)
+        return makeError(ErrorCode::InvalidArgument, u"only finished downloads are removed"_s);
+    if (auto removed = removeFinishedFile(item->info.fileUrl); !removed)
+        return removed;
+    d->items.erase(id);
+    d->order.removeAll(id);
+    d->persist();
+    Q_EMIT stateChanged(id, DownloadState::Cancelled);
+    return ok();
+}
+
+Result<void> DownloadManager::removeFinishedFile(const QUrl &fileUrl)
+{
+    const QFileInfo file(fileUrl.toLocalFile());
+    // Ours only: a regular file directly in the download directory, with the
+    // manifest we write next to every finished download.
+    if (d->directory.isEmpty() || !fileUrl.isLocalFile() || file.isSymLink() || !file.isFile()
+        || file.absolutePath() != d->directory || !d->isInsideDirectory(file.fileName())
+        || !readManifest(fileUrl).ok())
+        return makeError(ErrorCode::PermissionDenied, u"not a finished download of ours"_s);
+    if (!QFile::remove(file.absoluteFilePath()))
+        return makeError(ErrorCode::Io, u"the download could not be deleted"_s);
+    QFile::remove(file.absoluteFilePath() + ManifestSuffix);
+    return ok();
+}
+
 void DownloadManager::reschedule()
 {
     if (!d->networkAllowed()) {

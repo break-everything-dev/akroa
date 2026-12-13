@@ -4,6 +4,7 @@
 #include "AppContext.h"
 #include "Enums.h"
 #include "PlayerBackend.h"
+#include "RecommendationService.h"
 
 #include <akroa/core/BookTimeline.h>
 #include <akroa/core/Metadata.h>
@@ -76,18 +77,6 @@ QList<QVariantMap> people(const Book &book, ContributorRole role)
                 {{u"personId"_s, static_cast<int>(c.personId.value())}, {u"name"_s, c.name}});
     }
     return rows;
-}
-
-QVariantMap seriesReference(const storage::LibraryEntry &e, const QString &coversDirectory)
-{
-    return {{u"available"_s, true},
-            {u"bookId"_s, static_cast<int>(e.book.id.value())},
-            {u"providerId"_s, QString()},
-            {u"bookKey"_s, QString()},
-            {u"title"_s, e.book.title},
-            {u"coverUrl"_s, coverUrl(e.book.cover, coversDirectory)},
-            {u"sequence"_s, e.book.series.value(0).sequenceSortKey()},
-            {u"isLocal"_s, true}};
 }
 
 } // namespace
@@ -240,16 +229,10 @@ void BookDetails::refresh()
 
     m_nextInSeries = noSeriesReference();
     m_previousInSeries = noSeriesReference();
-    if (m_seriesId > 0) {
-        const auto inSeries = m_context->books().booksInSeries(SeriesId(m_seriesId)).valueOr({});
-        for (qsizetype i = 0; i < inSeries.size(); ++i) {
-            if (inSeries.at(i).book.id != id)
-                continue;
-            if (i > 0)
-                m_previousInSeries = seriesReference(inSeries.at(i - 1), rc.coversDirectory);
-            if (i + 1 < inSeries.size())
-                m_nextInSeries = seriesReference(inSeries.at(i + 1), rc.coversDirectory);
-        }
+    RecommendationService &service = m_context->recommendations();
+    if (const auto info = service.series(id)) {
+        m_nextInSeries = service.seriesReference(info->navigation.nextKey, *info);
+        m_previousInSeries = service.seriesReference(info->navigation.previousKey, *info);
     }
     m_status = qmlenums::LoadStatus::Ready;
     Q_EMIT detailsChanged();

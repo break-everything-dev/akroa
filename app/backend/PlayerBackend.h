@@ -178,6 +178,9 @@ private:
     void onSleepTimerFired(const QList<akroa::Bookmark> &marks);
     void persistTrackDuration(int trackIndex, qint64 durationMs);
     void postNotice(const QString &text);
+    void refreshSeries();
+    void onBookFinished(BookId id);
+    void startBook(BookId id);
 
     AppContext &m_context;
     playback::PlayerController &m_controller;
@@ -190,6 +193,9 @@ private:
     QString m_errorText;
     bool m_filesMissing = false;
     double m_sleepDurationMs = 0;
+    QVariant m_nextInSeries;
+    bool m_sleepTimerRan = false; ///< A sleep timer ran in this listening session (ADR-021).
+    int m_autoplayedInARow = 0;
 };
 
 } // namespace akroa::app

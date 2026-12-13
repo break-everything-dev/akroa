@@ -5,6 +5,7 @@
 #include "AppContext.h"
 #include "LibraryBackend.h"
 #include "Logging.h"
+#include "RecommendationService.h"
 #include "SettingsStore.h"
 
 #include <akroa/storage/Database.h>
@@ -94,6 +95,9 @@ void SettingsBackend::runAction(const QString &actionId)
         resetAll();
         app->post(qmlenums::NoticeKind::Success,
                   tr("Settings reset. Your library and history are unchanged."));
+    } else if (actionId == "recommend.resetDismissed"_L1) {
+        m_context.recommendations().resetDismissed();
+        app->post(qmlenums::NoticeKind::Success, tr("Dismissed suggestions can appear again."));
     } else if (actionId == "data.backup"_L1) {
         backUp();
     } else {

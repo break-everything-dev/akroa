@@ -7,6 +7,7 @@
 #include "DownloadsBackend.h"
 #include "Enums.h"
 #include "PlayerBackend.h"
+#include "RecommendationService.h"
 
 #include <akroa/catalog/CatalogProvider.h>
 #include <akroa/catalog/LibriVoxProvider.h>
@@ -104,6 +105,7 @@ void CatalogListModel::run(bool more)
         setStatus(Load::Error, tr("Akroa is in offline mode."));
         return;
     }
+    m_context->recommendations().allowCatalogue(); // the listener opened the catalogue
     q->cursor = more ? m_cursor : QString();
     setStatus(Load::Loading);
     const catalog::RequestId id =
@@ -252,6 +254,7 @@ void CatalogBookDetails::load()
     }
     m_status = Load::Loading;
     Q_EMIT detailsChanged();
+    m_context->recommendations().allowCatalogue();
     const QString provider = m_providerId, key = m_bookKey;
     m_context->catalogBackend()->fetchBook(
         provider, key, this, [this, provider, key](const Result<catalog::CatalogBook> &book) {

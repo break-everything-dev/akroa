@@ -68,6 +68,18 @@ public:
     /// listening history: only on the user's explicit request (OB-10).
     /// Keeping the record needs no call. `NotFound` for an unknown id.
     [[nodiscard]] Result<void> removeWithHistory(BookId id);
+    /// "Remove from library, keep history" (LR-MIS-5): binned books are left
+    /// out of list(), count(), the shelves and listMissing(), but keep their
+    /// progress, bookmarks and history. A null @p at takes them back out of
+    /// the bin. relocate() and setAvailability(Present) also unbin, so a
+    /// removed book whose files are found again comes back like a missing one;
+    /// findByFingerprint() finds binned records last.
+    [[nodiscard]] Result<void> setBinned(const QList<BookId> &ids, const QDateTime &at);
+    /// Binned books, oldest removal first.
+    [[nodiscard]] Result<QList<Book>> listBinned() const;
+    /// Deletes binned books (with their history) removed before @p before.
+    /// Returns how many went.
+    [[nodiscard]] Result<int> purgeBinned(const QDateTime &before);
 
     // -- library screens --------------------------------------------------------
 

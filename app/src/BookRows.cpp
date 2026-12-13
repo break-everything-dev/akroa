@@ -59,6 +59,8 @@ QVariantMap bookRow(const Book &book, const std::optional<Progress> &progress, b
                     const RowContext &context)
 {
     const auto duration = static_cast<double>(book.durationMs);
+    // A sampled book (under 10 s heard) stays "not started" but keeps its
+    // place, so the UI offers Resume next to it (LR-RES-8).
     const ReadingStatus status = progress ? progress->status : ReadingStatus::NotStarted;
     const bool finished = status == ReadingStatus::Finished;
     double position = progress ? static_cast<double>(progress->positionMs) : 0.0;
