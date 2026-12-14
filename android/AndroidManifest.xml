@@ -10,7 +10,10 @@
      is AKROA_APP_ID (cmake/AkroaOptions.cmake), passed as
      QT_ANDROID_PACKAGE_NAME; min/target SDK come from the same file.
      No permission placeholder: Qt modules may not add permissions behind our
-     back (no camera or microphone for an audiobook player).
+     back (no camera or microphone for an audiobook player). The permissions
+     below are exactly what background playback (ADR-026/029), downloads and
+     the "Wi-Fi only" setting need; storage is reached through the Storage
+     Access Framework only (ADR-027), never MANAGE_EXTERNAL_STORAGE.
      allowBackup is off until a backup rule that saves only a database
      snapshot exists (tech notes, decision 15): downloads would exceed the
      25 MB backup quota. -->
@@ -20,6 +23,12 @@
     android:versionName="-- %%INSERT_VERSION_NAME%% --">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Asked for at the first play, not at launch (AR-11). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <supports-screens
         android:anyDensity="true"
@@ -50,6 +59,24 @@
             <meta-data
                 android:name="android.app.arguments"
                 android:value="-- %%INSERT_APP_ARGUMENTS%% --" />
+            <!-- Keep Qt's event loop running while the activity is stopped
+                 (screen off, another app in front): playback, position saves,
+                 track changes and the sleep timer live there. -->
+            <meta-data
+                android:name="android.app.background_running"
+                android:value="true" />
         </activity>
+        <!-- The system folder picker's result (ADR-027). -->
+        <activity
+            android:name="io.github.break_everything_dev.akroa.platform.PickerActivity"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Keeps the process in the foreground while a book plays (ADR-026). -->
+        <service
+            android:name="io.github.break_everything_dev.akroa.platform.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>
