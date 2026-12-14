@@ -21,10 +21,10 @@ Result<Series> loadSeries(Session &session, qint64 id)
 {
     std::optional<Series> series;
     AKROA_TRY(session.query(u"SELECT id, name, description FROM series WHERE id = ?"_s, {id},
-                             "load series"_L1, [&](const Row &row) {
-                                 series = Series{
-                                     SeriesId(row.int64(0)), row.text(1), row.text(2), {}, {}};
-                             }));
+                            "load series"_L1, [&](const Row &row) {
+                                series = Series{
+                                    SeriesId(row.int64(0)), row.text(1), row.text(2), {}, {}};
+                            }));
     if (!series)
         return makeError(ErrorCode::NotFound, u"load series failed: there is no such series"_s);
     Result<ExternalIds> ids = detail::loadExternalIds(session, Owner::Series, id);
@@ -64,10 +64,10 @@ Result<Series> SeriesRepository::upsertByName(const Series &series)
         const qint64 seriesId = id.value().value();
         if (!series.description.isEmpty()) {
             AKROA_TRY(session.execute(u"UPDATE series SET description = ? WHERE id = ?"_s,
-                                       {series.description, seriesId}, "save series"_L1));
+                                      {series.description, seriesId}, "save series"_L1));
         }
         AKROA_TRY(detail::mergeAnnotations(session, Owner::Series, seriesId, series.externalIds,
-                                            series.links));
+                                           series.links));
         return loadSeries(session, seriesId);
     });
 }
@@ -87,7 +87,7 @@ Result<Series> SeriesRepository::update(const Series &series)
         if (updated.value().rowsAffected == 0)
             return makeError(ErrorCode::NotFound, u"save series failed: there is no such series"_s);
         AKROA_TRY(detail::replaceAnnotations(session, Owner::Series, series.id.value(),
-                                              series.externalIds, series.links));
+                                             series.externalIds, series.links));
         return loadSeries(session, series.id.value());
     });
 }
@@ -130,12 +130,12 @@ Result<QList<SeriesFacet>> SeriesRepository::listWithBookCounts() const
         m_database, [&](Session &session) -> Result<QList<SeriesFacet>> {
             QList<std::pair<qint64, int>> counts;
             AKROA_TRY(session.query(u"SELECT s.id, COUNT(DISTINCT bs.book_id) FROM series s "
-                                     u"JOIN book_series bs ON bs.series_id = s.id "
-                                     u"JOIN books b ON b.id = bs.book_id AND b.binned_at IS NULL "
-                                     u"GROUP BY s.id ORDER BY s.name_key, s.id"_s,
-                                     {}, "list series"_L1, [&](const Row &row) {
-                                         counts.append({row.int64(0), row.integer(1)});
-                                     }));
+                                    u"JOIN book_series bs ON bs.series_id = s.id "
+                                    u"JOIN books b ON b.id = bs.book_id AND b.binned_at IS NULL "
+                                    u"GROUP BY s.id ORDER BY s.name_key, s.id"_s,
+                                    {}, "list series"_L1, [&](const Row &row) {
+                                        counts.append({row.int64(0), row.integer(1)});
+                                    }));
             QList<SeriesFacet> facets;
             for (const auto &[id, count] : counts) {
                 Result<Series> series = loadSeries(session, id);

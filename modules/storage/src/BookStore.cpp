@@ -81,15 +81,14 @@ Result<void> loadChunk(Session &session, const QList<qint64> &ids, QHash<qint64,
                             book->series.append({SeriesId(row.int64(1)), row.text(2), row.text(3)});
                     }));
     AKROA_TRY(queryForIds(session,
-                           u"SELECT bt.book_id, t.id, t.kind, t.name FROM book_tags bt "
-                           u"JOIN tags t ON t.id = bt.tag_id WHERE bt.book_id IN (%1) "
-                           u"ORDER BY bt.book_id, bt.position"_s,
-                           ids, [&](const Row &row) {
-                               if (Book *book = bookFor(row))
-                                   book->tags.append({TagId(row.int64(1)),
-                                                      tagKindFromCode(row.integer(2)),
-                                                      row.text(3)});
-                           }));
+                          u"SELECT bt.book_id, t.id, t.kind, t.name FROM book_tags bt "
+                          u"JOIN tags t ON t.id = bt.tag_id WHERE bt.book_id IN (%1) "
+                          u"ORDER BY bt.book_id, bt.position"_s,
+                          ids, [&](const Row &row) {
+                              if (Book *book = bookFor(row))
+                                  book->tags.append({TagId(row.int64(1)),
+                                                     tagKindFromCode(row.integer(2)), row.text(3)});
+                          }));
     AKROA_TRY(queryForIds(
         session, u"SELECT book_id, scheme, value FROM book_external_ids WHERE book_id IN (%1)"_s,
         ids, [&](const Row &row) {
@@ -131,12 +130,11 @@ Result<Resolved> resolveShared(Session &session, const Book &book)
         bool found = false;
         QString sortKey;
         AKROA_TRY(session.query(u"SELECT name, sort_key FROM people WHERE id = ?"_s,
-                                 {contributor.personId.value()}, SaveOperation,
-                                 [&](const Row &row) {
-                                     found = true;
-                                     contributor.name = row.text(0);
-                                     sortKey = row.text(1);
-                                 }));
+                                {contributor.personId.value()}, SaveOperation, [&](const Row &row) {
+                                    found = true;
+                                    contributor.name = row.text(0);
+                                    sortKey = row.text(1);
+                                }));
         if (!found)
             return noSuch("person"_L1);
         if (resolved.authorSortKey.isEmpty() && contributor.role == ContributorRole::Author)
@@ -175,11 +173,11 @@ Result<Resolved> resolveShared(Session &session, const Book &book)
         }
         bool found = false;
         AKROA_TRY(session.query(u"SELECT kind, name FROM tags WHERE id = ?"_s, {tag.id.value()},
-                                 SaveOperation, [&](const Row &row) {
-                                     found = true;
-                                     tag.kind = tagKindFromCode(row.integer(0));
-                                     tag.name = row.text(1);
-                                 }));
+                                SaveOperation, [&](const Row &row) {
+                                    found = true;
+                                    tag.kind = tagKindFromCode(row.integer(0));
+                                    tag.name = row.text(1);
+                                }));
         if (!found)
             return noSuch("tag"_L1);
         if (!seenTags.contains(tag.id.value())) {
@@ -259,7 +257,7 @@ Result<BookId> writeBookRow(Session &session, const Book &book, const Resolved &
     };
     for (const QString &table : children) {
         AKROA_TRY(session.execute(u"DELETE FROM %1 WHERE book_id = ?"_s.arg(table),
-                                   {book.id.value()}, SaveOperation));
+                                  {book.id.value()}, SaveOperation));
     }
     return book.id;
 }
@@ -329,8 +327,8 @@ Result<qint64> upsertNamed(Session &session, const QString &table, const QString
             return alias.value().toLongLong();
     }
     AKROA_TRY(session.execute(u"INSERT INTO %1 (name, name_key) VALUES (?, ?) "
-                               u"ON CONFLICT (name_key) DO NOTHING"_s.arg(table),
-                               {name.simplified(), key}, SaveOperation));
+                              u"ON CONFLICT (name_key) DO NOTHING"_s.arg(table),
+                              {name.simplified(), key}, SaveOperation));
     const Result<QVariant> id =
         session.scalar(u"SELECT id FROM %1 WHERE name_key = ?"_s.arg(table), {key}, SaveOperation);
     if (!id)
@@ -451,12 +449,12 @@ Result<QList<FieldProvenance>> loadProvenance(Session &session, BookId id)
 {
     QList<FieldProvenance> provenance;
     AKROA_TRY(session.query(u"SELECT field, source, confidence, locked FROM "
-                             u"book_field_provenance WHERE book_id = ? ORDER BY field"_s,
-                             {id.value()}, "load provenance"_L1, [&](const Row &row) {
-                                 provenance.append({row.text(0),
-                                                    metadataSourceFromCode(row.integer(1)),
-                                                    row.real(2), row.boolean(3)});
-                             }));
+                            u"book_field_provenance WHERE book_id = ? ORDER BY field"_s,
+                            {id.value()}, "load provenance"_L1, [&](const Row &row) {
+                                provenance.append({row.text(0),
+                                                   metadataSourceFromCode(row.integer(1)),
+                                                   row.real(2), row.boolean(3)});
+                            }));
     return provenance;
 }
 
@@ -525,8 +523,8 @@ Result<PersonId> upsertPerson(Session &session, const QString &name)
         return id.error();
     // A new person sorts by name until someone sets a sort name.
     AKROA_TRY(session.execute(u"UPDATE people SET sort_key = name_key WHERE id = ? AND "
-                               u"sort_key = ''"_s,
-                               {id.value()}, SaveOperation));
+                              u"sort_key = ''"_s,
+                              {id.value()}, SaveOperation));
     return PersonId(id.value());
 }
 
@@ -544,8 +542,8 @@ Result<TagId> upsertTag(Session &session, TagKind kind, const QString &name)
     if (key.isEmpty())
         return makeError(ErrorCode::InvalidArgument, u"a tag needs a name"_s);
     AKROA_TRY(session.execute(u"INSERT INTO tags (kind, name, name_key) VALUES (?, ?, ?) "
-                               u"ON CONFLICT (kind, name_key) DO NOTHING"_s,
-                               {toCode(kind), name.simplified(), key}, SaveOperation));
+                              u"ON CONFLICT (kind, name_key) DO NOTHING"_s,
+                              {toCode(kind), name.simplified(), key}, SaveOperation));
     const Result<QVariant> id =
         session.scalar(u"SELECT id FROM tags WHERE kind = ? AND name_key = ?"_s,
                        {toCode(kind), key}, SaveOperation);
@@ -559,12 +557,12 @@ Result<std::optional<FieldProvenance>> storedProvenance(Session &session, BookId
 {
     std::optional<FieldProvenance> stored;
     AKROA_TRY(session.query(u"SELECT field, source, confidence, locked FROM "
-                             u"book_field_provenance WHERE book_id = ? AND field = ?"_s,
-                             {id.value(), field}, "load provenance"_L1, [&](const Row &row) {
-                                 stored = FieldProvenance{row.text(0),
-                                                          metadataSourceFromCode(row.integer(1)),
-                                                          row.real(2), row.boolean(3)};
-                             }));
+                            u"book_field_provenance WHERE book_id = ? AND field = ?"_s,
+                            {id.value(), field}, "load provenance"_L1, [&](const Row &row) {
+                                stored = FieldProvenance{row.text(0),
+                                                         metadataSourceFromCode(row.integer(1)),
+                                                         row.real(2), row.boolean(3)};
+                            }));
     return stored;
 }
 

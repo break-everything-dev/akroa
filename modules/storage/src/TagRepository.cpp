@@ -23,7 +23,7 @@ Result<Tag> loadTag(Session &session, TagId id)
 {
     std::optional<Tag> tag;
     AKROA_TRY(session.query(u"SELECT id, kind, name FROM tags WHERE id = ?"_s, {id.value()},
-                             "load tag"_L1, [&](const Row &row) { tag = readTag(row); }));
+                            "load tag"_L1, [&](const Row &row) { tag = readTag(row); }));
     if (!tag)
         return makeError(ErrorCode::NotFound, u"load tag failed: there is no such tag"_s);
     return *tag;

@@ -218,7 +218,7 @@ Result<void> BookRepository::setBinned(const QList<BookId> &ids, const QDateTime
     return detail::inWriteTransaction(m_database, [&](Session &session) -> Result<void> {
         for (const BookId id : ids) {
             AKROA_TRY(session.execute(u"UPDATE books SET binned_at = ? WHERE id = ?"_s,
-                                       {stamp, id.value()}, "bin book"_L1));
+                                      {stamp, id.value()}, "bin book"_L1));
         }
         return ok();
     });

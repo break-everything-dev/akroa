@@ -66,12 +66,12 @@ Result<void> applyOne(Session &session, const Migration &migration)
     // PRAGMA foreign_keys is ignored inside a transaction, hence the bracket.
     if (migration.foreignKeysOff) {
         AKROA_TRY(session.execute(u"PRAGMA foreign_keys = OFF"_s, {}, "prepare migration"_L1,
-                                   StatementCache::Transient));
+                                  StatementCache::Transient));
     }
     const Result<void> applied = applyInOneTransaction(session, migration);
     if (migration.foreignKeysOff) {
         AKROA_TRY(session.execute(u"PRAGMA foreign_keys = ON"_s, {}, "finish migration"_L1,
-                                   StatementCache::Transient));
+                                  StatementCache::Transient));
     }
     if (!applied) {
         return makeError(applied.error().code,

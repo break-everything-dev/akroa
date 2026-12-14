@@ -139,20 +139,20 @@ ListeningEvent statusEvent(const Progress &before, ListeningEventKind kind, qint
 Result<QList<QDateTime>> standingFinishDates(Session &session, ListenerId listener, BookId bookId)
 {
     QList<QDateTime> dates;
-    AKROA_TRY(session.query(
-        u"SELECT kind, started_at FROM listening_events "
-        u"WHERE book_id = ? AND listener_id = ? AND kind IN (?, ?, ?) "
-        u"ORDER BY started_at, id"_s,
-        {bookId.value(), listener, detail::toCode(ListeningEventKind::Finished),
-         detail::toCode(ListeningEventKind::MarkedFinished),
-         detail::toCode(ListeningEventKind::MarkedUnfinished)},
-        "read finish dates"_L1, [&](const Row &row) {
-            const ListeningEventKind kind = detail::listeningEventKindFromCode(row.integer(0));
-            if (kind != ListeningEventKind::MarkedUnfinished)
-                dates.append(detail::timeFromDb(row.value(1)));
-            else if (!dates.isEmpty())
-                dates.removeLast();
-        }));
+    AKROA_TRY(session.query(u"SELECT kind, started_at FROM listening_events "
+                            u"WHERE book_id = ? AND listener_id = ? AND kind IN (?, ?, ?) "
+                            u"ORDER BY started_at, id"_s,
+                            {bookId.value(), listener, detail::toCode(ListeningEventKind::Finished),
+                             detail::toCode(ListeningEventKind::MarkedFinished),
+                             detail::toCode(ListeningEventKind::MarkedUnfinished)},
+                            "read finish dates"_L1, [&](const Row &row) {
+                                const ListeningEventKind kind =
+                                    detail::listeningEventKindFromCode(row.integer(0));
+                                if (kind != ListeningEventKind::MarkedUnfinished)
+                                    dates.append(detail::timeFromDb(row.value(1)));
+                                else if (!dates.isEmpty())
+                                    dates.removeLast();
+                            }));
     return dates;
 }
 
@@ -171,8 +171,8 @@ Result<ProgressChange> markOneFinished(Session &session, ListenerId listener, Bo
     change.after.finishedAt = at;
     AKROA_TRY(writeProgress(session, listener, change.after));
     AKROA_TRY(detail::insertEvent(session, listener,
-                                   statusEvent(change.before, ListeningEventKind::MarkedFinished,
-                                               change.before.positionMs, at)));
+                                  statusEvent(change.before, ListeningEventKind::MarkedFinished,
+                                              change.before.positionMs, at)));
     return change;
 }
 
@@ -242,7 +242,7 @@ Result<ProgressChange> restartOne(Session &session, ListenerId listener, BookId 
     change.after.status = ReadingStatus::InProgress;
     AKROA_TRY(writeProgress(session, listener, change.after));
     AKROA_TRY(detail::insertEvent(session, listener,
-                                   statusEvent(before, ListeningEventKind::Restarted, 0, at)));
+                                  statusEvent(before, ListeningEventKind::Restarted, 0, at)));
     return change;
 }
 
