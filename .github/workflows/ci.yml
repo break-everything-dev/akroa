@@ -4,6 +4,8 @@
 #   linux-release-qt   Qt 6.12 + pinned libraries, tests, AppImage
 #   windows            MSVC + Qt 6.12 + pinned libraries, tests, windeployqt folder
 #   android            Qt 6.12 for arm64-v8a, debug-signed APK
+#   android-emulator   x86_64 APK with test hooks, played on an emulator
+#                      (tools/ci/android-smoke-test.sh)
 name: CI
 
 on:
@@ -296,3 +298,108 @@ jobs:
           name: akroa-android-arm64-v8a-apk
           path: akroa-android-arm64-v8a.apk
           if-no-files-found: error
+
+  android-emulator:
+    name: Android · emulator smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_NDK_VERSION: '30.0.16248370'
+      ANDROID_PLATFORM: '37.0'
+      ANDROID_ABI: x86_64
+      EMULATOR_API: '35'                     # Android 15: edge-to-edge is enforced
+      QEMU_AUDIO_DRV: none                   # a guest audio device, no host sound
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK platform and NDK, ffmpeg
+        run: |
+          set -eu
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build ffmpeg
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" --install "platforms;android-$ANDROID_PLATFORM" "ndk;$ANDROID_NDK_VERSION" \
+            > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: android
+          arch: android_x86_64
+          modules: qtmultimedia
+          cache: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+
+      - uses: actions/cache@v4
+        with:
+          path: .deps-cache
+          key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/AkroaDependencies.cmake') }}
+
+      - name: Work around Qt 6.12.1's Android FFmpeg file names
+        run: |
+          # Same as the arm64 job (see there), for this ABI.
+          sed -i -E "s#lib/lib(avcodec|avformat|avutil|swscale|swresample)_${ANDROID_ABI}\.so#lib/lib\1.so#" \
+            "$QT_ROOT_DIR/lib/Qt6Multimedia_${ANDROID_ABI}-android-dependencies.xml"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ env.QT_VERSION }}-${{ hashFiles('android/**') }}
+          restore-keys: gradle-${{ env.QT_VERSION }}-
+
+      - uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Configure (test hooks on)
+        run: |
+          set -eu
+          host="${QT_HOST_PATH:-$(dirname "$QT_ROOT_DIR")/gcc_64}"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="$host" \
+            -DANDROID_SDK_ROOT="$ANDROID_HOME" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
+            -DQT_ANDROID_DEPLOYMENT_TYPE=Debug -DAKROA_TEST_HOOKS=ON \
+            -DAKROA_BUILD_TESTS=OFF -DAKROA_DEPS_DOWNLOAD_DIR=.deps-cache \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      - name: Build the APK
+        run: |
+          set -eu
+          cmake --build build --target akroa_make_apk
+          cp "$(find build -name '*.apk' | head -n 1)" akroa-android-x86_64-test.apk
+
+      - name: Book to play
+        run: tools/ci/make-smoke-media.sh smoke-media
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Smoke test on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.EMULATOR_API }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          # No -no-audio: the player needs an output device (QEMU_AUDIO_DRV=none).
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
+          script: bash tools/ci/android-smoke-test.sh akroa-android-x86_64-test.apk smoke-media smoke-results
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: akroa-android-emulator-smoke-test
+          path: smoke-results
+          if-no-files-found: warn

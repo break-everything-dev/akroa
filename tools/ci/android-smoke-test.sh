@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+#
+# Android emulator smoke test (CI job "Android · emulator smoke test";
+# docs/handoff/platform.md). Installs an APK built with AKROA_TEST_HOOKS,
+# plays the book from make-smoke-media.sh and checks with adb + dumpsys:
+#   a  it plays: media session PLAYING, a mediaPlayback foreground service
+#   b  Home + screen off for 60 s: still PLAYING, the position advanced
+#   c  KEYCODE_MEDIA_PAUSE -> PAUSED, KEYCODE_MEDIA_PLAY -> PLAYING
+#   d  force-stop while playing, relaunch: the position is restored
+#   e  no crash, fatal exception or ANR in logcat
+# plus reported (not failing) observations: POST_NOTIFICATIONS asked at the
+# first play (AR-11), safe-area insets, a forced Doze period.
+#
+# Usage: android-smoke-test.sh <apk> <media-dir> <output-dir>
+# Leaves screenshots, logcat and dumpsys output in <output-dir>.
+
+set -uo pipefail
+
+apk="${1:?apk}"
+media="${2:?media dir}"
+out="${3:?output dir}"
+pkg=io.github.break_everything_dev.akroa
+activity=org.qtproject.qt.android.bindings.QtActivity
+mkdir -p "$out"
+summary="$out/summary.txt"
+: > "$summary"
+failures=0
+
+log() { echo "--- $*"; }
+pass() { echo "PASS  $*" | tee -a "$summary"; }
+fail() { echo "FAIL  $*" | tee -a "$summary"; echo "::error::$*"; failures=$((failures + 1)); }
+note() { echo "NOTE  $*" | tee -a "$summary"; }
+shot() { adb exec-out screencap -p > "$out/$1.png" || true; }
+
+# The PlaybackState line of Akroa's session in `dumpsys media_session`.
+session_line() {
+    adb shell dumpsys media_session | awk -v pkg="package=$pkg" '
+        index($0, pkg) { found = 1 }
+        found && /state=PlaybackState/ { print; exit }'
+}
+# PlaybackState number (3 playing, 2 paused, 6 buffering), or "none".
+# Android prints "state=3" or "state=PLAYING(3)" depending on the version.
+session_state() {
+    local line value
+    line="$(session_line)"
+    [[ -n "$line" ]] || { echo none; return; }
+    value="$(sed -E 's/.*\{state=([^,}]*).*/\1/' <<< "$line")"
+    case "$value" in
+        *PLAYING*) echo 3 ;;
+        *PAUSED*) echo 2 ;;
+        *BUFFERING*) echo 6 ;;
+        *) tr -dc '0-9' <<< "$value" ;;
+    esac
+}
+session_position() { session_line | sed -E 's/.*position=([0-9]+).*/\1/'; }
+wait_state() { # wait_state <number> <seconds>
+    local want="$1" i
+    for ((i = 0; i < $2; i++)); do
+        [[ "$(session_state)" == "$want" ]] && return 0
+        sleep 1
+    done
+    return 1
+}
+# Last position MediaBridge logged for a state ("playing", "paused").
+logged_position() {
+    adb logcat -d -s AkroaPlayback:I | grep -E "state=$1 position=" | tail -n 1 \
+        | sed -E 's/.*position=([0-9]+).*/\1/'
+}
+foreground_line() {
+    adb shell dumpsys activity services "$pkg" | grep -E 'isForeground=true' | head -n 1
+}
+is_media_foreground() {
+    local services
+    services="$(adb shell dumpsys activity services "$pkg")"
+    grep -q 'isForeground=true' <<< "$services" \
+        && grep -qE '(types|foregroundServiceType)=0x0*2\b' <<< "$services"
+}
+focused_window() { adb shell dumpsys window | grep -m 1 -E 'mCurrentFocus' || true; }
+unlock() {
+    adb shell input keyevent KEYCODE_WAKEUP
+    sleep 1
+    adb shell wm dismiss-keyguard || true
+    adb shell input keyevent KEYCODE_MENU || true
+    sleep 1
+}
+
+log "device"
+adb shell getprop ro.build.version.release
+adb shell getprop ro.build.version.sdk
+unlock
+
+log "install"
+adb install -r "$apk" || { fail "install"; exit 1; }
+adb shell pm revoke "$pkg" android.permission.POST_NOTIFICATIONS 2> /dev/null || true
+
+log "fixtures into the app's external files dir"
+root="/storage/emulated/0/Android/data/$pkg/files/fixtures"
+adb shell mkdir -p "$root"
+adb push "$media/." "$root/" > /dev/null
+if adb shell run-as "$pkg" ls "'$root/Smoke Test Book'" > /dev/null 2>&1; then
+    note "fixtures in the external files dir ($root)"
+else
+    # Fallback: the app's internal files dir through run-as (debuggable APK).
+    adb push "$media/." /data/local/tmp/akroa-media/ > /dev/null
+    adb shell run-as "$pkg" sh -c "'mkdir -p files/fixtures && cp -r /data/local/tmp/akroa-media/. files/fixtures/'"
+    root="/data/user/0/$pkg/files/fixtures"
+    note "external files dir not readable by the app; fixtures in $root"
+fi
+
+log "launch with test hooks"
+adb logcat -c
+args="--add-root $root --load-book first --play"
+adb shell "am start -W -n $pkg/$activity --es applicationArguments '$args'"
+
+# (a) ------------------------------------------------------------------------
+if wait_state 3 90; then
+    pass "a: media session PLAYING after start ($(session_line | sed -E 's/^ +//'))"
+else
+    fail "a: media session not PLAYING within 90 s (state $(session_state))"
+fi
+sleep 3
+if is_media_foreground; then
+    pass "a: foreground service of type mediaPlayback ($(foreground_line | sed -E 's/^ +//' | cut -c1-160))"
+else
+    fail "a: no mediaPlayback foreground service"
+fi
+adb shell dumpsys activity services "$pkg" > "$out/dumpsys-services-playing.txt"
+
+# AR-11: asked at the first play, while Akroa is on screen.
+asked="$(adb logcat -d -s AkroaPlayback:I | grep -n -E 'state=playing|asking for POST_NOTIFICATIONS')"
+first_play=$(grep -m 1 -E 'state=playing' <<< "$asked" | cut -d: -f1)
+ask_line=$(grep -m 1 -E 'asking for POST' <<< "$asked" | cut -d: -f1)
+focus="$(focused_window)"
+if [[ -n "$ask_line" && -n "$first_play" && "$ask_line" -gt "$first_play" ]]; then
+    note "AR-11: POST_NOTIFICATIONS requested after the first play (focus: ${focus//  /})"
+else
+    note "AR-11: no POST_NOTIFICATIONS request seen after the first play (focus: ${focus//  /})"
+fi
+shot 01-after-first-play
+adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true
+if grep -qi 'permissioncontroller\|GrantPermissions' <<< "$focus"; then
+    adb shell input keyevent KEYCODE_BACK # closes only the permission dialog
+    sleep 2
+fi
+safe_area="$(adb logcat -d | grep -m 1 -E 'Safe area' | sed -E 's/.*(Safe area.*)/\1/')"
+note "insets: ${safe_area:-no safe-area line logged}"
+shot 02-app-playing
+adb shell cmd statusbar expand-notifications
+sleep 3
+shot 03-notification-shade
+adb shell dumpsys notification --noredact | grep -A 12 "pkg=$pkg" > "$out/dumpsys-notification.txt" || true
+adb shell cmd statusbar collapse
+sleep 1
+
+# (b) ------------------------------------------------------------------------
+sleep 11 # let a periodic state refresh be logged
+before=$(logged_position playing)
+log "Home, screen off, 60 s (position before: ${before:-?})"
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell input keyevent KEYCODE_SLEEP
+sleep 3
+wakefulness="$(adb shell dumpsys power | grep -m 1 -E 'mWakefulness=' | tr -d ' \r')"
+sleep 60
+state_b=$(session_state)
+after=$(logged_position playing)
+if [[ "$state_b" == 3 && -n "$before" && -n "$after" && $((after - before)) -ge 40000 ]]; then
+    pass "b: screen off ($wakefulness), app in background: PLAYING, position $before -> $after ms"
+else
+    fail "b: after 60 s screen off ($wakefulness): state $state_b, position ${before:-?} -> ${after:-?} ms"
+fi
+if is_media_foreground; then
+    pass "b: foreground service still running with the screen off"
+else
+    fail "b: foreground service gone with the screen off"
+fi
+
+# Doze (reported only): forced deep idle for 20 s.
+adb shell dumpsys battery unplug
+doze="$(adb shell dumpsys deviceidle force-idle | tr -d '\r')"
+sleep 22
+doze_before=$after
+doze_after=$(logged_position playing)
+note "doze: '$doze'; state $(session_state); position ${doze_before:-?} -> ${doze_after:-?} ms"
+adb shell dumpsys deviceidle unforce > /dev/null
+adb shell dumpsys battery reset
+
+# (c) ------------------------------------------------------------------------
+adb shell input keyevent KEYCODE_MEDIA_PAUSE
+if wait_state 2 10; then
+    pass "c: KEYCODE_MEDIA_PAUSE (screen off) -> PAUSED at $(session_position) ms"
+else
+    fail "c: KEYCODE_MEDIA_PAUSE did not pause (state $(session_state))"
+fi
+sleep 3
+adb shell input keyevent KEYCODE_MEDIA_PLAY
+if wait_state 3 10; then
+    pass "c: KEYCODE_MEDIA_PLAY (screen off) -> PLAYING at $(session_position) ms"
+else
+    fail "c: KEYCODE_MEDIA_PLAY did not resume (state $(session_state))"
+fi
+adb shell input keyevent KEYCODE_WAKEUP
+sleep 3
+shot 04-lock-screen
+
+# (d) ------------------------------------------------------------------------
+sleep 12 # a periodic save (every 4 s) and a logged refresh
+killed_at=$(logged_position playing)
+log "force-stop while playing at ${killed_at:-?} ms"
+adb shell am force-stop "$pkg"
+sleep 2
+adb logcat -d > "$out/logcat-before-force-stop.txt"
+adb logcat -d -b crash > "$out/logcat-crash-1.txt" || true
+adb logcat -c
+unlock
+adb shell am start -W -n "$pkg/$activity"
+for ((i = 0; i < 30; i++)); do
+    [[ -n "$(logged_position paused)" ]] && break
+    sleep 1
+done
+sleep 5 # the book loads, then settles on the saved place
+restored=$(logged_position paused)
+state_d=$(session_state)
+if [[ -n "$restored" && -n "$killed_at" && "$restored" -ge $((killed_at - 5000)) \
+      && "$restored" -le $((killed_at + 20000)) ]]; then
+    pass "d: relaunched PAUSED (session state $state_d) at $restored ms; was playing at $killed_at ms"
+else
+    fail "d: restored position ${restored:-none} vs ${killed_at:-?} ms before force-stop (state $state_d)"
+fi
+sleep 2
+shot 05-after-relaunch
+
+# (e) ------------------------------------------------------------------------
+adb logcat -d > "$out/logcat-after-relaunch.txt"
+adb logcat -d -b crash > "$out/logcat-crash-2.txt" || true
+problems="$(cat "$out"/logcat-before-force-stop.txt "$out"/logcat-after-relaunch.txt \
+               "$out"/logcat-crash-*.txt \
+             | grep -E "ANR in $pkg|>>> $pkg <<<|Process: $pkg|$pkg.*(SIGSEGV|SIGABRT)" \
+             | head -n 20)"
+if [[ -z "$problems" ]]; then
+    pass "e: no fatal exception, native crash or ANR in logcat"
+else
+    fail "e: logcat shows problems:"
+    echo "$problems" | tee -a "$summary"
+fi
+
+adb shell dumpsys media_session > "$out/dumpsys-media-session.txt"
+echo
+cat "$summary"
+[[ "$failures" -eq 0 ]]

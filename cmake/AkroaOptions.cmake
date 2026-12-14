@@ -22,3 +22,8 @@ set(AKROA_MODULES "all" CACHE STRING
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE "RelWithDebInfo" CACHE STRING "Build type" FORCE)
 endif()
+
+# Start-up hooks for automated device tests (the Android emulator smoke test
+# in CI): e.g. --play starts playback without a tap. Off in every build that
+# is shipped; the hooks are not compiled in then.
+option(AKROA_TEST_HOOKS "Compile start-up hooks for automated device tests" OFF)
