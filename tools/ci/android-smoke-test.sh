@@ -6,9 +6,9 @@
 # plays the book from make-smoke-media.sh and checks with adb + dumpsys:
 #   a  it plays: media session PLAYING, a mediaPlayback foreground service
 #   b  Home + screen off for 60 s: still PLAYING, the position advanced
-#   c  KEYCODE_MEDIA_PAUSE -> PAUSED, KEYCODE_MEDIA_PLAY -> PLAYING with the
-#      screen off and again with the screen on and Akroa in the background;
-#      a PLAY_PAUSE press on the headset path toggles (LR-INT-6)
+#   c  media keys PAUSE -> PAUSED, PLAY -> PLAYING with the screen off (the
+#      path headset/Bluetooth keys take) and as `input keyevent` with Akroa
+#      in the background; a PLAY_PAUSE press toggles (LR-INT-6)
 #   d  force-stop while playing, relaunch: the position is restored
 #   e  no crash, fatal exception or ANR in logcat
 # plus reported (not failing) observations: POST_NOTIFICATIONS asked at the
@@ -154,8 +154,9 @@ if grep -qi 'permissioncontroller\|GrantPermissions' <<< "$focus"; then
     adb shell input keyevent KEYCODE_BACK # closes only the permission dialog
     sleep 2
 fi
-safe_area="$(adb logcat -d | grep -m 1 -E 'Safe area' | sed -E 's/.*(Safe area.*)/\1/')"
-note "insets: ${safe_area:-no safe-area line logged}"
+sleep 2
+safe_area="$(adb logcat -d | grep -E 'Safe area' | sed -E 's/.*Safe area \(dp\)//' | tr -d '\r' | tr '\n' ';')"
+note "insets (dp): ${safe_area:-no safe-area line logged}"
 shot 02-app-playing
 adb shell cmd statusbar expand-notifications
 sleep 3
@@ -188,28 +189,38 @@ else
 fi
 
 # (c) ------------------------------------------------------------------------
-adb shell input keyevent KEYCODE_MEDIA_PAUSE
-if wait_state 2 10; then
-    pass "c: input keyevent KEYCODE_MEDIA_PAUSE, screen off -> PAUSED at $(session_position) ms"
-else
-    fail "c: KEYCODE_MEDIA_PAUSE with the screen off did not pause (state $(session_state); $(focused_window | sed -E 's/^ +//'))"
-fi
-sleep 2
-adb shell input keyevent KEYCODE_MEDIA_PLAY
-if wait_state 3 10; then
-    pass "c: input keyevent KEYCODE_MEDIA_PLAY, screen off -> PLAYING at $(session_position) ms"
-else
-    fail "c: KEYCODE_MEDIA_PLAY with the screen off did not resume (state $(session_state))"
-fi
-sleep 2
-# Headset and Bluetooth keys reach MediaSessionService directly; `cmd
-# media_session dispatch` takes that path. LR-INT-6: one press toggles.
+# With the screen off, a headset or Bluetooth key goes from the input policy
+# straight to MediaSessionService; `cmd media_session dispatch` takes that
+# path. `input keyevent` injects the key instead, and Android hands injected
+# keys to the focused window, of which there is none with the screen off: it
+# is reported here and checked below with the screen on.
 dispatch() { adb shell cmd media_session dispatch "$1" > /dev/null; }
-dispatch play-pause
+adb shell input keyevent KEYCODE_MEDIA_PAUSE
+sleep 3
+note "c: input keyevent KEYCODE_MEDIA_PAUSE with the screen off: state $(session_state) ($(focused_window | sed -E 's/^ +//'))"
+if [[ "$(session_state)" == 2 ]]; then
+    dispatch play
+    wait_state 3 10
+fi
+dispatch pause
+if wait_state 2 10; then
+    pass "c: media key PAUSE, screen off -> PAUSED at $(session_position) ms"
+else
+    fail "c: media key PAUSE with the screen off did not pause (state $(session_state))"
+fi
+sleep 2
+dispatch play
+if wait_state 3 10; then
+    pass "c: media key PLAY, screen off -> PLAYING at $(session_position) ms"
+else
+    fail "c: media key PLAY with the screen off did not resume (state $(session_state))"
+fi
+sleep 2
+dispatch play-pause # LR-INT-6: one press toggles
 if wait_state 2 10; then
     dispatch play-pause
     if wait_state 3 10; then
-        pass "c: PLAY_PAUSE single press (media_session dispatch), screen off: PAUSED, then PLAYING"
+        pass "c: PLAY_PAUSE single press, screen off: PAUSED, then PLAYING"
     else
         fail "c: second PLAY_PAUSE press did not resume (state $(session_state))"
     fi
