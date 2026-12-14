@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Texts of the Android playback notification (MediaBridge.java). -->
+<resources>
+    <string name="akroa_playback_channel">Playback</string>
+    <string name="akroa_skip_back">Back</string>
+    <string name="akroa_play">Play</string>
+    <string name="akroa_pause">Pause</string>
+    <string name="akroa_skip_forward">Forward</string>
+</resources>
