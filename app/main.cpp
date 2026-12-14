@@ -227,6 +227,11 @@ int main(int argc, char *argv[])
         return 2;
     if (options.size.isValid())
         window->resize(options.size);
+#if defined(Q_OS_ANDROID) && QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+    // Edge to edge (enforced from Android 15): the window spans the system
+    // bars and the UI keeps clear of them with App.inset* (safe area).
+    window->setFlag(Qt::ExpandedClientAreaHint, true);
+#endif
     context->appBackend()->trackSafeArea(window);
 
     auto afterStartup = [&]() {
