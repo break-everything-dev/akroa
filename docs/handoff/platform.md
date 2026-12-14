@@ -1,9 +1,8 @@
 # Handoff: `modules/platform` (Android integration)
 
-Builds alone: `-DAKROA_MODULES=platform` (desktop: factories + `tst_platform`). The Android code
-(`src/android/*.cpp` + `android/src/io/github/break_everything_dev/akroa/platform/*.java`) is
-compiled only by the Android CI jobs. Decisions: ADR-026, ADR-027, **ADR-029** (framework
-`MediaSession`, no Media3).
+Builds alone: `-DAKROA_MODULES=platform` (desktop: factories + `tst_platform`). Android code
+(`src/android/*.cpp`, `android/src/io/github/break_everything_dev/akroa/platform/*.java`) builds
+only in the Android CI jobs. Decisions: ADR-026, ADR-027, **ADR-029** (framework `MediaSession`).
 
 ## Public API (`include/akroa/platform/`)
 | | Android | Elsewhere |
