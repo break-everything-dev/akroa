@@ -3,7 +3,7 @@
 Maintained by the project manager. Honest by rule: "done" means built,
 tested and committed; anything less says so.
 
-_Last updated: 2026-12-13 (afternoon UTC)_
+_Last updated: 2026-12-14 (UTC)_
 
 ## Delivery plan
 
@@ -28,23 +28,26 @@ _Last updated: 2026-12-13 (afternoon UTC)_
 | `core`, `containers`, `storage`, `playback`, `metadata`, `library`, `catalog`, `recommend` | Done; each `docs/handoff/<module>.md` ends with its "not done yet" list |
 | `ui` | Done: design system, six themes plus System colours, every contract screen except Edit details |
 | `app` | Done: real backend for every contract type |
-| `platform` | **Not started**: Android media session and foreground service (lock screen, notification, headset buttons, background playback), Storage Access Framework folder access, insets; Linux MPRIS; Windows media overlay |
+| `platform` | Android done (ADR-029): media session, foreground service, notification and lock-screen controls, audio focus, headphones unplugged, headset keys, Storage Access Framework folders and export, metered networks, edge-to-edge insets. Linux MPRIS and the Windows media overlay are not started |
 
 ## CI (GitHub Actions, every push to `main`)
 
 | Job | What it proves |
 |-----|----------------|
-| Linux · Qt 6.4 (distro) | Full build with warnings as errors; all 52 test suites under ASan + UBSan; formatting |
+| Linux · Qt 6.4 (distro) | Full build with warnings as errors; all 53 test suites under ASan + UBSan; formatting |
 | Linux · Qt 6.12 | Release build, tests, AppImage artefact |
 | Windows · MSVC · Qt 6.12 | Release build, tests (no audio device), deployable zip artefact |
 | Android · Qt 6.12 | arm64-v8a APK artefact (debug-signed), FFmpeg and SQLite verified inside |
+| Android · emulator smoke test | x86_64 emulator (API 35): plays, keeps playing 60 s with the screen off, media keys, resumes the exact place after a force-stop, no crash or ANR |
 
 ## Open
 
-* **Android platform integration** (above). Without it the APK runs and
-  plays, but playback is not kept alive in the background and there are no
-  lock-screen controls; folders are opened through Qt's own dialog rather
-  than the Storage Access Framework. Needs a device test.
+* **Android on a real phone**: Bluetooth and car controls, headset
+  multi-press timing, audio focus against calls and navigation, unplugging
+  headphones, vendor battery savers and Android 9–12 need a device. The
+  folder picker, `content://` folders and export are built but not yet
+  exercised on the emulator. Android Auto and starting playback from a
+  media button while the app is closed are out of scope (ADR-026).
 * Release signing (APK/AAB), armeabi-v7a, a Windows installer and icon.
 * Edit details screen; facet choices are not remembered between launches.
 * Streaming and downloading from the live LibriVox and Internet Archive
