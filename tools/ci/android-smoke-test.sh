@@ -6,7 +6,9 @@
 # plays the book from make-smoke-media.sh and checks with adb + dumpsys:
 #   a  it plays: media session PLAYING, a mediaPlayback foreground service
 #   b  Home + screen off for 60 s: still PLAYING, the position advanced
-#   c  KEYCODE_MEDIA_PAUSE -> PAUSED, KEYCODE_MEDIA_PLAY -> PLAYING
+#   c  media keys: PAUSE/PLAY with the screen off (the path headset and
+#      Bluetooth keys take), a PLAY_PAUSE press toggles, and `input keyevent`
+#      KEYCODE_MEDIA_PAUSE/PLAY with Akroa in the background
 #   d  force-stop while playing, relaunch: the position is restored
 #   e  no crash, fatal exception or ANR in logcat
 # plus reported (not failing) observations: POST_NOTIFICATIONS asked at the
@@ -88,7 +90,11 @@ unlock() {
 log "device"
 adb shell getprop ro.build.version.release
 adb shell getprop ro.build.version.sdk
+# A setup app of the google_apis image can raise an ANR dialog that takes the
+# focus away from everything else; it plays no part in the test.
+adb shell pm disable-user --user 0 com.google.android.googlesdksetup > /dev/null 2>&1 || true
 unlock
+adb shell input keyevent KEYCODE_HOME
 
 log "install"
 adb install -r "$apk" || { fail "install"; exit 1; }
@@ -177,19 +183,42 @@ else
 fi
 
 # (c) ------------------------------------------------------------------------
-adb shell input keyevent KEYCODE_MEDIA_PAUSE
+# A headset or Bluetooth key with the screen off goes from the input policy
+# straight to MediaSessionService; `cmd media_session dispatch` takes that
+# path. (`input keyevent` is injected: with the screen off it goes to the
+# focused window, and there is none, so it is checked below with the screen on.)
+dispatch() { adb shell cmd media_session dispatch "$1" > /dev/null 2>&1 || adb shell media dispatch "$1"; }
+dispatch pause
 if wait_state 2 10; then
-    pass "c: KEYCODE_MEDIA_PAUSE (screen off) -> PAUSED at $(session_position) ms"
+    pass "c: media key PAUSE, screen off -> PAUSED at $(session_position) ms"
 else
-    fail "c: KEYCODE_MEDIA_PAUSE did not pause (state $(session_state))"
+    fail "c: media key PAUSE with the screen off did not pause (state $(session_state))"
 fi
-sleep 3
-adb shell input keyevent KEYCODE_MEDIA_PLAY
+sleep 2
+dispatch play
 if wait_state 3 10; then
-    pass "c: KEYCODE_MEDIA_PLAY (screen off) -> PLAYING at $(session_position) ms"
+    pass "c: media key PLAY, screen off -> PLAYING at $(session_position) ms"
 else
-    fail "c: KEYCODE_MEDIA_PLAY did not resume (state $(session_state))"
+    fail "c: media key PLAY with the screen off did not resume (state $(session_state))"
 fi
+sleep 2
+dispatch play-pause # LR-INT-6: one press toggles
+if wait_state 2 10; then
+    dispatch play-pause
+    if wait_state 3 10; then
+        pass "c: PLAY_PAUSE single press toggles: PAUSED, then PLAYING again"
+    else
+        fail "c: second PLAY_PAUSE press did not resume (state $(session_state))"
+    fi
+else
+    fail "c: PLAY_PAUSE single press did not pause (state $(session_state))"
+fi
+sleep 11
+hook_before=$(logged_position playing)
+adb shell "cmd media_session dispatch headsethook; cmd media_session dispatch headsethook" > /dev/null 2>&1
+sleep 3
+hook_after=$(session_position)
+note "LR-INT-6 double press (two HEADSETHOOK dispatches): state $(session_state), position ${hook_before:-?} -> ${hook_after:-?} ms (skip forward expected: +30 s), log: $(adb logcat -d -s AkroaPlayback:I | grep -E 'media button|command=' | tail -n 3 | sed -E 's/.*AkroaPlayback: //' | tr '\n' ' ')"
 
 # Doze (reported only): forced deep idle for 20 s.
 doze_before=$(logged_position playing)
@@ -204,6 +233,25 @@ adb shell dumpsys battery reset
 adb shell input keyevent KEYCODE_WAKEUP
 sleep 3
 shot 04-lock-screen
+
+# Screen on, Akroa behind the launcher: injected keys reach the focused app,
+# which hands media keys it does not use to the media session.
+unlock
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell input keyevent KEYCODE_MEDIA_PAUSE
+if wait_state 2 10; then
+    pass "c: input keyevent KEYCODE_MEDIA_PAUSE (background) -> PAUSED at $(session_position) ms"
+else
+    fail "c: input keyevent KEYCODE_MEDIA_PAUSE did not pause (state $(session_state); $(focused_window | sed -E 's/^ +//'))"
+fi
+sleep 2
+adb shell input keyevent KEYCODE_MEDIA_PLAY
+if wait_state 3 10; then
+    pass "c: input keyevent KEYCODE_MEDIA_PLAY (background) -> PLAYING at $(session_position) ms"
+else
+    fail "c: input keyevent KEYCODE_MEDIA_PLAY did not resume (state $(session_state))"
+fi
 
 # (d) ------------------------------------------------------------------------
 sleep 12 # a periodic save (every 4 s) and a logged refresh
