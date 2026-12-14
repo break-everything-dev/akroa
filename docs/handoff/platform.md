@@ -55,16 +55,23 @@ drives the Wi-Fi lock.
   every 4 s and on suspend.
 
 ## Verified on the emulator (CI job `Android · emulator smoke test`)
-`tools/ci/android-smoke-test.sh` on API 35 `google_apis` x86_64 (Pixel 6 profile), APK built with
-`AKROA_TEST_HOOKS` (`--play`; hooks arrive as Qt's `applicationArguments` extra, honoured only in
-debuggable APKs). A 2 × 4 min generated MP3 book is pushed into the app's external files dir.
-Checks (adb + `dumpsys media_session` / `activity services`, MediaBridge's logcat lines):
-a) PLAYING + mediaPlayback foreground service; b) Home + `KEYCODE_SLEEP` + 60 s: still PLAYING,
-position advanced; c) `KEYCODE_MEDIA_PAUSE`/`PLAY` with the screen off; d) force-stop while
-playing → relaunch restores the place (paused); e) no crash/ANR for the package. Reported only:
-AR-11 timing, safe-area values, 20 s of forced Doze. Artefact `akroa-android-emulator-smoke-test`:
-screenshots (app, notification shade, lock screen, after relaunch), logcat, dumpsys, summary.
-Results of the latest run: see the PR.
+`tools/ci/android-smoke-test.sh`, API 35 `google_apis` x86_64 (Pixel 6), APK with
+`AKROA_TEST_HOOKS` (`--add-root … --load-book first --play` via Qt's `applicationArguments`
+extra, honoured only in debuggable APKs). Book: 2 × 4 min generated MP3s in the app's files dir
+(`run-as` could not read its external files dir, so the script falls back to the internal one).
+Assertions, from `dumpsys media_session`, `dumpsys activity services` and MediaBridge's logcat:
+a) PLAYING and a foreground service with `types=0x00000002` (mediaPlayback); b) Home +
+`KEYCODE_SLEEP`, 60 s: still PLAYING, the position advanced ~69 s (e.g. 14 343 → 83 698 ms);
+c) screen off: media keys PAUSE/PLAY and a single PLAY_PAUSE press (toggle) via
+`cmd media_session dispatch`, the path headset/Bluetooth keys take; screen on, Akroa behind the
+launcher: `input keyevent KEYCODE_MEDIA_PAUSE`/`PLAY`; d) force-stop while playing, relaunch:
+paused at the saved place (≤ 4 s back); e) no ANR, Java crash or native crash for the package.
+Reported: `POST_NOTIFICATIONS` asked after the first play; safe area 0 → top 49 / bottom 48 dp;
+a double HEADSETHOOK press skips forward 30 s; playback goes on through 20 s of forced Doze.
+Emulator quirks the script handles: media keys are ignored until setup is complete (set), and
+`input keyevent` with the screen off reaches no window (Android sends injected keys to the
+focused window). Artefact `akroa-android-emulator-smoke-test`: screenshots (first play, app,
+notification shade, lock screen, after relaunch), logcat, dumpsys, `summary.txt`.
 
 ## Needs a real phone
 Bluetooth (AVRCP next/previous, car head units), real headset multi-press timing, audio focus
