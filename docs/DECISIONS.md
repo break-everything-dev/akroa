@@ -127,6 +127,7 @@ The licence is the `LICENSE` file plus an SPDX header in every source file.
 **Decision.** Working name **Dogear** (a dog-ear marks your place; it also
 has "ear" in it). Application id `io.github.break_everything_dev.akroa`.
 Both are set once in `cmake/AkroaOptions.cmake`.
+*Superseded by ADR-030: the project is now called Akroa.*
 
 ## ADR-015 — Settings are schema driven
 **Context.** OB-8 asks for hierarchical settings that stay simple for new
@@ -264,3 +265,21 @@ Bluetooth/headset keys, Wear and Assistant see the same thing.
 **Consequences.** About 400 lines of Java we own. Android Auto (a
 browsable `MediaBrowserService`) and cold-start playback resumption are
 still out of scope (ADR-026); revisit Media3 if they come in.
+
+## ADR-030 — Name: Akroa
+**Context.** The working name Dogear (ADR-014) is already used by other
+websites. The owner wanted a short name tied to listening that no
+audiobook or audio product uses. Candidates were checked against the app
+stores, GitHub, trademark records and their meaning in other languages;
+nearly every "audio" plus English word was taken.
+**Decision.** **Akroa** (AK-roh-ah), from the ancient Greek *akróasis*: a
+listening, or a work read aloud to an audience. Application id
+`io.github.break_everything_dev.akroa`; repository
+`break-everything-dev/akroa`. The whole history was rewritten so the old
+name stays only where it records a fact: ADR-014, and the "Dogear Tests"
+artist tag of the format fixtures (`tools/make-test-media.sh`), which were
+not regenerated so that they stay byte-identical.
+**Consequences.** Settings, the library database (`application_id` now
+"AKRO") and downloads live under the new name, so data from earlier builds
+is not picked up; nothing had been released. The folded-corner mark stays:
+it is the app's sign for "partway through", not a pun on the name.

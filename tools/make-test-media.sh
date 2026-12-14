@@ -92,6 +92,7 @@ ff -f lavfi -i "$(tone 523 6)" -i "$work/chapters.ffmeta" -i "$work/time.jpg" \
     -fflags +bitexact -flags:a +bitexact "$out/single/The Time Machine (chapters).mp3"
 
 # --- one short file per container format (OB-2) ------------------------------
+# The artist predates the rename to Akroa (ADR-030); kept so the samples stay byte-identical.
 common=(-metadata title="Format sample" -metadata album="Format Samples" -metadata artist="Dogear Tests")
 ff -f lavfi -i "$(tone 440 1)" -ac 1 -c:a libmp3lame -b:a 16k "${bitexact[@]}" "${common[@]}" "$out/formats/sample.mp3"
 ff -f lavfi -i "$(tone 440 1)" -ac 1 -c:a aac -b:a 24k "${bitexact[@]}" "${common[@]}" "$out/formats/sample.m4a"

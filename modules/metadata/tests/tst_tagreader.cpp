@@ -183,6 +183,7 @@ private Q_SLOTS:
         QCOMPARE(t.container, container);
         QCOMPARE(t.title, u"Format sample"_s);
         QCOMPARE(t.album, u"Format Samples"_s);
+        // Tagged before the project was renamed (ADR-030); kept byte-identical.
         QVERIFY2(t.authors == QStringList{u"Dogear Tests"_s}, qPrintable(t.authors.join(u'|')));
         QCOMPARE(t.authorBasis, AuthorBasis::Artist);
         QVERIFY2(qAbs(t.durationMs - 1000) <= ToleranceMs,

@@ -1,6 +1,10 @@
 # Akroa
 
-*An audiobook reader that always keeps your place.*
+*A feature-rich audiobook player.*
+
+**Akroa** (AK-roh-ah) comes from the ancient Greek *akróasis* (ἀκρόασις):
+a listening, or a work read aloud to an audience. Aristotle's *Physics*
+was originally titled *Phusikē akroasis*, often rendered "lectures on nature".
 
 Akroa plays audiobooks from folders, single files and never-unpacked
 archives, remembers exactly where you were in every one of them, and can
