@@ -233,6 +233,7 @@ process in the foreground; audio focus, the becoming-noisy receiver and wake
 locks are handled explicitly. Swiping the app away ends playback (Qt exits
 the process), so the position is persisted aggressively. Android Auto is out
 of scope for v1. **This needs a device spike before it is called done.**
+*Amended by ADR-029: the framework MediaSession instead of Media3.*
 
 ## ADR-027 — Android storage through the Storage Access Framework only
 **Decision.** Library folders are picked as SAF trees and the grant is
@@ -247,3 +248,21 @@ seconds while playing and on every state change. A process kill never loses
 an acknowledged write; a power cut can lose only the last transactions
 without corrupting the file. `synchronous=FULL` on the writer remains
 available as a setting-free fallback if field reports ever show otherwise.
+
+## ADR-029 — Android media session: the framework `MediaSession`, not Media3
+**Context.** ADR-026 planned a Media3 `MediaSessionService` with a proxy
+`SimpleBasePlayer`. Media3 is a Gradle dependency; Qt's build has no hook
+for one, so `android/build.gradle` would become a fork of Qt's template
+to re-diff on every Qt release (tech notes §10), plus Media3 and Guava in
+every APK. The proxy player also adds a second state machine on the main
+looper, and Media3 decides by itself when to enter and leave the
+foreground, while Akroa needs explicit focus, noisy and pause rules.
+**Decision.** Use `android.media.session.MediaSession` with a
+`Notification.MediaStyle` notification and a plain foreground service of
+type `mediaPlayback` (`MediaBridge.java`, `PlaybackService.java`). These are
+framework APIs (API 21+): no Gradle change, no new library. Media3 is
+built on the same platform session, so lock screen, notification,
+Bluetooth/headset keys, Wear and Assistant see the same thing.
+**Consequences.** About 400 lines of Java we own. Android Auto (a
+browsable `MediaBrowserService`) and cold-start playback resumption are
+still out of scope (ADR-026); revisit Media3 if they come in.
