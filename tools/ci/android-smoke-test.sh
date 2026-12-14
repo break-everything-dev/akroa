@@ -6,9 +6,9 @@
 # plays the book from make-smoke-media.sh and checks with adb + dumpsys:
 #   a  it plays: media session PLAYING, a mediaPlayback foreground service
 #   b  Home + screen off for 60 s: still PLAYING, the position advanced
-#   c  media keys: PAUSE/PLAY with the screen off (the path headset and
-#      Bluetooth keys take), a PLAY_PAUSE press toggles, and `input keyevent`
-#      KEYCODE_MEDIA_PAUSE/PLAY with Dogear in the background
+#   c  KEYCODE_MEDIA_PAUSE -> PAUSED, KEYCODE_MEDIA_PLAY -> PLAYING with the
+#      screen off and again with the screen on and Dogear in the background;
+#      a PLAY_PAUSE press on the headset path toggles (LR-INT-6)
 #   d  force-stop while playing, relaunch: the position is restored
 #   e  no crash, fatal exception or ANR in logcat
 # plus reported (not failing) observations: POST_NOTIFICATIONS asked at the
@@ -55,7 +55,7 @@ session_state() {
         *) tr -dc '0-9' <<< "$value" ;;
     esac
 }
-session_position() { session_line | sed -E 's/.*position=([0-9]+).*/\1/'; }
+session_position() { session_line | sed -E 's/.*\{state=[^,]*, position=([0-9]+).*/\1/'; }
 wait_state() { # wait_state <number> <seconds>
     local want="$1" i
     for ((i = 0; i < $2; i++)); do
@@ -93,6 +93,11 @@ adb shell getprop ro.build.version.sdk
 # A setup app of the google_apis image can raise an ANR dialog that takes the
 # focus away from everything else; it plays no part in the test.
 adb shell pm disable-user --user 0 com.google.android.googlesdksetup > /dev/null 2>&1 || true
+# MediaSessionService drops media keys until setup is complete ("Not
+# dispatching media key event because user setup is in progress"); a phone in
+# use is set up.
+adb shell settings put secure user_setup_complete 1
+adb shell settings put global device_provisioned 1
 unlock
 adb shell input keyevent KEYCODE_HOME
 
@@ -183,30 +188,28 @@ else
 fi
 
 # (c) ------------------------------------------------------------------------
-# A headset or Bluetooth key with the screen off goes from the input policy
-# straight to MediaSessionService; `cmd media_session dispatch` takes that
-# path. (`input keyevent` is injected: with the screen off it goes to the
-# focused window, and there is none, so it is checked below with the screen on.)
-dispatch() { adb shell cmd media_session dispatch "$1" > /dev/null 2>&1 || adb shell media dispatch "$1"; }
-dispatch pause
+adb shell input keyevent KEYCODE_MEDIA_PAUSE
 if wait_state 2 10; then
-    pass "c: media key PAUSE, screen off -> PAUSED at $(session_position) ms"
+    pass "c: input keyevent KEYCODE_MEDIA_PAUSE, screen off -> PAUSED at $(session_position) ms"
 else
-    fail "c: media key PAUSE with the screen off did not pause (state $(session_state))"
+    fail "c: KEYCODE_MEDIA_PAUSE with the screen off did not pause (state $(session_state); $(focused_window | sed -E 's/^ +//'))"
 fi
 sleep 2
-dispatch play
+adb shell input keyevent KEYCODE_MEDIA_PLAY
 if wait_state 3 10; then
-    pass "c: media key PLAY, screen off -> PLAYING at $(session_position) ms"
+    pass "c: input keyevent KEYCODE_MEDIA_PLAY, screen off -> PLAYING at $(session_position) ms"
 else
-    fail "c: media key PLAY with the screen off did not resume (state $(session_state))"
+    fail "c: KEYCODE_MEDIA_PLAY with the screen off did not resume (state $(session_state))"
 fi
 sleep 2
-dispatch play-pause # LR-INT-6: one press toggles
+# Headset and Bluetooth keys reach MediaSessionService directly; `cmd
+# media_session dispatch` takes that path. LR-INT-6: one press toggles.
+dispatch() { adb shell cmd media_session dispatch "$1" > /dev/null; }
+dispatch play-pause
 if wait_state 2 10; then
     dispatch play-pause
     if wait_state 3 10; then
-        pass "c: PLAY_PAUSE single press toggles: PAUSED, then PLAYING again"
+        pass "c: PLAY_PAUSE single press (media_session dispatch), screen off: PAUSED, then PLAYING"
     else
         fail "c: second PLAY_PAUSE press did not resume (state $(session_state))"
     fi
