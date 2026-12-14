@@ -2,6 +2,7 @@
 #include "AppBackend.h"
 
 #include "AppContext.h"
+#include "Logging.h"
 #include "SettingsStore.h"
 
 #include <QDesktopServices>
@@ -12,6 +13,10 @@
 #include <QJSEngine>
 #include <QPalette>
 #include <QStyleHints>
+#include <QWindow>
+
+#include <akroa/platform/FolderPicker.h>
+#include <akroa/platform/Platform.h>
 
 #include <utility>
 
@@ -47,6 +52,8 @@ AppBackend::AppBackend(AppContext &context, QObject *parent)
 {
     if (QCoreApplication::instance())
         QCoreApplication::instance()->installEventFilter(this);
+    if (platform::FolderPicker *picker = context.folderPicker())
+        connect(picker, &platform::FolderPicker::picked, this, &AppBackend::folderPicked);
 }
 
 AppBackend::~AppBackend()
@@ -89,10 +96,37 @@ QString AppBackend::platform() const
 
 bool AppBackend::canPickFolders() const
 {
+    if (m_context.folderPicker()) // Android: the SAF picker (ADR-027)
+        return true;
 #if AKROA_HAS_WIDGETS
     return hasWidgets();
 #else
-    return false; // Android: the platform module's SAF picker (ADR-027)
+    return false;
+#endif
+}
+
+bool AppBackend::hasSystemMediaControls() const
+{
+    return platform::hasSystemMediaControls();
+}
+
+void AppBackend::trackSafeArea(QWindow *window)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+    if (!window)
+        return;
+    const auto update = [this](const QMargins &margins) {
+        if (margins == m_insets)
+            return;
+        m_insets = margins;
+        qCInfo(lcApp) << "Safe area (dp): top" << margins.top() << "bottom" << margins.bottom()
+                      << "left" << margins.left() << "right" << margins.right();
+        Q_EMIT insetsChanged();
+    };
+    connect(window, &QWindow::safeAreaMarginsChanged, this, update);
+    update(window->safeAreaMargins());
+#else
+    Q_UNUSED(window) // Qt < 6.9 reports no safe area; Android builds use 6.12 (ADR-023)
 #endif
 }
 
@@ -190,6 +224,13 @@ void AppBackend::openExternal(const QVariant &link)
 
 void AppBackend::pickFolder(const QString &purpose)
 {
+    if (platform::FolderPicker *picker = m_context.folderPicker()) {
+        // Library folders are only ever read (OB-14); exports add files.
+        picker->pick(purpose,
+                     purpose == "export"_L1 ? platform::FolderPicker::Access::ReadWrite
+                                            : platform::FolderPicker::Access::Read);
+        return;
+    }
 #if AKROA_HAS_WIDGETS
     if (hasWidgets()) {
         auto *dialog = new QFileDialog(nullptr, tr("Choose a folder"));

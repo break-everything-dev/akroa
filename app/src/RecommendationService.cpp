@@ -11,6 +11,7 @@
 #include "SettingsStore.h"
 
 #include <akroa/catalog/CatalogProvider.h>
+#include <akroa/platform/NetworkMonitor.h>
 #include <akroa/playback/PlayerController.h>
 #include <akroa/recommend/AutoDownloadPlanner.h>
 #include <akroa/recommend/CatalogQuery.h>
@@ -553,9 +554,11 @@ void RecommendationService::planAutoDownloads()
         state.recommended.append(option);
     }
     state.pendingRecommended = static_cast<int>(automatic.size());
-    state.network = m_context.settings().value(u"privacy/offlineMode"_s).toBool()
-        ? recommend::NetworkKind::Offline
-        : recommend::NetworkKind::Unmetered; // desktop; platform module later
+    if (m_context.settings().value(u"privacy/offlineMode"_s).toBool())
+        state.network = recommend::NetworkKind::Offline;
+    else
+        state.network = m_context.network().isMetered() ? recommend::NetworkKind::Metered
+                                                        : recommend::NetworkKind::Unmetered;
     state.freeSpaceBytes = QStorageInfo(m_context.downloadsDirectory()).bytesAvailable();
     state.declinedKeys = storedKeys(DeclinedKey);
 
