@@ -66,11 +66,11 @@ c) screen off: media keys PAUSE/PLAY and a single PLAY_PAUSE press (toggle) via
 `cmd media_session dispatch`, the path headset/Bluetooth keys take; screen on, Akroa behind the
 launcher: `input keyevent KEYCODE_MEDIA_PAUSE`/`PLAY`; d) force-stop while playing, relaunch:
 paused at the saved place (≤ 4 s back); e) no ANR, Java crash or native crash for the package.
-Reported: `POST_NOTIFICATIONS` asked after the first play; safe area 0 → top 49 / bottom 48 dp;
+Reported: `POST_NOTIFICATIONS` asked after the first play; safe area 0 → top 49 / bottom 24–48 dp;
 a double HEADSETHOOK press skips forward 30 s; playback goes on through 20 s of forced Doze.
 Emulator quirks the script handles: media keys are ignored until setup is complete (set), and
-`input keyevent` with the screen off reaches no window (Android sends injected keys to the
-focused window). Artefact `akroa-android-emulator-smoke-test`: screenshots (first play, app,
+`input keyevent` with the screen off works only when the keyguard window has focus (Android sends
+injected keys to the focused window; one run had none), so it is reported, not asserted. Artefact `akroa-android-emulator-smoke-test`: screenshots (first play, app,
 notification shade, lock screen, after relaunch), logcat, dumpsys, `summary.txt`.
 
 ## Needs a real phone
