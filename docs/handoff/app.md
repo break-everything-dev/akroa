@@ -12,7 +12,7 @@ AppContext ── SettingsStore (schema resource + QSettings)
            ── storage::Database (AppLocalDataLocation/dogear.sqlite, WAL, synchronous=NORMAL) + repositories
            ── CompositeFileAccess{LocalFileAccess} ── ContainerMediaOpener
            ── library::CoverStore (dataDir/covers) ── ModuleLibraryScanner → library::LibraryScanner
-           ── NullMediaSession ⇄ PlayerController ← QtMultimediaEngine; ProgressTracker → ProgressRepository
+           ── platform::createMediaSession() ⇄ PlayerController ← QtMultimediaEngine; ProgressTracker → ProgressRepository
            ── catalog: HttpClient → LibriVoxProvider, LinkResolver, DownloadManager (dataDir/downloads,
            │           a managed library root "Downloads", ADR-011/017)
            ── RecommendationService (recommend: SeriesNavigator, ContentBasedRecommender, planAutoDownloads)
@@ -71,7 +71,8 @@ Playback, catalogue (budget, concurrency, offline mode, link consent), auto-down
   a stored position-before-finish would need a storage migration.
 - Facet `coverUrl` is empty; person biography/portrait are filled only when stored.
 - Series gaps carry sequence numbers only (no catalogue series data). Auto-download used bytes untracked.
-- Streaming not exercised against real servers. Android: SAF picker, suspend flush, insets, metering.
+- Streaming not exercised against real servers. Android integration (SAF picker, suspend flush, insets,
+  metering, media session): `docs/handoff/platform.md`.
 
 ## Changes in other modules (with tests), cumulative
 playback: resume offset in unknown-length tracks; QA-10 test. catalog: `DownloadManager::remove`.

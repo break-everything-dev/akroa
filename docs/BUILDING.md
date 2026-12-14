@@ -10,6 +10,7 @@ disagree, CI is right.
 | Linux (release) | 6.12.1 | GCC 13 | pinned sources | `dogear-linux-x86_64-appimage` |
 | Windows | 6.12.1 `win64_msvc2022_64` | MSVC (VS 2026 on the runner) | pinned sources | `dogear-windows-x64` |
 | Android | 6.12.1 `android_arm64_v8a` | NDK r30, JDK 21 | pinned sources, NDK zlib | `dogear-android-arm64-v8a-apk` |
+| Android (emulator test) | 6.12.1 `android_x86_64` | NDK r30, JDK 21 | pinned sources, NDK zlib | `dogear-android-emulator-smoke-test` (screenshots, logcat, dumpsys) |
 
 ## CMake options
 
@@ -23,6 +24,7 @@ disagree, CI is right.
 | `DOGEAR_WITH_LIBARCHIVE` | `ON` | 7z/RAR/tar support; without it only ZIP is readable |
 | `DOGEAR_DEPS_DOWNLOAD_DIR` | `<build>/_deps/downloads` | Where source tarballs are kept (CI caches it) |
 | `DOGEAR_ANDROID_TARGET_SDK` | `37` | Android `targetSdkVersion` |
+| `DOGEAR_TEST_HOOKS` | `OFF` | Start-up hooks for device tests (`--play`); CI's emulator build only, never a shipped build |
 
 ## Third-party libraries (ADR-025)
 
@@ -111,6 +113,36 @@ An APK from a different CI run may be signed with a different debug key;
 uninstall first if `adb install` reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
 
 The Android packaging lives in `android/` (`QT_ANDROID_PACKAGE_SOURCE_DIR`):
-the manifest (package `DOGEAR_APP_ID`, minSdk 28, targetSdk 37, INTERNET only,
-backup off) and launcher icons rendered from `packaging/icons/dogear.svg` by
-`packaging/icons/render.sh`.
+- the manifest: package `DOGEAR_APP_ID`, minSdk 28, targetSdk 37, backup off,
+  Qt's event loop kept running in the background (`android.app.background_running`).
+  Permissions are INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE,
+  FOREGROUND_SERVICE_MEDIA_PLAYBACK, POST_NOTIFICATIONS and WAKE_LOCK. Qt
+  modules may not add their own; there is no storage permission (SAF only, ADR-027);
+- `src/io/github/break_everything_dev/dogear/platform/*.java`: the media
+  session bridge, the playback service, SAF and connectivity helpers and the
+  folder-picker activity. They are framework APIs only, so Qt's Gradle template
+  is used unchanged (ADR-029). Their C++ side is `modules/platform/src/android`;
+- `res/`: launcher icons rendered from `packaging/icons/dogear.svg` by
+  `packaging/icons/render.sh`, the notification icon and its texts.
+
+Java changes compile only in the Android CI jobs (the sandbox and the desktop
+build never see them).
+
+### Emulator smoke test
+
+The `android-emulator` CI job builds an `x86_64` APK with
+`-DDOGEAR_TEST_HOOKS=ON` and runs `tools/ci/android-smoke-test.sh` on an
+API 35 `google_apis` emulator. The book it plays comes from
+`tools/ci/make-smoke-media.sh` (needs ffmpeg). The same works locally against
+any emulator or phone that `adb` sees:
+
+```sh
+tools/ci/make-smoke-media.sh /tmp/smoke-media
+tools/ci/android-smoke-test.sh dogear-android-x86_64-test.apk /tmp/smoke-media /tmp/smoke-results
+```
+
+The hooks reach the app as Qt's `applicationArguments` intent extra, which Qt
+honours only in debuggable APKs:
+`adb shell "am start -n <pkg>/org.qtproject.qt.android.bindings.QtActivity --es applicationArguments '--add-root <dir> --load-book first --play'"`.
+The emulator needs an audio device: do not start it with `-no-audio` (CI sets
+`QEMU_AUDIO_DRV=none` instead).
