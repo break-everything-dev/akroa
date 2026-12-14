@@ -301,12 +301,12 @@ jobs:
 
   android-emulator:
     name: Android · emulator smoke test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04                    # as the arm64 job; its runners have KVM
     timeout-minutes: 45
     env:
       ANDROID_NDK_VERSION: '30.0.16248370'
       ANDROID_PLATFORM: '37.0'
-      ANDROID_ABI: x86_64
+      AKROA_ABI: x86_64
       EMULATOR_API: '35'                     # Android 15: edge-to-edge is enforced
       QEMU_AUDIO_DRV: none                   # a guest audio device, no host sound
     steps:
@@ -345,8 +345,8 @@ jobs:
       - name: Work around Qt 6.12.1's Android FFmpeg file names
         run: |
           # Same as the arm64 job (see there), for this ABI.
-          sed -i -E "s#lib/lib(avcodec|avformat|avutil|swscale|swresample)_${ANDROID_ABI}\.so#lib/lib\1.so#" \
-            "$QT_ROOT_DIR/lib/Qt6Multimedia_${ANDROID_ABI}-android-dependencies.xml"
+          sed -i -E "s#lib/lib(avcodec|avformat|avutil|swscale|swresample)_${AKROA_ABI}\.so#lib/lib\1.so#" \
+            "$QT_ROOT_DIR/lib/Qt6Multimedia_${AKROA_ABI}-android-dependencies.xml"
 
       - uses: actions/cache@v4
         with:
@@ -396,6 +396,13 @@ jobs:
           # No -no-audio: the player needs an output device (QEMU_AUDIO_DRV=none).
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
           script: bash tools/ci/android-smoke-test.sh akroa-android-x86_64-test.apk smoke-media smoke-results
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: akroa-android-emulator-configure-log
+          path: build/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         if: always()
