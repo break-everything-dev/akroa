@@ -57,8 +57,9 @@ drives the Wi-Fi lock.
 ## Verified on the emulator (CI job `Android · emulator smoke test`)
 `tools/ci/android-smoke-test.sh`, API 35 `google_apis` x86_64 (Pixel 6), APK with
 `AKROA_TEST_HOOKS` (`--add-root … --load-book first --play` via Qt's `applicationArguments`
-extra, honoured only in debuggable APKs). Book: 2 × 4 min generated MP3s in the app's files dir
-(`run-as` could not read its external files dir, so the script falls back to the internal one).
+extra, honoured only in debuggable APKs). Book: 2 × 4 min generated MP3s, pushed into the app's
+external files dir; if the app's own scan finds nothing there, copied into its internal files dir
+with `run-as` (`summary.txt` says which was used).
 Assertions, from `dumpsys media_session`, `dumpsys activity services` and MediaBridge's logcat:
 a) PLAYING and a foreground service with `types=0x00000002` (mediaPlayback); b) Home +
 `KEYCODE_SLEEP`, 60 s: still PLAYING, the position advanced ~69 s (e.g. 14 343 → 83 698 ms);

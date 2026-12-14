@@ -105,24 +105,64 @@ log "install"
 adb install -r "$apk" || { fail "install"; exit 1; }
 adb shell pm revoke "$pkg" android.permission.POST_NOTIFICATIONS 2> /dev/null || true
 
+media_files=$(find "$media" -type f | wc -l)
+launch_with_hooks() { # launch_with_hooks <library root>
+    adb logcat -c
+    adb shell "am start -W -n $pkg/$activity --es applicationArguments '--add-root $1 --load-book first --play'"
+}
+# Files the app's start-up scan walked (0 until the scan is done).
+scanned_files() {
+    local i
+    for ((i = 0; i < 40; i++)); do
+        if adb logcat -d | grep -q 'akroa.library: scan done'; then
+            adb logcat -d | grep -E 'akroa.library: walked [0-9]+ files' \
+                | sed -E 's/.*walked ([0-9]+) files.*/\1/' | sort -n | tail -n 1
+            return
+        fi
+        sleep 1
+    done
+    echo 0
+}
+# The app's internal files dir, through run-as (the APK is debuggable).
+copy_fixtures_internal() {
+    local attempt count=0
+    adb shell rm -rf /data/local/tmp/akroa-media
+    adb push "$media/." /data/local/tmp/akroa-media/ > /dev/null
+    adb shell chmod -R a+rX /data/local/tmp/akroa-media
+    for attempt in 1 2 3 4 5; do
+        adb shell run-as "$pkg" sh -c "'mkdir -p files/fixtures && cp -r /data/local/tmp/akroa-media/. files/fixtures/'"
+        count=$(adb shell run-as "$pkg" sh -c "'find files/fixtures -type f | wc -l'" | tr -dc '0-9')
+        [[ "${count:-0}" -ge "$media_files" ]] && return 0
+        echo "copy attempt $attempt: ${count:-0} of $media_files files"
+        sleep 2
+    done
+    adb shell run-as "$pkg" ls -lR files
+    return 1
+}
+
 log "fixtures into the app's external files dir"
 root="/storage/emulated/0/Android/data/$pkg/files/fixtures"
 adb shell mkdir -p "$root"
 adb push "$media/." "$root/" > /dev/null
-if adb shell run-as "$pkg" ls "'$root/Smoke Test Book'" > /dev/null 2>&1; then
-    note "fixtures in the external files dir ($root)"
+launch_with_hooks "$root"
+walked=$(scanned_files)
+if [[ "${walked:-0}" -ge "$media_files" ]]; then
+    note "fixtures read from the external files dir ($walked files)"
 else
-    # Fallback: the app's internal files dir through run-as (debuggable APK).
-    adb push "$media/." /data/local/tmp/akroa-media/ > /dev/null
-    adb shell run-as "$pkg" sh -c "'mkdir -p files/fixtures && cp -r /data/local/tmp/akroa-media/. files/fixtures/'"
+    note "the app found ${walked:-0} of $media_files files in its external files dir; using its internal files dir"
+    adb shell am force-stop "$pkg"
+    adb shell pm clear "$pkg" > /dev/null # forget the root it could not read
+    copy_fixtures_internal || { fail "fixtures could not be copied into the app"; exit 1; }
     root="/data/user/0/$pkg/files/fixtures"
-    note "external files dir not readable by the app; fixtures in $root"
+    launch_with_hooks "$root"
+    walked=$(scanned_files)
+    if [[ "${walked:-0}" -lt "$media_files" ]]; then
+        fail "the app found ${walked:-0} of $media_files files in $root"
+        adb logcat -d | grep -E 'akroa\.' | tail -n 20
+        exit 1
+    fi
+    note "fixtures read from $root ($walked files)"
 fi
-
-log "launch with test hooks"
-adb logcat -c
-args="--add-root $root --load-book first --play"
-adb shell "am start -W -n $pkg/$activity --es applicationArguments '$args'"
 
 # (a) ------------------------------------------------------------------------
 if wait_state 3 90; then
