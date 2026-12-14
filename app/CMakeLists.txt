@@ -14,7 +14,7 @@ if(NOT ANDROID)
     find_package(Qt6 6.4 QUIET COMPONENTS Widgets)
 endif()
 
-foreach(module core containers storage metadata playback catalog recommend library)
+foreach(module core containers storage metadata playback catalog recommend platform library)
     if(NOT TARGET dogear::${module})
         message(FATAL_ERROR "app needs the '${module}' module (add it to DOGEAR_MODULES)")
     endif()
@@ -68,7 +68,7 @@ target_include_directories(dogear_app PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/backend")
 target_link_libraries(dogear_app PUBLIC
     dogear::core dogear::containers dogear::storage dogear::playback dogear::library
-    dogear::catalog dogear::recommend
+    dogear::catalog dogear::recommend dogear::platform
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 target_compile_definitions(dogear_app PUBLIC
     DOGEAR_APP_NAME="${DOGEAR_APP_NAME}"
@@ -94,6 +94,10 @@ target_link_libraries(dogear PRIVATE
     Qt6::Quick Qt6::Sql Qt6::Multimedia)
 set_target_properties(dogear PROPERTIES WIN32_EXECUTABLE ON MACOSX_BUNDLE ON)
 dogear_target_defaults(dogear)
+if(DOGEAR_TEST_HOOKS)
+    # CI-only start-up hooks (--play); never in a build that is shipped.
+    target_compile_definitions(dogear PRIVATE DOGEAR_TEST_HOOKS=1)
+endif()
 if(ANDROID)
     # APK packaging (docs/BUILDING.md). SDK levels: ADR-023. The QML root is
     # where androiddeployqt looks for the imports whose Qt plugins it bundles.

@@ -16,11 +16,14 @@
 #include <dogear/catalog/CatalogProvider.h>
 #include <dogear/catalog/DownloadManager.h>
 #include <dogear/catalog/Exporter.h>
+#include <dogear/platform/DocumentExport.h>
+#include <dogear/platform/NetworkMonitor.h>
 #include <dogear/playback/PlayerController.h>
 #include <dogear/storage/BookRepository.h>
 
 #include <QDir>
 #include <QJSEngine>
+#include <QMimeDatabase>
 #include <QThread>
 
 using namespace Qt::StringLiterals;
@@ -104,6 +107,8 @@ DownloadsBackend::DownloadsBackend(AppContext &context, QObject *parent)
                                  "progress", "bytesPerSecond", "errorText", "statusText"},
                                 this))
 {
+    connect(&context.network(), &platform::NetworkMonitor::meteredChanged, this,
+            &DownloadsBackend::changed);
     catalog::DownloadManager &manager = context.downloadManager();
     connect(&manager, &catalog::DownloadManager::stateChanged, this, &DownloadsBackend::refresh);
     connect(&manager, &catalog::DownloadManager::progress, this, &DownloadsBackend::refresh);
@@ -182,9 +187,15 @@ void DownloadsBackend::refresh()
     Q_EMIT changed();
 }
 
+bool DownloadsBackend::metered() const
+{
+    return m_context.network().isMetered();
+}
+
 void DownloadsBackend::download(const catalog::CatalogBook &book, bool allowMetered)
 {
-    Q_UNUSED(allowMetered) // every connection is unmetered until the platform module says otherwise
+    if (allowMetered)
+        m_context.allowMeteredDownloads();
     AppBackend *app = m_context.appBackend();
     catalog::CatalogProvider *provider = m_context.catalogBackend()->provider(book.provider);
     if (!provider || !m_context.catalogBackend()->online()) {
@@ -363,33 +374,65 @@ void DownloadsBackend::remove(const QString &downloadId)
                                  tr("Removed the download. Your place and history are kept."));
 }
 
+namespace {
+
+/// Export into a document folder the listener picked (Android SAF tree):
+/// a new document, never an existing one; removed again if the copy fails.
+Result<catalog::ExportOutcome> exportToDocument(const QUrl &source, const QUrl &folder,
+                                                const QString &name,
+                                                const catalog::ExportOptions &options)
+{
+    const QString mime =
+        QMimeDatabase().mimeTypeForFile(name, QMimeDatabase::MatchExtension).name();
+    auto created = platform::DocumentExport::create(folder, name, mime);
+    if (!created)
+        return created.error();
+    platform::DocumentExport::Created &document = created.value();
+    auto outcome = catalog::Exporter::exportToDevice(source, *document.device, options);
+    document.device->close();
+    if (!outcome) {
+        if (auto removed = platform::DocumentExport::removeCreated(document.url); !removed)
+            qCWarning(lcApp) << "A failed export could not be removed:" << removed.error();
+    }
+    return outcome;
+}
+
+} // namespace
+
 void DownloadsBackend::exportTo(const QString &downloadId, const QUrl &folderUrl)
 {
     const auto info = m_context.downloadManager().download(downloadId);
-    if (!info || info->state != catalog::DownloadState::Finished || !folderUrl.isLocalFile()) {
+    const bool toDocuments = platform::DocumentExport::canExportTo(folderUrl);
+    if (!info || info->state != catalog::DownloadState::Finished
+        || (!folderUrl.isLocalFile() && !toDocuments)) {
         Q_EMIT exportFinished(downloadId, false, tr("Only finished downloads can be exported."));
         return;
     }
     const QUrl source = info->fileUrl;
+    const QString name = source.fileName();
     const QUrl target =
-        QUrl::fromLocalFile(QDir(folderUrl.toLocalFile()).filePath(source.fileName()));
+        toDocuments ? folderUrl : QUrl::fromLocalFile(QDir(folderUrl.toLocalFile()).filePath(name));
     catalog::ExportOptions options;
     if (const auto manifest = catalog::DownloadManager::readManifest(source))
         options.expectedMd5 = manifest.value().value(u"md5"_s).toString().toLatin1();
     auto outcome = std::make_shared<std::optional<Result<catalog::ExportOutcome>>>();
-    QThread *thread = QThread::create([source, target, options, outcome]() {
-        *outcome = catalog::Exporter::exportToFile(source, target, options);
+    QThread *thread = QThread::create([source, target, name, toDocuments, options, outcome]() {
+        *outcome = toDocuments ? exportToDocument(source, target, name, options)
+                               : catalog::Exporter::exportToFile(source, target, options);
     });
     m_exports.append(thread);
-    connect(thread, &QThread::finished, this, [this, thread, outcome, downloadId, target]() {
-        m_exports.removeOne(thread);
-        thread->deleteLater();
-        const bool ok = outcome->has_value() && outcome->value().ok();
-        Q_EMIT exportFinished(
-            downloadId, ok,
-            ok ? tr("Exported to %1.").arg(QDir::toNativeSeparators(target.toLocalFile()))
-               : tr("The export failed; nothing was changed at the destination."));
-    });
+    connect(thread, &QThread::finished, this,
+            [this, thread, outcome, downloadId, target, name, toDocuments]() {
+                m_exports.removeOne(thread);
+                thread->deleteLater();
+                const bool ok = outcome->has_value() && outcome->value().ok();
+                const QString where =
+                    toDocuments ? name : QDir::toNativeSeparators(target.toLocalFile());
+                Q_EMIT exportFinished(
+                    downloadId, ok,
+                    ok ? tr("Exported to %1.").arg(where)
+                       : tr("The export failed; nothing was changed at the destination."));
+            });
     thread->start();
 }
 

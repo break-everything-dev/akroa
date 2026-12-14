@@ -23,6 +23,9 @@
 #include <dogear/containers/LocalFileAccess.h>
 #include <dogear/core/ports/MediaSession.h>
 #include <dogear/library/CoverStore.h>
+#include <dogear/platform/FolderPicker.h>
+#include <dogear/platform/NetworkMonitor.h>
+#include <dogear/platform/Platform.h>
 #include <dogear/playback/PlayerController.h>
 #include <dogear/playback/ProgressTracker.h>
 #include <dogear/playback/QtMultimediaEngine.h>
@@ -156,8 +159,12 @@ void AppContext::createModules()
 {
     m_files = std::make_unique<containers::CompositeFileAccess>();
     m_files->add(std::make_unique<containers::LocalFileAccess>());
+    if (auto documents = platform::createDocumentFileAccess()) // Android: content:// (ADR-027)
+        m_files->add(std::move(documents));
     m_opener = std::make_unique<containers::ContainerMediaOpener>(*m_files);
-    m_session = std::make_unique<NullMediaSession>(); // the platform module replaces this
+    m_session = platform::createMediaSession(); // Android: ADR-026/029; else NullMediaSession
+    m_network = platform::createNetworkMonitor();
+    m_folderPicker = platform::createFolderPicker();
     m_engine = std::make_unique<playback::QtMultimediaEngine>(*m_opener);
     m_tracker = std::make_unique<playback::ProgressTracker>(*m_progress, m_clock);
     m_player = std::make_unique<playback::PlayerController>(*m_engine, *m_tracker, m_clock);
@@ -213,6 +220,13 @@ void AppContext::wire()
     connect(session, &MediaSession::interruptionEnded, player, &PlayerController::endInterruption);
     connect(session, &MediaSession::becomingNoisy, player, &PlayerController::audioBecomingNoisy);
 
+    connect(m_network.get(), &platform::NetworkMonitor::meteredChanged, this, [this](bool metered) {
+        if (!metered)
+            m_meteredDownloadsAllowed = false; // "use mobile data now" ends with Wi-Fi
+        m_downloadManager->reschedule();
+        m_recommendationService->planAutoDownloads();
+    });
+
     connect(m_settings.get(), &SettingsStore::changed, this, &AppContext::applySettings);
     connect(m_tracker.get(), &playback::ProgressTracker::progressSaved, this,
             &AppContext::notifyLibraryChanged);
@@ -249,7 +263,10 @@ void AppContext::createCatalog(Options &options)
     config.directory = QUrl::fromLocalFile(downloadsDirectory()); // ADR-017: persistent
     config.maxConcurrent = downloadConcurrency(*m_settings);
     config.budgetBytes = downloadBudgetBytes(*m_settings);
-    config.allowedNow = [this]() { return downloadsAllowedNow(*m_settings); };
+    config.allowedNow = [this]() {
+        return downloadsAllowedNow(*m_settings,
+                                   m_network->isMetered() && !m_meteredDownloadsAllowed);
+    };
     QDir().mkpath(downloadsDirectory());
     m_downloadManager =
         std::make_unique<catalog::DownloadManager>(*m_http, m_clock, std::move(config));
@@ -312,6 +329,14 @@ RowContext AppContext::rowContext() const
     context.defaultSpeed = m_settings->value(u"playback/defaultSpeed"_s).toDouble();
     context.timeLeftAtSpeed = m_settings->value(u"playback/timeLeftReflectsSpeed"_s).toBool();
     return context;
+}
+
+void AppContext::allowMeteredDownloads()
+{
+    if (m_meteredDownloadsAllowed || !m_network->isMetered())
+        return;
+    m_meteredDownloadsAllowed = true;
+    m_downloadManager->reschedule();
 }
 
 void AppContext::notifyLibraryChanged()

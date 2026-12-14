@@ -5,6 +5,7 @@
 #include "RoleListModel.h"
 
 #include <QHash>
+#include <QMargins>
 #include <QObject>
 #include <QUrl>
 #include <QVariant>
@@ -14,6 +15,7 @@
 #include <functional>
 
 class QJSEngine;
+class QWindow;
 class QQmlEngine;
 
 namespace dogear::app {
@@ -44,10 +46,12 @@ class AppBackend : public QObject
     /// Notifies on every application palette change.
     Q_PROPERTY(QVariantMap desktopPalette READ desktopPalette NOTIFY systemChanged)
     Q_PROPERTY(bool touchPrimary READ touchPrimary CONSTANT)
-    Q_PROPERTY(double insetTop READ inset NOTIFY insetsChanged)
-    Q_PROPERTY(double insetBottom READ inset NOTIFY insetsChanged)
-    Q_PROPERTY(double insetLeft READ inset NOTIFY insetsChanged)
-    Q_PROPERTY(double insetRight READ inset NOTIFY insetsChanged)
+    /// Safe-area insets in dp: system bars and display cutout (Android 15+
+    /// draws edge-to-edge). 0 on the desktop.
+    Q_PROPERTY(double insetTop READ insetTop NOTIFY insetsChanged)
+    Q_PROPERTY(double insetBottom READ insetBottom NOTIFY insetsChanged)
+    Q_PROPERTY(double insetLeft READ insetLeft NOTIFY insetsChanged)
+    Q_PROPERTY(double insetRight READ insetRight NOTIFY insetsChanged)
     Q_PROPERTY(QVariant windowState READ windowState NOTIFY windowStateChanged)
 
 public:
@@ -59,7 +63,7 @@ public:
     [[nodiscard]] QString version() const;
     [[nodiscard]] QString platform() const;
     [[nodiscard]] bool canPickFolders() const;
-    [[nodiscard]] bool hasSystemMediaControls() const { return false; }
+    [[nodiscard]] bool hasSystemMediaControls() const;
     [[nodiscard]] bool firstRun() const;
     [[nodiscard]] RoleListModel *notices() const { return m_notices; }
     [[nodiscard]] QVariant noticesVariant() const
@@ -72,7 +76,14 @@ public:
     [[nodiscard]] bool systemReducedMotion() const { return false; }
     [[nodiscard]] double systemTextScale() const { return 1.0; }
     [[nodiscard]] bool touchPrimary() const;
-    [[nodiscard]] double inset() const { return 0.0; }
+    [[nodiscard]] double insetTop() const { return m_insets.top(); }
+    [[nodiscard]] double insetBottom() const { return m_insets.bottom(); }
+    [[nodiscard]] double insetLeft() const { return m_insets.left(); }
+    [[nodiscard]] double insetRight() const { return m_insets.right(); }
+    /// Follows @p window's safe-area margins (Qt >= 6.9; Qt reports Android's
+    /// WindowInsets for system bars + display cutout). Call once the main
+    /// window exists.
+    void trackSafeArea(QWindow *window);
     [[nodiscard]] QVariant windowState() const;
 
     /// Shows a notice (snackbar); @p action runs when its button is pressed.
@@ -107,6 +118,7 @@ private:
     RoleListModel *m_notices;
     QHash<int, std::function<void()>> m_actions;
     int m_nextNotice = 1;
+    QMargins m_insets;
 };
 
 } // namespace dogear::app

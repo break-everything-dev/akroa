@@ -289,6 +289,7 @@ NowPlaying PlayerController::nowPlaying() const
     now.durationMs = durationMs();
     now.chapterIndex = m_chapterIndex;
     now.chapterCount = chapterCount();
+    now.streaming = m_book.sourceKind == BookSourceKind::Stream;
     return now;
 }
 

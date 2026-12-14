@@ -117,6 +117,16 @@ private:
 private Q_SLOTS:
     void init() { make(); }
 
+    void nowPlayingSaysWhetherTheBookIsStreamed()
+    {
+        open();
+        QVERIFY(!player->nowPlaying().streaming);
+        book.sourceKind = BookSourceKind::Stream;
+        book.rootUrl = QUrl(QStringLiteral("catalog://librivox/1"));
+        open();
+        QVERIFY(player->nowPlaying().streaming);
+    }
+
     void cleanup()
     {
         player.reset();

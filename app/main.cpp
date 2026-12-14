@@ -14,7 +14,13 @@
 //   --screenshot <file>     save a PNG after the scan, load and route, then quit;
 //                           exit code 1 if any warning was logged
 //   --settle <ms>           wait before the screenshot (default 1500)
+//   --play                  start playing after --load-book; only in builds
+//                           configured with DOGEAR_TEST_HOOKS (CI device tests)
+//
+// On Android, Qt passes the "applicationArguments" intent extra as arguments
+// only when the APK is debuggable.
 
+#include "AppBackend.h"
 #include "AppContext.h"
 #include "LibraryBackend.h"
 #include "LibraryScanner.h"
@@ -86,6 +92,7 @@ struct DebugOptions {
     QSize size;
     QString screenshot;
     int settleMs = DefaultSettleMs;
+    bool play = false; // DOGEAR_TEST_HOOKS only
 };
 
 DebugOptions parseOptions(const QCoreApplication &app)
@@ -104,6 +111,10 @@ DebugOptions parseOptions(const QCoreApplication &app)
     const QCommandLineOption shot(u"screenshot"_s, u"Save a PNG and quit (debug)."_s, u"file"_s);
     const QCommandLineOption settle(u"settle"_s, u"Wait before the screenshot."_s, u"ms"_s);
     parser.addOptions({dataDir, addRoot, scan, loadBook, seek, route, size, shot, settle});
+#ifdef DOGEAR_TEST_HOOKS
+    const QCommandLineOption play(u"play"_s, u"Play after --load-book (test hook)."_s);
+    parser.addOption(play);
+#endif
     parser.process(app);
 
     DebugOptions o;
@@ -119,10 +130,13 @@ DebugOptions parseOptions(const QCoreApplication &app)
     o.screenshot = parser.value(shot);
     if (parser.isSet(settle))
         o.settleMs = parser.value(settle).toInt();
+#ifdef DOGEAR_TEST_HOOKS
+    o.play = parser.isSet(play);
+#endif
     return o;
 }
 
-void loadDebugBook(AppContext &context, const QString &spec, qint64 seekMs)
+void loadDebugBook(AppContext &context, const QString &spec, qint64 seekMs, bool play)
 {
     dogear::BookId id(spec.toLongLong());
     if (spec == "first"_L1) {
@@ -135,6 +149,8 @@ void loadDebugBook(AppContext &context, const QString &spec, qint64 seekMs)
     }
     if (!context.playerBackend()->loadBook(id))
         return;
+    if (play)
+        context.playerBackend()->play();
     if (seekMs >= 0) {
         QTimer::singleShot(SeekDelayMs, context.playerBackend(),
                            [&context, seekMs]() { context.playerBackend()->seek(double(seekMs)); });
@@ -191,6 +207,14 @@ int main(int argc, char *argv[])
         library->rescan();
     QObject::connect(&app, &QCoreApplication::aboutToQuit, context.get(),
                      [&context]() { (void)context->flush(); });
+    // Android stops the activity when the screen goes off or another app comes
+    // up, and may kill the process later without warning: save the place now
+    // (OB-5). Desktop windows are not hidden or suspended this way.
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, context.get(),
+                     [&context](Qt::ApplicationState state) {
+                         if (state == Qt::ApplicationSuspended || state == Qt::ApplicationHidden)
+                             (void)context->flush();
+                     });
 
     // Declared after the context: destroyed first.
     QQmlApplicationEngine engine;
@@ -203,10 +227,11 @@ int main(int argc, char *argv[])
         return 2;
     if (options.size.isValid())
         window->resize(options.size);
+    context->appBackend()->trackSafeArea(window);
 
     auto afterStartup = [&]() {
         if (!options.loadBook.isEmpty())
-            loadDebugBook(*context, options.loadBook, options.seekMs);
+            loadDebugBook(*context, options.loadBook, options.seekMs, options.play);
         if (!options.route.isEmpty())
             QMetaObject::invokeMethod(window, "openRoute", Q_ARG(QVariant, options.route));
         if (!options.screenshot.isEmpty()) {

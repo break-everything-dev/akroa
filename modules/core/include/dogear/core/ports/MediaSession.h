@@ -18,6 +18,8 @@ struct NowPlaying {
     qint64 durationMs = 0;
     int chapterIndex = -1;
     int chapterCount = 0;
+    /// The audio comes over the network (keep Wi-Fi awake while playing).
+    bool streaming = false;
 };
 
 struct PlaybackSnapshot {
