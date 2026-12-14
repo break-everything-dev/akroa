@@ -1,0 +1,83 @@
+# Handoff: `modules/platform` (Android integration)
+
+Builds alone: `-DAKROA_MODULES=platform` (desktop: factories + `tst_platform`). The Android code
+(`src/android/*.cpp` + `android/src/io/github/break_everything_dev/akroa/platform/*.java`) is
+compiled only by the Android CI jobs. Decisions: ADR-026, ADR-027, **ADR-029** (framework
+`MediaSession`, no Media3).
+
+## Public API (`include/akroa/platform/`)
+| | Android | Elsewhere |
+|-|-|-|
+| `createMediaSession()` | `AndroidMediaSession` ⇄ `MediaBridge.java` | `NullMediaSession` |
+| `createDocumentFileAccess()` | `ContentFileAccess` (`content://`, read-only) | `nullptr` |
+| `createFolderPicker()` | `AndroidFolderPicker` → `PickerActivity.java` | `nullptr` (app's dialog) |
+| `createNetworkMonitor()` | `AndroidNetworkMonitor` ⇄ `Connectivity.java` | always unmetered |
+| `DocumentExport` | new document in a picked tree (export only) | `Unsupported` |
+
+App wiring (`AppContext::createModules/wire`): SAF access joins `CompositeFileAccess`, so the
+scanner, metadata and archive code read SAF trees unchanged; `App.pickFolder("library")` = read
+grant, `"export"` = read+write; `Downloads.metered` and the downloads gate (`wifiOnly`, "use mobile
+data now" lasts until the network is unmetered) and auto-downloads (`NetworkKind`) follow the
+monitor; `App.inset*` = `QWindow::safeAreaMargins()` (Qt ≥ 6.9 reports Android's system bars +
+display cutout; Qt owns the decor-view insets listener, so we must not install our own);
+`main.cpp` flushes the position on `ApplicationSuspended/Hidden`. `NowPlaying::streaming` (new)
+drives the Wi-Fi lock.
+
+## Threads and JNI boundaries
+- C++ → Java: static calls from the GUI thread (`MediaBridge.setState/setMetadata/clear`,
+  `PickerActivity.start`, `Connectivity.start`); each only posts to the Android main looper, so all
+  Java state lives on the main thread. Covers cross as ARGB `int[]` (≤ 512 px, only on change).
+- Java → C++: `nativeCommand`, `nativeFolderPicked`, `nativeMeteredChanged`, registered with
+  `QJniEnvironment::registerNativeMethods` when the object is created. They look up the one live
+  object under a mutex and `invokeMethod(…, QueuedConnection)` to the GUI thread.
+- `SafDocuments` (scanner worker threads): one `ContentResolver.query` per directory (name, MIME,
+  size, mtime of every child), `openFileDescriptor(…,"r").detachFd()` → `QFile::open(fd)`. Reads
+  and seeks never cross JNI. A non-seekable descriptor is refused (`Unsupported`).
+- Command numbers: `src/MediaCommand.h` = `MediaBridge.CMD_*` (unit-tested mapping).
+- `SessionStatePolicy` sends the OS only what it cannot extrapolate: play/pause/buffering, speed,
+  jumps > 2 s, any move while paused, and a refresh every 10 s while playing (logged by Java).
+
+## Service and session lifecycle
+- Book loaded → session metadata, session active (no notification yet).
+- Playing → audio focus (`AUDIOFOCUS_GAIN`, `setWillPauseWhenDucked`), becoming-noisy receiver,
+  `PARTIAL_WAKE_LOCK` (+ Wi-Fi lock when streaming), `startForegroundService` →
+  `PlaybackService.startForeground(…, mediaPlayback)` with the `MediaStyle` notification.
+  First play only: `POST_NOTIFICATIONS` request if Akroa is on screen (asked once, AR-11).
+- Focus: transient loss / can-duck → `interruptionBegan` (the player pauses: spoken word), focus
+  request kept; gain → `interruptionEnded(true)` (the player resumes only if the loss paused it);
+  permanent loss → pause, never resume. Becoming noisy → `becomingNoisy` (pause for good).
+- Paused → locks released, focus abandoned (unless interrupted); foreground kept 10 min, then
+  `stopForeground(DETACH)` + `stopSelf` (notification dismissible). `clear()` removes everything.
+- Keys: headset hook / play-pause = 1 press toggle, 2 skip forward, 3 skip back (400 ms window);
+  play, pause, stop, seek, speed, fast-forward/rewind map 1:1; next/previous go to the app, which
+  maps them to skip ±30/15 s or chapters (`controls/nextPrevious`, LR-INT-6).
+- Swiping Akroa from Recents ends the process (Qt exits with its activity): position is saved
+  every 4 s and on suspend.
+
+## Verified on the emulator (CI job `Android · emulator smoke test`)
+`tools/ci/android-smoke-test.sh` on API 35 `google_apis` x86_64 (Pixel 6 profile), APK built with
+`AKROA_TEST_HOOKS` (`--play`; hooks arrive as Qt's `applicationArguments` extra, honoured only in
+debuggable APKs). A 2 × 4 min generated MP3 book is pushed into the app's external files dir.
+Checks (adb + `dumpsys media_session` / `activity services`, MediaBridge's logcat lines):
+a) PLAYING + mediaPlayback foreground service; b) Home + `KEYCODE_SLEEP` + 60 s: still PLAYING,
+position advanced; c) `KEYCODE_MEDIA_PAUSE`/`PLAY` with the screen off; d) force-stop while
+playing → relaunch restores the place (paused); e) no crash/ANR for the package. Reported only:
+AR-11 timing, safe-area values, 20 s of forced Doze. Artefact `akroa-android-emulator-smoke-test`:
+screenshots (app, notification shade, lock screen, after relaunch), logcat, dumpsys, summary.
+Results of the latest run: see the PR.
+
+## Needs a real phone
+Bluetooth (AVRCP next/previous, car head units), real headset multi-press timing, audio focus
+against a call / navigation prompt / alarm, unplugging (becoming noisy), OEM battery managers
+(Samsung, Xiaomi …) during long screen-off playback (LR-INT-8), SAF on SD cards and cloud
+providers, export into a picked folder, the 10-minute pause timeout, Android 9–12 behaviour.
+
+## Known limits
+- No cold start from a media button or Android Auto (LR-RES-21): the C++ player lives in the
+  activity process; there is no manifest media-button receiver (ADR-026).
+- A SAF root's display name is the tree id ("primary:Audiobooks") until the picker returns a
+  name; a revoked or moved tree reports `PermissionDenied` (books go offline, ADR-019).
+- Media keys pressed while Akroa is on screen reach the activity (Qt) first; not checked whether
+  Qt consumes them before the session sees them (the smoke test sends them in the background).
+- Notification texts are English-only resources (`android/res/values/akroa_strings.xml`).
+- Wi-Fi lock is a no-op from Android 14 (`WIFI_MODE_FULL_HIGH_PERF` deprecated).
