@@ -176,16 +176,6 @@ else
     fail "b: foreground service gone with the screen off"
 fi
 
-# Doze (reported only): forced deep idle for 20 s.
-adb shell dumpsys battery unplug
-doze="$(adb shell dumpsys deviceidle force-idle | tr -d '\r')"
-sleep 22
-doze_before=$after
-doze_after=$(logged_position playing)
-note "doze: '$doze'; state $(session_state); position ${doze_before:-?} -> ${doze_after:-?} ms"
-adb shell dumpsys deviceidle unforce > /dev/null
-adb shell dumpsys battery reset
-
 # (c) ------------------------------------------------------------------------
 adb shell input keyevent KEYCODE_MEDIA_PAUSE
 if wait_state 2 10; then
@@ -200,6 +190,17 @@ if wait_state 3 10; then
 else
     fail "c: KEYCODE_MEDIA_PLAY did not resume (state $(session_state))"
 fi
+
+# Doze (reported only): forced deep idle for 20 s.
+doze_before=$(logged_position playing)
+adb shell dumpsys battery unplug
+doze="$(adb shell dumpsys deviceidle force-idle | tr -d '\r')"
+sleep 22
+doze_after=$(logged_position playing)
+note "doze: '$doze'; state $(session_state); position ${doze_before:-?} -> ${doze_after:-?} ms"
+adb shell dumpsys deviceidle unforce > /dev/null
+adb shell dumpsys battery reset
+
 adb shell input keyevent KEYCODE_WAKEUP
 sleep 3
 shot 04-lock-screen
@@ -246,6 +247,11 @@ else
 fi
 
 adb shell dumpsys media_session > "$out/dumpsys-media-session.txt"
+echo "--- Akroa's log lines (all of them are in the logcat artefacts)"
+cat "$out"/logcat-before-force-stop.txt "$out"/logcat-after-relaunch.txt \
+    | grep -E 'AkroaPlayback|AkroaStorage|Safe area|akroa\.|MediaSessionService|MediaSessionStack' \
+    | cut -c1-220 | tail -n 80
+grep -E 'Media button session|media button receiver|Sessions Stack' -A 1 "$out/dumpsys-media-session.txt" | head -n 8
 echo
 cat "$summary"
 [[ "$failures" -eq 0 ]]

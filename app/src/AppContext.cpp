@@ -195,6 +195,10 @@ void AppContext::wire()
     PlayerController *player = m_player.get();
     connect(player, &PlayerController::nowPlayingChanged, session, &MediaSession::setNowPlaying);
     connect(player, &PlayerController::snapshotChanged, session, &MediaSession::setPlaybackState);
+    // Ticks too: a platform session forwards only drift, jumps and a periodic
+    // refresh (the OS extrapolates a playing position by itself).
+    connect(player, &PlayerController::positionChanged, session,
+            [player, session]() { session->setPlaybackState(player->snapshot()); });
     connect(session, &MediaSession::togglePlayPauseRequested, player, &PlayerController::toggle);
     connect(session, &MediaSession::playRequested, player, &PlayerController::play);
     connect(session, &MediaSession::pauseRequested, player, &PlayerController::pause);
