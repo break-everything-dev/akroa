@@ -674,6 +674,8 @@ public final class MediaBridge
         public boolean onMediaButtonEvent(Intent intent)
         {
             final KeyEvent event = keyEventOf(intent);
+            if (event != null && event.getAction() == KeyEvent.ACTION_DOWN)
+                Log.i(TAG, "media button " + KeyEvent.keyCodeToString(event.getKeyCode()));
             if (event == null || (event.getKeyCode() != KeyEvent.KEYCODE_HEADSETHOOK
                                   && event.getKeyCode() != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
                 return super.onMediaButtonEvent(intent); // play, pause, next… below
