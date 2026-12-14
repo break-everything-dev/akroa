@@ -124,7 +124,10 @@ void AppBackend::trackSafeArea(QWindow *window)
         Q_EMIT insetsChanged();
     };
     connect(window, &QWindow::safeAreaMarginsChanged, this, update);
-    update(window->safeAreaMargins());
+    m_insets = window->safeAreaMargins();
+    qCInfo(lcApp) << "Safe area (dp) at start: top" << m_insets.top() << "bottom"
+                  << m_insets.bottom() << "left" << m_insets.left() << "right" << m_insets.right();
+    Q_EMIT insetsChanged();
 #else
     Q_UNUSED(window) // Qt < 6.9 reports no safe area; Android builds use 6.12 (ADR-023)
 #endif
