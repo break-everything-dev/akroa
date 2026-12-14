@@ -50,7 +50,7 @@ Result<std::optional<LibraryRoot>> selectOne(Session &session, const QString &wh
 {
     std::optional<LibraryRoot> root;
     AKROA_TRY(session.query(SelectRoot + where, bindings, "load library root"_L1,
-                             [&](const Row &row) { root = readRoot(row); }));
+                            [&](const Row &row) { root = readRoot(row); }));
     return root;
 }
 
@@ -132,7 +132,7 @@ Result<QList<LibraryRoot>> LibraryRootRepository::list() const
     return detail::withSession(m_database, [&](Session &session) -> Result<QList<LibraryRoot>> {
         QList<LibraryRoot> roots;
         AKROA_TRY(session.query(SelectRoot + u"ORDER BY id"_s, {}, "list library roots"_L1,
-                                 [&](const Row &row) { roots.append(readRoot(row)); }));
+                                [&](const Row &row) { roots.append(readRoot(row)); }));
         return roots;
     });
 }
@@ -168,11 +168,11 @@ Result<LibraryRootStatus> LibraryRootRepository::status(LibraryRootId id) const
 {
     return detail::withSession(m_database, [&](Session &session) -> Result<LibraryRootStatus> {
         std::optional<LibraryRootStatus> status;
-        AKROA_TRY(session.query(
-            u"SELECT reachable, last_seen_at FROM library_roots WHERE id = ?"_s, {id.value()},
-            "load library root"_L1, [&](const Row &row) {
-                status = LibraryRootStatus{row.boolean(0), detail::timeFromDb(row.value(1))};
-            }));
+        AKROA_TRY(session.query(u"SELECT reachable, last_seen_at FROM library_roots WHERE id = ?"_s,
+                                {id.value()}, "load library root"_L1, [&](const Row &row) {
+                                    status = LibraryRootStatus{row.boolean(0),
+                                                               detail::timeFromDb(row.value(1))};
+                                }));
         if (!status)
             return noSuchRoot("load library root"_L1);
         return *status;

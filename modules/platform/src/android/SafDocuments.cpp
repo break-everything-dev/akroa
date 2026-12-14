@@ -84,8 +84,7 @@ Result<int> openFd(const QUrl &url, const char *mode)
     if (fd == FdMissing)
         return makeError(ErrorCode::NotFound, u"the file is gone"_s);
     if (fd == FdDenied)
-        return makeError(ErrorCode::PermissionDenied,
-                         u"Akroa no longer has access to this file"_s);
+        return makeError(ErrorCode::PermissionDenied, u"Akroa no longer has access to this file"_s);
     if (fd < 0)
         return makeError(ErrorCode::Io, u"the file could not be opened"_s);
     return int(fd);

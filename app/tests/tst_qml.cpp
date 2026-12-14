@@ -39,8 +39,7 @@ QtMessageHandler g_previousHandler = nullptr;
 void recordingHandler(QtMsgType type, const QMessageLogContext &context, const QString &message)
 {
     const QLatin1StringView category(context.category ? context.category : "");
-    const bool ours =
-        !category.startsWith("qt.multimedia"_L1) && !category.startsWith("akroa."_L1);
+    const bool ours = !category.startsWith("qt.multimedia"_L1) && !category.startsWith("akroa."_L1);
     if ((type == QtWarningMsg || type == QtCriticalMsg) && ours)
         g_warnings.append(message);
     if (g_previousHandler)

@@ -21,7 +21,7 @@
 #define VERIFY_OK(expression)                                                                      \
     do {                                                                                           \
         const auto &verifiedResult = (expression);                                                 \
-        const QString verifiedMessage = ::akroa::storage::test::describe(verifiedResult);         \
+        const QString verifiedMessage = ::akroa::storage::test::describe(verifiedResult);          \
         QVERIFY2(verifiedResult.ok(), qPrintable(verifiedMessage));                                \
     } while (false)
 

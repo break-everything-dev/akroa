@@ -89,10 +89,10 @@ Result<void> AppStateRepository::set(const QString &key, const QVariant &value)
         return makeError(ErrorCode::InvalidArgument, u"unsupported app state key or value"_s);
     return detail::withSession(m_database, [&](Session &session) -> Result<void> {
         AKROA_TRY(session.execute(u"INSERT INTO app_state (key, type, value) VALUES (?, ?, ?) "
-                                   u"ON CONFLICT (key) DO UPDATE SET type = excluded.type, "
-                                   u"value = excluded.value"_s,
-                                   {key, static_cast<int>(encoded->first), encoded->second},
-                                   "save app state"_L1));
+                                  u"ON CONFLICT (key) DO UPDATE SET type = excluded.type, "
+                                  u"value = excluded.value"_s,
+                                  {key, static_cast<int>(encoded->first), encoded->second},
+                                  "save app state"_L1));
         return ok();
     });
 }
@@ -113,7 +113,7 @@ Result<void> AppStateRepository::remove(const QString &key)
 {
     return detail::withSession(m_database, [&](Session &session) -> Result<void> {
         AKROA_TRY(session.execute(u"DELETE FROM app_state WHERE key = ?"_s, {key},
-                                   "remove app state"_L1));
+                                  "remove app state"_L1));
         return ok();
     });
 }

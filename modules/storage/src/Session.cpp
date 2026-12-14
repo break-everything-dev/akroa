@@ -333,8 +333,7 @@ Result<void> Session::begin(TransactionMode mode)
             return makeError(ErrorCode::InvalidArgument,
                              u"a write transaction cannot start inside a read transaction"_s);
         }
-        AKROA_TRY(
-            runControl(u"SAVEPOINT akroa_%1"_s.arg(m_depth), "begin nested transaction"_L1));
+        AKROA_TRY(runControl(u"SAVEPOINT akroa_%1"_s.arg(m_depth), "begin nested transaction"_L1));
     }
     ++m_depth;
     return ok();
@@ -378,11 +377,11 @@ void Session::rollback()
         undone = runControl(u"ROLLBACK"_s, "roll back transaction"_L1);
     } else {
         const int savepoint = m_depth - 1;
-        undone = runControl(u"ROLLBACK TO akroa_%1"_s.arg(savepoint),
-                            "roll back nested transaction"_L1);
+        undone =
+            runControl(u"ROLLBACK TO akroa_%1"_s.arg(savepoint), "roll back nested transaction"_L1);
         if (undone)
-            undone = runControl(u"RELEASE akroa_%1"_s.arg(savepoint),
-                                "roll back nested transaction"_L1);
+            undone =
+                runControl(u"RELEASE akroa_%1"_s.arg(savepoint), "roll back nested transaction"_L1);
     }
     if (!undone)
         qCDebug(lcStorage) << "rollback reported:" << undone.error().message;

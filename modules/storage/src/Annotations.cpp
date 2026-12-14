@@ -68,9 +68,9 @@ Result<void> replaceAnnotations(Session &session, Owner owner, qint64 id, const 
                                 const QList<Link> &links)
 {
     AKROA_TRY(session.execute(u"DELETE FROM %1_external_ids WHERE %1_id = ?"_s.arg(prefix(owner)),
-                               {id}, Operation));
+                              {id}, Operation));
     AKROA_TRY(session.execute(u"DELETE FROM %1_links WHERE %1_id = ?"_s.arg(prefix(owner)), {id},
-                               Operation));
+                              Operation));
     AKROA_TRY(upsertExternalIds(session, owner, id, ids));
     for (qsizetype i = 0; i < links.size(); ++i)
         AKROA_TRY(insertLink(session, owner, id, int(i), links.at(i)));

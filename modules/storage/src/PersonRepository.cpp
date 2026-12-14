@@ -39,7 +39,7 @@ Result<Person> loadPerson(Session &session, qint64 id)
 {
     std::optional<Person> person;
     AKROA_TRY(session.query(u"SELECT %1 FROM people p WHERE p.id = ?"_s.arg(PersonColumns), {id},
-                             "load person"_L1, [&](const Row &row) { person = readPerson(row); }));
+                            "load person"_L1, [&](const Row &row) { person = readPerson(row); }));
     if (!person)
         return makeError(ErrorCode::NotFound, u"load person failed: there is no such person"_s);
     Result<ExternalIds> ids = detail::loadExternalIds(session, Owner::Person, id);
@@ -102,7 +102,7 @@ Result<Person> PersonRepository::upsertByName(const Person &person)
              personId},
             SaveOperation));
         AKROA_TRY(detail::mergeAnnotations(session, Owner::Person, personId, person.externalIds,
-                                            person.links));
+                                           person.links));
         return loadPerson(session, personId);
     });
 }
@@ -127,7 +127,7 @@ Result<Person> PersonRepository::update(const Person &person)
         if (updated.value().rowsAffected == 0)
             return makeError(ErrorCode::NotFound, u"save person failed: there is no such person"_s);
         AKROA_TRY(detail::replaceAnnotations(session, Owner::Person, person.id.value(),
-                                              person.externalIds, person.links));
+                                             person.externalIds, person.links));
         return loadPerson(session, person.id.value());
     });
 }
