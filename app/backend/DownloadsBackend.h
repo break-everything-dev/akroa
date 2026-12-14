@@ -46,12 +46,13 @@ public:
     [[nodiscard]] int activeCount() const;
     [[nodiscard]] double usedBytes() const;
     [[nodiscard]] double budgetBytes() const;
-    /// Desktop connections count as unmetered; the platform module will
-    /// report mobile data on Android.
-    [[nodiscard]] bool metered() const { return false; }
+    /// On mobile data or another metered network (Android); never on the
+    /// desktop. Notifies through changed().
+    [[nodiscard]] bool metered() const;
 
-    /// Asks the provider for the book's archive and queues it. @p allowMetered
-    /// has no effect until metered networks are known (always unmetered here).
+    /// Asks the provider for the book's archive and queues it. With
+    /// @p allowMetered ("Use mobile data now") downloads may use the current
+    /// metered connection until the network is unmetered again.
     void download(const catalog::CatalogBook &book, bool allowMetered = false);
     /// DownloadState (contract enum) and progress 0..1 of this book's download.
     [[nodiscard]] std::pair<int, double> stateFor(const QString &provider,
@@ -67,7 +68,8 @@ public:
     Q_INVOKABLE void pauseAll();
     Q_INVOKABLE void resumeAll();
     Q_INVOKABLE void remove(const QString &downloadId);
-    /// Byte-identical copy into @p folderUrl on a worker thread (OB-14);
+    /// Byte-identical copy into @p folderUrl (a local folder, or on Android
+    /// a document tree picked with write access) on a worker thread (OB-14);
     /// the result arrives as exportFinished().
     Q_INVOKABLE void exportTo(const QString &downloadId, const QUrl &folderUrl);
 

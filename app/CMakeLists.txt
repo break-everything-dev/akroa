@@ -14,7 +14,7 @@ if(NOT ANDROID)
     find_package(Qt6 6.4 QUIET COMPONENTS Widgets)
 endif()
 
-foreach(module core containers storage metadata playback catalog recommend library)
+foreach(module core containers storage metadata playback catalog recommend platform library)
     if(NOT TARGET akroa::${module})
         message(FATAL_ERROR "app needs the '${module}' module (add it to AKROA_MODULES)")
     endif()
@@ -68,7 +68,7 @@ target_include_directories(akroa_app PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/backend")
 target_link_libraries(akroa_app PUBLIC
     akroa::core akroa::containers akroa::storage akroa::playback akroa::library
-    akroa::catalog akroa::recommend
+    akroa::catalog akroa::recommend akroa::platform
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 target_compile_definitions(akroa_app PUBLIC
     AKROA_APP_NAME="${AKROA_APP_NAME}"
@@ -94,6 +94,10 @@ target_link_libraries(akroa PRIVATE
     Qt6::Quick Qt6::Sql Qt6::Multimedia)
 set_target_properties(akroa PROPERTIES WIN32_EXECUTABLE ON MACOSX_BUNDLE ON)
 akroa_target_defaults(akroa)
+if(AKROA_TEST_HOOKS)
+    # CI-only start-up hooks (--play); never in a build that is shipped.
+    target_compile_definitions(akroa PRIVATE AKROA_TEST_HOOKS=1)
+endif()
 if(ANDROID)
     # APK packaging (docs/BUILDING.md). SDK levels: ADR-023. The QML root is
     # where androiddeployqt looks for the imports whose Qt plugins it bundles.

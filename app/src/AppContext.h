@@ -40,6 +40,10 @@ class LibriVoxProvider;
 class LinkResolver;
 struct LibriVoxConfig;
 } // namespace catalog
+namespace platform {
+class FolderPicker;
+class NetworkMonitor;
+} // namespace platform
 namespace playback {
 class PlayerController;
 class ProgressTracker;
@@ -111,6 +115,13 @@ public:
     [[nodiscard]] catalog::LibriVoxProvider &libriVox() { return *m_libriVox; }
     [[nodiscard]] catalog::LinkResolver &links() { return *m_links; }
     [[nodiscard]] catalog::DownloadManager &downloadManager() { return *m_downloadManager; }
+    /// Metered or not (platform module; never metered on the desktop).
+    [[nodiscard]] platform::NetworkMonitor &network() { return *m_network; }
+    /// The system folder picker (Android SAF), or nullptr: use a dialog.
+    [[nodiscard]] platform::FolderPicker *folderPicker() const { return m_folderPicker.get(); }
+    /// The listener chose "Use mobile data now": downloads run on this
+    /// metered connection until the network is unmetered again.
+    void allowMeteredDownloads();
     /// The managed library root that holds finished downloads (ADR-011).
     [[nodiscard]] LibraryRootId downloadsRoot() const { return m_downloadsRoot; }
     [[nodiscard]] QString downloadsDirectory() const;
@@ -169,6 +180,9 @@ private:
     std::unique_ptr<containers::CompositeFileAccess> m_files;
     std::unique_ptr<containers::ContainerMediaOpener> m_opener;
     std::unique_ptr<MediaSession> m_session;
+    std::unique_ptr<platform::NetworkMonitor> m_network;
+    std::unique_ptr<platform::FolderPicker> m_folderPicker;
+    bool m_meteredDownloadsAllowed = false;
     std::unique_ptr<playback::QtMultimediaEngine> m_engine;
     std::unique_ptr<playback::ProgressTracker> m_tracker;
     std::unique_ptr<playback::PlayerController> m_player;

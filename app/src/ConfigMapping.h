@@ -23,9 +23,11 @@ class SettingsStore;
 /// Download budget in bytes (`downloads/storageBudgetGb`).
 [[nodiscard]] qint64 downloadBudgetBytes(const SettingsStore &settings);
 [[nodiscard]] int downloadConcurrency(const SettingsStore &settings);
-/// Whether downloads may run now. Desktop connections count as unmetered,
-/// so `downloads/wifiOnly` does not stop them there; offline mode does.
-[[nodiscard]] bool downloadsAllowedNow(const SettingsStore &settings);
+/// Whether downloads may run now: not in offline mode, and not on a metered
+/// network while `downloads/wifiOnly` is on (ADR-018). Desktop networks are
+/// never metered (platform::NetworkMonitor).
+[[nodiscard]] bool downloadsAllowedNow(const SettingsStore &settings,
+                                       bool onMeteredNetwork = false);
 /// Third-party link lookups only with the listener's consent (ADR-018).
 [[nodiscard]] catalog::LinkResolverConfig linkResolverConfigFrom(const SettingsStore &settings);
 /// Automatic downloads (off by default, ADR-018) and series navigation (ADR-021).

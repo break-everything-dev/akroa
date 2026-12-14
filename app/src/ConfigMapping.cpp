@@ -72,11 +72,12 @@ int downloadConcurrency(const SettingsStore &s)
     return s.value(u"downloads/simultaneous"_s).toInt();
 }
 
-bool downloadsAllowedNow(const SettingsStore &s)
+bool downloadsAllowedNow(const SettingsStore &s, bool onMeteredNetwork)
 {
-    // The platform module will report metered connections (Android); until
-    // then every connection is unmetered and wifiOnly has nothing to stop.
-    return !s.value(u"privacy/offlineMode"_s).toBool();
+    if (s.value(u"privacy/offlineMode"_s).toBool())
+        return false;
+    // ADR-018: "Wi-Fi only" holds downloads while the network is metered.
+    return !(onMeteredNetwork && s.value(u"downloads/wifiOnly"_s).toBool());
 }
 
 catalog::LinkResolverConfig linkResolverConfigFrom(const SettingsStore &s)
