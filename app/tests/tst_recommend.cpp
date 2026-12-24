@@ -8,6 +8,7 @@
 #include "AppContext.h"
 #include "BookDetails.h"
 #include "BookListModel.h"
+#include "CatalogModels.h"
 #include "Enums.h"
 #include "FacetModel.h"
 #include "LibraryBackend.h"
@@ -21,6 +22,7 @@
 #include <akroa/catalog/FakeHttpClient.h>
 #include <akroa/playback/PlayerController.h>
 #include <akroa/storage/BookRepository.h>
+#include <akroa/storage/PersonRepository.h>
 #include <akroa/storage/ProgressRepository.h>
 
 #include <QDir>
@@ -68,6 +70,31 @@ private:
     static int idOf(const QVariant &reference)
     {
         return reference.toMap().value(u"bookId"_s).toInt();
+    }
+
+    /// Closes the app and opens it again on the same data and settings.
+    void restart()
+    {
+        m_context.reset();
+        AppContext::Options options;
+        options.dataDirectory = m_dir.filePath(u"data"_s);
+        options.settings =
+            std::make_unique<QSettings>(m_dir.filePath(u"settings.ini"_s), QSettings::IniFormat);
+        auto http = std::make_unique<catalog::FakeHttpClient>();
+        m_http = http.get();
+        options.http = std::move(http);
+        options.libriVoxRequestIntervalMs = 0;
+        auto created = AppContext::create(std::move(options));
+        QVERIFY(created);
+        m_context = std::move(created).value();
+    }
+
+    void waitForSuggestions()
+    {
+        QSignalSpy updated(&m_context->recommendations(), &app::RecommendationService::updated);
+        m_context->recommendations().refresh();
+        QVERIFY(updated.wait(TimeoutMs));
+        QTest::qWait(50); // requests are started right after the update
     }
 
 private Q_SLOTS:
@@ -168,21 +195,22 @@ private Q_SLOTS:
         m_context->libraryBackend()->markFinished(m_first);
         app::RecommendationsBackend *recommendations = m_context->recommendationsBackend();
         recommendations->refresh();
-        QTRY_VERIFY_WITH_TIMEOUT(recommendations->forYou()->count() > 0, TimeoutMs);
-        QVERIFY(recommendations->personalised());
-        const QVariantMap first = recommendations->forYou()->get(0);
-        QCOMPARE(first.value(u"bookId"_s).toInt(), m_second); // the started series goes on
-        QVERIFY(!first.value(u"reasonText"_s).toString().isEmpty());
-        QTRY_VERIFY(recommendations->upNextInSeries()->count() > 0);
-        QCOMPARE(recommendations->upNextInSeries()->get(0).value(u"bookId"_s).toInt(), m_second);
+        QTRY_VERIFY_WITH_TIMEOUT(recommendations->personalised(), TimeoutMs);
+        // The started series goes on…
+        QCOMPARE(recommendations->upNextInSeries()->count(), 1);
+        const QVariantMap next = recommendations->upNextInSeries()->get(0);
+        QCOMPARE(next.value(u"bookId"_s).toInt(), m_second);
+        QVERIFY(!next.value(u"reasonText"_s).toString().isEmpty());
+        // …and a book has one place on Home, not two.
+        for (const QVariantMap &row : recommendations->forYou()->rows())
+            QVERIFY(row.value(u"bookId"_s).toInt() != m_second);
 
         app::SimilarBooks similar;
         similar.setProperty("bookId", m_first);
         QVERIFY(similar.count() > 0);
 
-        recommendations->dismiss({}, first.value(u"bookKey"_s).toString());
-        for (const QVariantMap &row : recommendations->forYou()->rows())
-            QVERIFY(row.value(u"bookId"_s).toInt() != m_second);
+        recommendations->dismiss({}, next.value(u"bookKey"_s).toString());
+        QCOMPARE(recommendations->upNextInSeries()->count(), 0);
     }
 
     void aSampledBookKeepsItsPlaceButStaysNotStarted()
@@ -277,14 +305,66 @@ private Q_SLOTS:
         QCOMPARE(books.property("count").toInt(), sinely.value(u"bookCount"_s).toInt());
     }
 
-    void catalogueRequestsWaitForTheListener()
+    void nothingIsRequestedUnasked()
     {
-        // A fresh install opening Home, playing and ranking asked nothing (ADR-018)…
+        // Home, playing, ranking and a fresh start ask nothing (ADR-031)…
         QCOMPARE(m_http->requests().size(), 0);
-        QVERIFY(!m_context->recommendations().catalogueAllowed());
-        // …and opening the catalogue allows candidates from it.
-        m_context->recommendations().allowCatalogue();
+        restart();
+        waitForSuggestions();
+        QCOMPARE(m_http->requests().size(), 0);
+
+        // …nor does the page of an author in the library, before its button.
+        const auto people =
+            storage::PersonRepository(m_context->database()).findByName(u"Jane Austen"_s);
+        QVERIFY(people && people.value());
+        app::PersonDetails person;
+        person.setPersonId(int(people.value()->id.value()));
+        QVERIFY(person.property("links").isValid());
+        app::CatalogBrowse free;
+        free.setProperty("kind", u"author"_s);
+        free.setProperty("value", QString());
+        QTest::qWait(100);
+        QCOMPARE(free.status(), int(app::qmlenums::LoadStatus::Idle));
+        QCOMPARE(m_http->requests().size(), 0);
+
+        // Asking sends one request, and does not allow later ones.
+        free.setProperty("value", u"Jane Austen"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(m_http->requests().size(), 1, TimeoutMs);
+        waitForSuggestions();
+        QCOMPARE(m_http->requests().size(), 1);
+        restart();
+        waitForSuggestions();
+        QCOMPARE(m_http->requests().size(), 0);
+    }
+
+    void suggestionsAskLibriVoxOnlyWhileSwitchedOn()
+    {
+        const QString key = u"series/suggestionsFromLibriVox"_s;
+        const auto rows = m_context->books().list({}).valueOr({});
+        QVERIFY(!rows.isEmpty());
+        m_context->libraryBackend()->markFinished(int(rows.first().book.id.value())); // a taste
+        QCOMPARE(m_context->settings().value(key), QVariant(false));
+        QVERIFY(m_context->settings().setValue(key, true));
         QTRY_VERIFY_WITH_TIMEOUT(m_http->requests().size() > 0, TimeoutMs);
+        QTest::qWait(200);
+        QVERIFY(m_http->requests().size() <= 3);
+        for (const catalog::HttpRequest &request : m_http->requests())
+            QCOMPARE(request.url.host(), u"librivox.org"_s);
+
+        restart(); // on: each start asks again
+        QTRY_VERIFY_WITH_TIMEOUT(m_http->requests().size() > 0, TimeoutMs);
+
+        QVERIFY(m_context->settings().setValue(u"series/suggestionsOnHome"_s, false));
+        QVERIFY(!m_context->recommendations().catalogueAllowed());
+        m_context->settings().reset(u"series/suggestionsOnHome"_s);
+        QVERIFY(m_context->settings().setValue(u"privacy/offlineMode"_s, true));
+        QVERIFY(!m_context->recommendations().catalogueAllowed());
+        m_context->settings().reset(u"privacy/offlineMode"_s);
+
+        QVERIFY(m_context->settings().setValue(key, false));
+        restart();
+        waitForSuggestions();
+        QCOMPARE(m_http->requests().size(), 0);
     }
 };
 

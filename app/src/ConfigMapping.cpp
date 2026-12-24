@@ -83,8 +83,8 @@ bool downloadsAllowedNow(const SettingsStore &s, bool onMeteredNetwork)
 catalog::LinkResolverConfig linkResolverConfigFrom(const SettingsStore &s)
 {
     catalog::LinkResolverConfig c;
-    c.thirdPartyLookupsAllowed = s.value(u"privacy/onlineLookups"_s).toString() == "on"_L1
-        && !s.value(u"privacy/offlineMode"_s).toBool();
+    c.thirdPartyLookupsAllowed =
+        s.value(u"privacy/authorLinks"_s).toBool() && !s.value(u"privacy/offlineMode"_s).toBool();
     const QString language = QLocale().name().section(u'_', 0, 0);
     c.languages = language.isEmpty() || language == "en"_L1 ? QStringList{u"en"_s}
                                                             : QStringList{language, u"en"_s};
@@ -94,8 +94,6 @@ catalog::LinkResolverConfig linkResolverConfigFrom(const SettingsStore &s)
 recommend::AutoDownloadSettings autoDownloadSettingsFrom(const SettingsStore &s)
 {
     recommend::AutoDownloadSettings a;
-    a.nextInSeries = s.value(u"downloads/autoNextInSeries"_s).toBool();
-    a.seriesBooksAhead = s.value(u"downloads/autoSeriesAhead"_s).toInt();
     a.recommended = s.value(u"downloads/autoSuggestions"_s).toBool();
     a.recommendedCount = s.value(u"downloads/autoSuggestionCount"_s).toInt();
     a.unmeteredOnly = s.value(u"downloads/wifiOnly"_s).toBool();

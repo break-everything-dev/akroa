@@ -10,8 +10,10 @@
 #include "CatalogModels.h"
 #include "DownloadsBackend.h"
 #include "Enums.h"
+#include "LibraryBackend.h"
 #include "LibraryScanner.h"
 #include "PlayerBackend.h"
+#include "RecommendationService.h"
 #include "SettingsStore.h"
 
 #include <akroa/catalog/FakeHttpClient.h>
@@ -48,7 +50,12 @@ QString https(const QString &rest)
     return u"https://"_s + rest;
 }
 const QString Identifier = u"prideandprejudice_1005_librivox"_s;
-const QUrl ZipUrl(https(u"archive.org/compress/"_s + Identifier + u'/' + Identifier + u".zip"_s));
+const QString SuggestedIdentifier = u"emma_2001_librivox"_s;
+
+QUrl zipUrl(const QString &identifier)
+{
+    return QUrl(https(u"archive.org/compress/"_s + identifier + u'/' + identifier + u".zip"_s));
+}
 
 QByteArray readFile(const QString &path)
 {
@@ -66,9 +73,11 @@ catalog::FakeResponse response(QByteArray body, int status = 200)
 
 // A LibriVox "extended" answer for the book in the fixture ZIP (2 sections).
 // Built as JSON objects: Qt 6.4's moc skips files with "//" in raw strings.
-QByteArray detailJson()
+QByteArray detailJson(const QString &bookId = BookKey,
+                      const QString &bookTitle = u"Pride and Prejudice"_s,
+                      const QString &identifier = Identifier, const QString &ebook = u"1342"_s)
 {
-    const QString download = https(u"www.archive.org/download/"_s + Identifier + u'/');
+    const QString download = https(u"www.archive.org/download/"_s + identifier + u'/');
     auto section = [&download](const QString &id, int number, int seconds) {
         return QJsonObject{{u"id"_s, id},
                            {u"section_number"_s, QString::number(number)},
@@ -84,16 +93,16 @@ QByteArray detailJson()
                                                    {u"display_name"_s, u"Karen Sinely"_s}}}}};
     };
     const QJsonObject book{
-        {u"id"_s, BookKey},
-        {u"title"_s, u"Pride and Prejudice"_s},
+        {u"id"_s, bookId},
+        {u"title"_s, bookTitle},
         {u"description"_s, u"Austen's novel of manners."_s},
         {u"language"_s, u"English"_s},
         {u"copyright_year"_s, u"1813"_s},
         {u"num_sections"_s, u"2"_s},
-        {u"url_zip_file"_s, ZipUrl.toString()},
-        {u"url_librivox"_s, https(u"librivox.org/pride-and-prejudice-by-jane-austen/"_s)},
-        {u"url_iarchive"_s, https(u"www.archive.org/details/"_s + Identifier)},
-        {u"url_text_source"_s, https(u"www.gutenberg.org/etext/1342"_s)},
+        {u"url_zip_file"_s, zipUrl(identifier).toString()},
+        {u"url_librivox"_s, https(u"librivox.org/"_s + identifier)},
+        {u"url_iarchive"_s, https(u"www.archive.org/details/"_s + identifier)},
+        {u"url_text_source"_s, https(u"www.gutenberg.org/etext/"_s + ebook)},
         {u"totaltime"_s, u"0:00:05"_s},
         {u"totaltimesecs"_s, 5},
         {u"authors"_s,
@@ -153,10 +162,27 @@ private Q_SLOTS:
         http->setResponse(
             catalog::InternetArchiveResolver::metadataUrl(config.archiveBase, Identifier),
             response("{}", 404));
+        for (const QString &identifier : {Identifier, SuggestedIdentifier}) {
+            http->setResponse(
+                zipUrl(identifier),
+                response(readFile(
+                    Fixtures + u"/media/librivox/prideandprejudice_1005_librivox_64kb_mp3.zip"_s)));
+        }
+
+        // Whichever way suggestions ask, the answer is one other book.
+        for (const auto &[kind, text] :
+             {std::pair{catalog::CatalogQuery::Kind::Author, u"Austen"_s},
+              std::pair{catalog::CatalogQuery::Kind::Genre, u"Romance"_s}}) {
+            catalog::CatalogQuery query;
+            query.kind = kind;
+            query.text = text;
+            http->setResponse(
+                catalog::LibriVoxProvider::searchUrl(config, query, 0, config.pageSize).value(),
+                response(detailJson(u"2001"_s, u"Emma"_s, SuggestedIdentifier, u"158"_s)));
+        }
         http->setResponse(
-            ZipUrl,
-            response(readFile(
-                Fixtures + u"/media/librivox/prideandprejudice_1005_librivox_64kb_mp3.zip"_s)));
+            catalog::InternetArchiveResolver::metadataUrl(config.archiveBase, SuggestedIdentifier),
+            response("{}", 404));
 
         AppContext::Options options;
         options.dataDirectory = m_dir.filePath(u"data"_s);
@@ -280,6 +306,48 @@ private Q_SLOTS:
         QVERIFY(m_context->settings().setValue(u"privacy/offlineMode"_s, false));
         QVERIFY(m_context->networkPolicy().isOnline());
         player->unloadBook();
+    }
+
+    void suggestionsAreDownloadedOnlyWhenAskedFor()
+    {
+        app::DownloadsBackend *downloads = m_context->downloadsBackend();
+        app::SettingsStore &settings = m_context->settings();
+        const qsizetype before = m_http->requests().size();
+        m_context->libraryBackend()->markFinished(m_bookId); // a taste to go by
+        // On its own the switch does nothing: it needs LibriVox's suggestions.
+        QVERIFY(settings.setValue(u"downloads/autoSuggestions"_s, true));
+        m_context->recommendations().planAutoDownloads();
+        QTest::qWait(200);
+        QCOMPARE(m_http->requests().size(), before);
+
+        QVERIFY(settings.setValue(u"series/suggestionsFromLibriVox"_s, true));
+        QTRY_COMPARE_WITH_TIMEOUT(downloads->items()->count(), 1, DownloadTimeoutMs);
+        QCOMPARE(downloads->items()->get(0).value(u"bookKey"_s).toString(), u"2001"_s);
+        QCOMPARE(downloads->items()->get(0).value(u"title"_s).toString(), u"Emma"_s);
+        const QString id = downloads->items()->get(0).value(u"downloadId"_s).toString();
+        QTRY_COMPARE_WITH_TIMEOUT(downloads->items()->get(0).value(u"state"_s).toInt(),
+                                  int(app::qmlenums::DownloadState::Completed), DownloadTimeoutMs);
+
+        // Removed by the listener: not fetched a second time.
+        QSignalSpy scanned(&m_context->scanner(), &app::LibraryScanner::finished);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_context->scanner().isRunning(), NetworkTimeoutMs);
+        downloads->remove(id);
+        QCOMPARE(downloads->items()->count(), 0);
+        QVERIFY(scanned.wait(NetworkTimeoutMs));
+        QSignalSpy updated(&m_context->recommendations(), &app::RecommendationService::updated);
+        m_context->recommendations().refresh();
+        QVERIFY(updated.wait(NetworkTimeoutMs));
+        QTest::qWait(200);
+        QCOMPARE(downloads->items()->count(), 0);
+        for (qsizetype i = before; i < m_http->requests().size(); ++i) {
+            const QString host = m_http->requests().at(i).url.host();
+            QVERIFY2(host == u"librivox.org"_s || host == u"archive.org"_s, qPrintable(host));
+        }
+        m_context->libraryBackend()->markUnfinished(m_bookId);
+        settings.reset(u"downloads/autoSuggestions"_s);
+        settings.reset(u"series/suggestionsFromLibriVox"_s);
+        for (const Book &b : m_context->books().listMissing().valueOr({}))
+            QVERIFY(m_context->books().removeWithHistory(b.id));
     }
 
     void aFinishedDownloadContinuesTheStreamedRecord()

@@ -238,18 +238,15 @@
           "id": "automatic",
           "title": "Automatic downloads",
           "settings": [
-            { "key": "downloads/autoNextInSeries", "type": "bool", "default": false,
-              "title": "Download the next book in a series", "description": "When you are near the end of a book, on Wi-Fi only.", "advanced": false },
             { "key": "downloads/autoSuggestions", "type": "bool", "default": false,
-              "title": "Download suggested books", "description": "Up to two books, on Wi-Fi only.", "advanced": true },
-            { "key": "downloads/autoSeriesAhead", "type": "int", "default": 1, "min": 1, "max": 3, "step": 1,
-              "title": "Books ahead in a series", "description": "How many upcoming books of a series to fetch.", "advanced": true,
-              "dependsOn": { "key": "downloads/autoNextInSeries", "equals": true } },
+              "title": "Download suggested books", "description": "Downloads the first LibriVox suggestions from archive.org without asking each time. Needs “Include free books from LibriVox”. On a phone, only on Wi-Fi.", "advanced": true,
+              "dependsOn": { "key": "series/suggestionsFromLibriVox", "equals": true } },
             { "key": "downloads/autoSuggestionCount", "type": "int", "default": 2, "min": 1, "max": 5, "step": 1,
-              "title": "Suggested books kept", "description": "Unstarted automatic downloads at most.", "advanced": true,
+              "title": "Suggested books kept", "description": "No more than this many suggested downloads you have not started yet.", "advanced": true,
               "dependsOn": { "key": "downloads/autoSuggestions", "equals": true } },
             { "key": "downloads/autoBudgetGb", "type": "int", "default": 1, "min": 1, "max": 50, "step": 1, "unit": "GB",
-              "title": "Space for automatic downloads", "description": "All automatic downloads together.", "advanced": true }
+              "title": "Space for automatic downloads", "description": "For all automatic downloads together. They also count towards the space for downloads above.", "advanced": true,
+              "dependsOn": { "key": "downloads/autoSuggestions", "equals": true } }
           ]
         }
       ]
@@ -281,9 +278,12 @@
           "title": "Suggestions",
           "settings": [
             { "key": "series/suggestionsOnHome", "type": "bool", "default": true,
-              "title": "Show suggestions on Home", "description": "Always below your own books.", "advanced": false },
+              "title": "Show suggestions on Home", "description": "What comes next in your series and unplayed books like the ones you enjoyed. Worked out on this device, and always below the books you are listening to.", "advanced": false },
+            { "key": "series/suggestionsFromLibriVox", "type": "bool", "default": false,
+              "title": "Include free books from LibriVox", "description": "Each time Akroa starts, it asks librivox.org for books by up to three authors or genres you listen to. LibriVox sees those names. Covers come from archive.org.", "advanced": false,
+              "dependsOn": { "key": "series/suggestionsOnHome", "equals": true }, "keywords": ["online", "network", "recommendations"] },
             { "key": "series/resetNotInterested", "type": "action", "action": "recommend.resetDismissed", "buttonText": "Reset",
-              "title": "Show dismissed suggestions again", "advanced": true }
+              "title": "Show dismissed suggestions again", "description": "Brings back the books you marked “Not interested”.", "advanced": true }
           ]
         }
       ]
@@ -429,13 +429,8 @@
           "settings": [
             { "key": "privacy/offlineMode", "type": "bool", "default": false,
               "title": "Offline mode", "description": "Stops all network use. Your own books keep playing.", "advanced": false },
-            { "key": "privacy/onlineLookups", "type": "choice", "default": "ask",
-              "choices": [
-                { "value": "ask", "label": "Ask me the first time" },
-                { "value": "on", "label": "Allowed" },
-                { "value": "off", "label": "Never" }
-              ],
-              "title": "Look up missing details and covers online", "description": "Sends book titles to Open Library and Wikidata.", "advanced": false },
+            { "key": "privacy/authorLinks", "type": "bool", "default": false,
+              "title": "Find author links on Wikidata", "description": "When you open a LibriVox book or one of its authors, Akroa sends the author’s LibriVox number to wikidata.org and shows the links it gets back, such as Wikipedia.", "advanced": false, "keywords": ["wikipedia", "lookup", "online"] },
             { "key": "privacy/showLinks", "type": "bool", "default": true,
               "title": "Show author and book links", "advanced": true }
           ]

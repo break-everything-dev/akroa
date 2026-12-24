@@ -53,6 +53,7 @@ qt_add_qml_module(akroa_ui
         books/BookRow.qml
         books/ContinueCard.qml
         books/Shelf.qml
+        books/SuggestionTile.qml
         books/CatalogTile.qml
         shell/MiniPlayer.qml
         shell/ScanFailureBanner.qml

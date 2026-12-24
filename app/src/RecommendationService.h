@@ -26,9 +26,9 @@ class AppContext;
 ///
 /// The recommendation context (history, taste profile, local candidates and
 /// the catalogue books gathered so far) is built and ranked on a worker
-/// thread; the GUI thread only renders the few rows on screen. Catalogue
-/// candidates are fetched only once the listener has opened Discover or
-/// agreed to online lookups (ADR-018): a fresh install makes no request.
+/// thread; the GUI thread only renders the few rows on screen. It works
+/// without the network; catalogue candidates are fetched only while the
+/// listener has "Include free books from LibriVox" switched on (ADR-031).
 class RecommendationService : public QObject
 {
     Q_OBJECT
@@ -62,12 +62,12 @@ public:
     /// "Not interested" (persisted); @p key as in the rows' `bookKey`/catalogue key.
     void dismiss(const QString &key);
     void resetDismissed();
-    /// The listener opened the catalogue: catalogue candidates may be fetched.
-    void allowCatalogue();
+    /// True while suggestions may ask LibriVox for candidates: the setting is
+    /// on (off by default) and offline mode is off.
     [[nodiscard]] bool catalogueAllowed() const;
     /// The listener removed an automatic download: never fetch it again.
     void declineAutoDownload(const QString &key);
-    /// Runs planAutoDownloads() for the current state and starts its plan.
+    /// Runs the planner for the current state and starts its plan.
     void planAutoDownloads();
 
 Q_SIGNALS:
@@ -77,6 +77,9 @@ private:
     struct Snapshot;
     void startWorker();
     void onSnapshot(const std::shared_ptr<Snapshot> &snapshot);
+    void onSettingChanged(const QString &key);
+    void fetchCatalogue(const Snapshot &snapshot);
+    void startPlannedDownloads();
     void rebuildUpNext();
     [[nodiscard]] QVariantMap rowFor(const QString &key, const recommend::Recommendation *rec);
     [[nodiscard]] QString reasonText(const recommend::Reason &reason) const;
@@ -95,6 +98,8 @@ private:
     QList<QVariantMap> m_upNext;
     bool m_personalised = false;
     QDateTime m_lastPlanAt;
+    /// Automatic downloads asked for that the download manager does not list yet.
+    QSet<QString> m_startingDownloads;
 };
 
 /// "English" → "en": LibriVox names languages in English; recommend needs BCP 47.

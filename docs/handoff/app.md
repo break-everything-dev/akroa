@@ -43,7 +43,9 @@ types) use `AppContext::current()`. Model properties are `var` (QVariant holding
   mode on also closes a stream that is open. A stream is requested only by `Player.play()`, not when the
   last book is restored.
 - Series end-of-book (ADR-021) and recommendations: see `src/RecommendationService.*` (ranking on a
-  worker; catalogue candidates only after the listener opened a catalogue page or allowed lookups).
+  worker). Catalogue candidates are fetched, at most three queries per start, only while
+  `series/suggestionsFromLibriVox` is on (ADR-031); automatic downloads pick from those and estimate the
+  archive's size from its length. LibriVox has no series data, so "next in series" is never downloaded.
 
 ## Roles and members added for the QA round (contract v3)
 Book roles `offline` (root unreachable; `available` stays true), `formatText` ("MP3 · 3 files", "ZIP

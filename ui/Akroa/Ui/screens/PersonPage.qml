@@ -6,7 +6,8 @@ import Akroa.Backend
 import Akroa.Ui
 
 // An author or narrator: who they were, links from an identified record
-// (ADR-022), their books in your library and free ones on LibriVox.
+// (ADR-022), their books in your library and, when the listener asks for
+// them, free ones on LibriVox. Opening the page sends nothing (ADR-031).
 FocusScope {
     id: page
 
@@ -14,6 +15,9 @@ FocusScope {
     property string name: ""
 
     readonly property string displayName: person.name !== "" ? person.name : name
+    /// The name LibriVox was asked about; empty until the button is pressed.
+    property string askedFor: ""
+    readonly property bool asked: askedFor !== "" && askedFor === displayName
 
     PersonDetails {
         id: person
@@ -23,7 +27,7 @@ FocusScope {
         id: free
         providerId: "librivox"
         kind: "author"
-        value: page.displayName
+        value: page.asked ? page.askedFor : ""
     }
 
     ColumnLayout {
@@ -134,6 +138,35 @@ FocusScope {
                         CatalogTile {
                             coverSize: Adaptive.compact ? 124 : 148
                         }
+                    }
+                }
+                ColumnLayout {
+                    visible: page.displayName !== "" && free.count === 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Adaptive.pageMargin
+                    Layout.rightMargin: Adaptive.pageMargin
+                    spacing: Theme.spaceS
+                    Button {
+                        objectName: "askLibriVoxButton"
+                        kind: "tonal"
+                        iconName: "discover"
+                        enabled: Catalog.online && free.status !== LoadStatus.Loading
+                        text: free.status === LoadStatus.Loading ? qsTr("Looking on LibriVox…") : qsTr("Look for free books on LibriVox")
+                        onClicked: {
+                            if (page.asked)
+                                free.refresh()
+                            page.askedFor = page.displayName
+                        }
+                    }
+                    UiText {
+                        Layout.fillWidth: true
+                        text: !Catalog.online ? qsTr("Akroa is in offline mode.")
+                              : page.asked && free.status === LoadStatus.Error ? free.errorText
+                              : page.asked && free.status === LoadStatus.Empty ? qsTr("LibriVox has no books by %1.").arg(page.displayName)
+                              : qsTr("Sends the name “%1” to librivox.org.").arg(page.displayName)
+                        role: "bodySmall"
+                        muted: true
+                        wrapMode: Text.Wrap
                     }
                 }
                 EmptyState {

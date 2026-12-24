@@ -86,6 +86,34 @@ TestCase {
         tryCompare(Player, "hasBook", true)
     }
 
+    // Opening an author's page asks LibriVox nothing until the button is pressed.
+    function test_personPageWaitsToBeAsked() {
+        const win = createTemporaryObject(mainComponent, null, { width: 412, height: 915 })
+        tryCompare(Player, "hasBook", true)
+        win.openRoute("person:1")
+        wait(60)
+        const button = findChild(win.contentItem, "askLibriVoxButton")
+        verify(button !== null && button.visible)
+        button.clicked()
+        tryVerify(() => !button.visible, 1000, "the free books replace the button")
+    }
+
+    function test_suggestionsFollowTheirSwitch() {
+        const win = createTemporaryObject(mainComponent, null, { width: 1440, height: 900 })
+        tryCompare(Player, "hasBook", true)
+        const upNext = findChild(win.contentItem, "upNextShelf")
+        const forYou = findChild(win.contentItem, "suggestionsShelf")
+        verify(upNext.visible && forYou.visible)
+        const count = Recommendations.forYou.count
+        const first = Recommendations.forYou._get(0)
+        Recommendations.dismiss(first.providerId, first.bookKey)
+        compare(Recommendations.forYou.count, count - 1)
+        Settings.setValue("series/suggestionsOnHome", false)
+        verify(!upNext.visible && !forYou.visible)
+        Settings.reset("series/suggestionsOnHome")
+        verify(upNext.visible && forYou.visible)
+    }
+
     function test_shortcutKeysOpenTheSheet() {
         const win = createTemporaryObject(mainComponent, null, { width: 1440, height: 900 })
         for (const key of [Qt.Key_F1, Qt.Key_Question]) {

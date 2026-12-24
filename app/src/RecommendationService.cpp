@@ -7,12 +7,14 @@
 #include "CatalogBooks.h"
 #include "ConfigMapping.h"
 #include "DownloadsBackend.h"
+#include "Enums.h"
 #include "Logging.h"
 #include "SettingsStore.h"
 
 #include <akroa/catalog/CatalogProvider.h>
+#include <akroa/catalog/DownloadManager.h>
+#include <akroa/catalog/LibriVoxProvider.h>
 #include <akroa/platform/NetworkMonitor.h>
-#include <akroa/playback/PlayerController.h>
 #include <akroa/recommend/AutoDownloadPlanner.h>
 #include <akroa/recommend/CatalogQuery.h>
 #include <akroa/recommend/ContentBasedRecommender.h>
@@ -29,6 +31,8 @@
 #include <QStorageInfo>
 #include <QThread>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace akroa::app {
@@ -40,7 +44,8 @@ constexpr int MaxRows = 10;
 constexpr int MaxCatalogueQueries = 3;
 constexpr qint64 PlanIntervalMs = 30'000;
 constexpr QLatin1StringView DismissedKey{"recommend.dismissed"};
-constexpr QLatin1StringView CatalogueAllowedKey{"recommend.catalogueAllowed"};
+const QString FromLibriVoxKey = QStringLiteral("series/suggestionsFromLibriVox");
+const QString OnHomeKey = QStringLiteral("series/suggestionsOnHome");
 constexpr QLatin1StringView AutoKeysKey{"downloads.autoKeys"};
 constexpr QLatin1StringView DeclinedKey{"downloads.declined"};
 
@@ -71,19 +76,16 @@ std::optional<catalog::CatalogQuery> toCatalogQuery(const recommend::CatalogQuer
     switch (intent.kind) {
     case recommend::CatalogQueryKind::Author:
         q.kind = catalog::CatalogQuery::Kind::Author; // LibriVox: exact last name
-        q.text = intent.value.split(u' ', Qt::SkipEmptyParts).value(-1);
+        q.text = intent.value.section(u' ', -1, -1, QString::SectionSkipEmpty);
         break;
     case recommend::CatalogQueryKind::Genre:
         q.kind = catalog::CatalogQuery::Kind::Genre;
         q.text = intent.value;
         break;
-    case recommend::CatalogQueryKind::Language:
-        q.kind = catalog::CatalogQuery::Kind::Newest; // LibriVox cannot browse by language
-        break;
     default:
-        return std::nullopt; // narrator, series and topic searches: not offered by LibriVox
+        return std::nullopt; // not offered by LibriVox
     }
-    if (q.kind != catalog::CatalogQuery::Kind::Newest && q.text.isEmpty())
+    if (q.text.isEmpty())
         return std::nullopt;
     return q;
 }
@@ -133,6 +135,8 @@ RecommendationService::RecommendationService(AppContext &context, QObject *paren
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(RefreshDebounceMs);
     connect(&m_debounce, &QTimer::timeout, this, &RecommendationService::startWorker);
+    connect(&context.settings(), &SettingsStore::changed, this,
+            &RecommendationService::onSettingChanged);
 }
 
 RecommendationService::~RecommendationService()
@@ -285,30 +289,56 @@ void RecommendationService::onSnapshot(const std::shared_ptr<Snapshot> &snapshot
         m_personalised = m_personalised || rec.personalised;
     }
     rebuildUpNext();
+    // A book is suggested once: "up next in your series" says more about it.
+    m_forYou.removeIf([this](const QVariantMap &row) {
+        const int id = row.value(u"bookId"_s).toInt();
+        return id > 0
+            && std::any_of(m_upNext.cbegin(), m_upNext.cend(), [id](const QVariantMap &next) {
+                   return next.value(u"bookId"_s).toInt() == id;
+               });
+    });
     Q_EMIT updated();
-    if (catalogueAllowed() && !m_catalogueFetched) {
-        m_catalogueFetched = true;
-        QList<catalog::CatalogQuery> queries;
-        for (const recommend::CatalogQuery &intent : snapshot->intents) {
-            if (const auto q = toCatalogQuery(intent); q && queries.size() < MaxCatalogueQueries)
-                queries.append(*q);
-        }
-        if (queries.isEmpty()) {
-            catalog::CatalogQuery newest;
-            newest.kind = catalog::CatalogQuery::Kind::Newest;
-            queries.append(newest);
-        }
-        catalog::CatalogProvider *provider = m_context.catalogBackend()->provider({});
-        m_pendingQueries = static_cast<int>(queries.size());
-        for (const catalog::CatalogQuery &q : std::as_const(queries)) {
-            provider->search(q, this, [this](const Result<catalog::CatalogPage> &page) {
-                for (const catalog::CatalogBook &book : page.valueOr({}).books)
-                    m_catalogueBooks.insert(recommend::externalKey(book.provider, book.id), book);
-                if (--m_pendingQueries == 0 && !m_catalogueBooks.isEmpty())
-                    refresh();
-            });
-        }
+    if (catalogueAllowed() && !m_catalogueFetched)
+        fetchCatalogue(*snapshot);
+    else
+        startPlannedDownloads();
+}
+
+void RecommendationService::fetchCatalogue(const Snapshot &snapshot)
+{
+    QList<catalog::CatalogQuery> queries;
+    for (const recommend::CatalogQuery &intent : snapshot.intents) {
+        if (const auto q = toCatalogQuery(intent); q && queries.size() < MaxCatalogueQueries)
+            queries.append(*q);
     }
+    if (queries.isEmpty())
+        return; // nothing listened to yet: nothing to look for either
+    m_catalogueFetched = true;
+    catalog::CatalogProvider *provider = m_context.catalogBackend()->provider({});
+    m_pendingQueries = static_cast<int>(queries.size());
+    for (const catalog::CatalogQuery &q : std::as_const(queries)) {
+        provider->search(q, this, [this](const Result<catalog::CatalogPage> &page) {
+            --m_pendingQueries;
+            if (!catalogueAllowed())
+                return; // switched off meanwhile
+            for (const catalog::CatalogBook &book : page.valueOr({}).books)
+                m_catalogueBooks.insert(recommend::externalKey(book.provider, book.id), book);
+            if (m_pendingQueries == 0 && !m_catalogueBooks.isEmpty())
+                refresh();
+        });
+    }
+}
+
+void RecommendationService::onSettingChanged(const QString &key)
+{
+    if (key != FromLibriVoxKey && key != OnHomeKey && key != "privacy/offlineMode"_L1
+        && key != "downloads/autoSuggestions"_L1)
+        return;
+    if (!catalogueAllowed()) {
+        m_catalogueBooks.clear();
+        m_catalogueFetched = false;
+    }
+    refresh();
 }
 
 void RecommendationService::rebuildUpNext()
@@ -469,20 +499,8 @@ void RecommendationService::resetDismissed()
 bool RecommendationService::catalogueAllowed() const
 {
     const SettingsStore &s = m_context.settings();
-    if (s.value(u"privacy/offlineMode"_s).toBool())
-        return false;
-    const auto stored = m_context.appState().value(CatalogueAllowedKey);
-    const bool opened = stored && stored.value() && stored.value()->toBool();
-    return opened || s.value(u"privacy/onlineLookups"_s).toString() == "on"_L1;
-}
-
-void RecommendationService::allowCatalogue()
-{
-    const auto stored = m_context.appState().value(CatalogueAllowedKey);
-    if (stored && stored.value() && stored.value()->toBool())
-        return;
-    (void)m_context.appState().set(CatalogueAllowedKey, true);
-    refresh();
+    return s.value(FromLibriVoxKey).toBool() && s.value(OnHomeKey).toBool()
+        && !s.value(u"privacy/offlineMode"_s).toBool();
 }
 
 QSet<QString> RecommendationService::storedKeys(const QString &name) const
@@ -510,6 +528,7 @@ void RecommendationService::storeKeys(const QString &name, const QSet<QString> &
 void RecommendationService::declineAutoDownload(const QString &key)
 {
     QSet<QString> automatic = storedKeys(AutoKeysKey);
+    m_startingDownloads.remove(key);
     if (!automatic.remove(key))
         return; // the listener's own download: nothing to remember
     storeKeys(AutoKeysKey, automatic);
@@ -520,40 +539,52 @@ void RecommendationService::declineAutoDownload(const QString &key)
 
 void RecommendationService::planAutoDownloads()
 {
-    const recommend::AutoDownloadSettings settings = autoDownloadSettingsFrom(m_context.settings());
-    if (!settings.nextInSeries && !settings.recommended)
-        return; // off by default (ADR-018)
     const QDateTime now = m_context.clock().nowUtc();
     if (m_lastPlanAt.isValid() && m_lastPlanAt.msecsTo(now) < PlanIntervalMs)
         return;
-    m_lastPlanAt = now;
+    startPlannedDownloads();
+}
 
+void RecommendationService::startPlannedDownloads()
+{
+    const recommend::AutoDownloadSettings settings = autoDownloadSettingsFrom(m_context.settings());
+    if (!settings.recommended || !catalogueAllowed())
+        return; // off by default (ADR-018)
+    m_lastPlanAt = m_context.clock().nowUtc();
+
+    // Series books are not planned: LibriVox does not say which series a book
+    // belongs to, so the next one is only ever known when it is already here.
     recommend::AutoDownloadState state;
-    const playback::PlayerController &player = m_context.player();
-    if (player.hasBook() && player.durationMs() > 0) {
-        state.currentKey = recommend::localBookKey(player.book().id);
-        state.currentFraction = double(player.positionMs()) / double(player.durationMs());
-        if (const auto info = series(player.book().id)) {
-            for (const QString &key : info->navigation.upcomingKeys) {
-                recommend::DownloadOption option;
-                option.key = key;
-                option.downloaded = info->localIds.contains(key);
-                state.nextInSeries.append(option);
-            }
-        }
-    }
     const QSet<QString> automatic = storedKeys(AutoKeysKey);
+    for (const catalog::DownloadInfo &d : m_context.downloadManager().downloads()) {
+        const QString key = recommend::externalKey(d.request.provider, d.request.bookId);
+        if (!automatic.contains(key) || d.state == catalog::DownloadState::Cancelled)
+            continue;
+        m_startingDownloads.remove(key);
+        state.automaticBytesUsed += std::max(d.receivedBytes, d.totalBytes);
+        const auto record = catalogBookRecord(m_context, d.request.provider, d.request.bookId);
+        const auto progress = record ? m_context.progress().load(*record).valueOr(std::nullopt)
+                                     : std::optional<Progress>();
+        if (!progress || progress->status == ReadingStatus::NotStarted)
+            ++state.pendingRecommended;
+    }
+    state.pendingRecommended += static_cast<int>(m_startingDownloads.size());
     for (const QVariantMap &row : std::as_const(m_forYou)) {
         const QString provider = row.value(u"providerId"_s).toString();
+        const QString bookId = row.value(u"bookKey"_s).toString();
         if (provider.isEmpty())
             continue;
         recommend::DownloadOption option;
-        option.key = recommend::externalKey(provider, row.value(u"bookKey"_s).toString());
-        option.sizeBytes = -1; // LibriVox sizes are known only from the archive: never automatic
-        option.queued = row.value(u"downloadState"_s).toInt() != 0;
+        option.key = recommend::externalKey(provider, bookId);
+        // The archive is made on request, so its size is an estimate.
+        const auto seconds = row.value(u"durationMs"_s).toLongLong() / 1000;
+        if (seconds > 0)
+            option.sizeBytes = seconds * catalog::LibriVoxProvider::ZipBytesPerSecondOfAudio;
+        option.queued = m_startingDownloads.contains(option.key)
+            || m_context.downloadsBackend()->stateFor(provider, bookId).first
+                != qmlenums::DownloadState::None;
         state.recommended.append(option);
     }
-    state.pendingRecommended = static_cast<int>(automatic.size());
     if (m_context.settings().value(u"privacy/offlineMode"_s).toBool())
         state.network = recommend::NetworkKind::Offline;
     else
@@ -563,16 +594,13 @@ void RecommendationService::planAutoDownloads()
     state.declinedKeys = storedKeys(DeclinedKey);
 
     const recommend::AutoDownloadPlan plan = recommend::planAutoDownloads(settings, state);
-    QSet<QString> started = automatic;
+    if (plan.toStart.isEmpty())
+        return;
+    storeKeys(AutoKeysKey, automatic + QSet<QString>(plan.toStart.cbegin(), plan.toStart.cend()));
     for (const QString &key : plan.toStart) {
-        const auto book = m_catalogueBooks.constFind(key);
-        if (book == m_catalogueBooks.constEnd())
-            continue;
-        m_context.downloadsBackend()->download(*book);
-        started.insert(key);
+        m_startingDownloads.insert(key);
+        m_context.downloadsBackend()->download(m_catalogueBooks.value(key), false, true);
     }
-    if (started != automatic)
-        storeKeys(AutoKeysKey, started);
 }
 
 } // namespace akroa::app

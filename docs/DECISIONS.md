@@ -168,6 +168,7 @@ catalogue. Third-party lookups to identify local books or fetch covers are
 off until the user agrees once, in plain language. Books that came from a
 catalogue use that catalogue's details without asking. Automatic downloads
 are off by default and never run on metered connections unless allowed.
+*Made precise by ADR-030 (which servers) and ADR-031 (when).*
 
 ## ADR-019 — Offline storage is not deletion
 **Decision.** A library root that cannot be reached (unmounted disk, removed
@@ -284,3 +285,19 @@ restored or selected.
 **Consequences.** Adding a service means adding its host in one place and
 naming it in the app and the README. The audio engine follows redirects by
 itself, so for streams only the first address is checked.
+
+## ADR-031 — Background requests need a switch that names the service
+**Context.** Opening an author's page and starting the app used to ask
+LibriVox for books, and one of the switches involved named services Akroa
+does not use. Someone who only plays their own files should be able to open
+every page of their library without a request leaving the device.
+**Decision.** A request is made only (a) as the direct result of something
+the listener presses or types on a page about a catalogue, or (b) behind a
+setting that is off by default and says which service is asked and what it
+is told. There are two such settings: *Include free books from LibriVox*
+(`series/suggestionsFromLibriVox`; suggested books can be downloaded only on
+top of it) and *Find author links on Wikidata* (`privacy/authorLinks`).
+Using the catalogue never switches either of them on.
+**Consequences.** The author page has a button instead of an automatic
+search. Without listening history nothing is asked even with the switch on:
+there is no author or genre to ask about.

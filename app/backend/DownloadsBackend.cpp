@@ -192,20 +192,25 @@ bool DownloadsBackend::metered() const
     return m_context.network().isMetered();
 }
 
-void DownloadsBackend::download(const catalog::CatalogBook &book, bool allowMetered)
+void DownloadsBackend::download(const catalog::CatalogBook &book, bool allowMetered, bool automatic)
 {
     if (allowMetered)
         m_context.allowMeteredDownloads();
     AppBackend *app = m_context.appBackend();
     catalog::CatalogProvider *provider = m_context.catalogBackend()->provider(book.provider);
     if (!provider || !m_context.catalogBackend()->online()) {
+        if (automatic)
+            return;
         app->post(Notice::Info, tr("Downloads need the catalogue; Akroa is offline."));
         return;
     }
     provider->downloadArtefacts(
-        book, this, [this, book](const Result<QList<catalog::CatalogArtefact>> &artefacts) {
+        book, this,
+        [this, book, automatic](const Result<QList<catalog::CatalogArtefact>> &artefacts) {
             AppBackend *notices = m_context.appBackend();
             if (!artefacts || artefacts.value().isEmpty()) {
+                if (automatic)
+                    return;
                 notices->post(Notice::Error, tr("This book cannot be downloaded right now."));
                 return;
             }
@@ -215,10 +220,16 @@ void DownloadsBackend::download(const catalog::CatalogBook &book, bool allowMete
             request.artefact = artefacts.value().first();
             request.book = book;
             if (auto queued = m_context.downloadManager().enqueue(request); !queued) {
+                if (automatic)
+                    return;
                 notices->post(Notice::Error, failureText(queued.error()));
                 return;
             }
-            notices->post(Notice::Info, tr("Downloading “%1”.").arg(book.title));
+            if (automatic)
+                notices->post(Notice::Info, tr("Downloading the suggestion “%1”.").arg(book.title),
+                              tr("Cancel"), [this, book]() { cancelFor(book.provider, book.id); });
+            else
+                notices->post(Notice::Info, tr("Downloading “%1”.").arg(book.title));
             refresh();
         });
 }
@@ -239,7 +250,7 @@ void DownloadsBackend::cancelFor(const QString &provider, const QString &bookId)
 {
     for (const catalog::DownloadInfo &d : m_context.downloadManager().downloads()) {
         if (d.request.provider == provider && d.request.bookId == bookId)
-            m_context.downloadManager().cancel(d.id);
+            cancel(d.id);
     }
 }
 
@@ -331,6 +342,9 @@ void DownloadsBackend::resume(const QString &downloadId)
 
 void DownloadsBackend::cancel(const QString &downloadId)
 {
+    if (const auto info = m_context.downloadManager().download(downloadId))
+        m_context.recommendations().declineAutoDownload(
+            recommend::externalKey(info->request.provider, info->request.bookId));
     m_context.downloadManager().cancel(downloadId);
 }
 
@@ -357,7 +371,7 @@ void DownloadsBackend::remove(const QString &downloadId)
     if (!info)
         return;
     if (info->state != catalog::DownloadState::Finished) {
-        m_context.downloadManager().cancel(downloadId);
+        cancel(downloadId);
         return;
     }
     if (auto removed = m_context.downloadManager().remove(downloadId); !removed) {

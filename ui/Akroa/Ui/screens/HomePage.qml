@@ -6,9 +6,13 @@ import Akroa.Backend
 import Akroa.Ui
 
 // Home: Continue listening first (one tap resumes), then up next in a
-// series and recently added. An empty library leads into adding books.
+// series, recently added and suggestions. An empty library leads into
+// adding books.
 FocusScope {
     id: page
+
+    Setting { id: suggestions; key: "series/suggestionsOnHome" }
+    Setting { id: libriVoxSuggestions; key: "series/suggestionsFromLibriVox" }
 
     readonly property int continueCount: Library.continueListening.count
     readonly property int continueColumns: Adaptive.compact ? 1 : (width > 1100 ? 3 : 2)
@@ -185,7 +189,8 @@ FocusScope {
             }
 
             Shelf {
-                visible: Recommendations.upNextInSeries.count > 0
+                objectName: "upNextShelf"
+                visible: suggestions.value === true && Recommendations.upNextInSeries.count > 0
                 Layout.fillWidth: true
                 title: qsTr("Up next in your series")
                 model: Recommendations.upNextInSeries
@@ -199,6 +204,22 @@ FocusScope {
                 model: Library.recentlyAdded
                 actionText: qsTr("All books")
                 onActionClicked: Router.navigate("library")
+            }
+
+            // Unplayed books like the ones enjoyed. Only once there is
+            // something to go by, or when the listener asked for LibriVox's.
+            Shelf {
+                objectName: "suggestionsShelf"
+                visible: suggestions.value === true && Recommendations.forYou.count > 0
+                         && (Recommendations.personalised || libriVoxSuggestions.value === true)
+                Layout.fillWidth: true
+                title: qsTr("Suggestions for you")
+                model: Recommendations.forYou
+                delegate: Component {
+                    SuggestionTile {
+                        coverSize: Adaptive.compact ? 124 : 148
+                    }
+                }
             }
         }
     }

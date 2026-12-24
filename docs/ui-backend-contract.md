@@ -299,3 +299,10 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
   application palette change. The System colours theme reads it instead of
   QML's `SystemPalette`, which on Qt 6.12 takes a new palette without
   notifying bindings. The mock serves the same shape from `MockPalette.roles`.
+* v6 — `Recommendations.forYou` no longer repeats a book that is in
+  `upNextInSeries`. Home shows both behind `series/suggestionsOnHome`; rows of
+  `forYou` with a `providerId` are free catalogue books and appear only while
+  `series/suggestionsFromLibriVox` is on (ADR-031). `CatalogBrowse` with an
+  empty `value` for `kind: "author"` stays `Idle` and requests nothing: the
+  person page sets it when its button is pressed. `privacy/onlineLookups`
+  became the on/off setting `privacy/authorLinks`.

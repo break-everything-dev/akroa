@@ -52,8 +52,10 @@ public:
 
     /// Asks the provider for the book's archive and queues it. With
     /// @p allowMetered ("Use mobile data now") downloads may use the current
-    /// metered connection until the network is unmetered again.
-    void download(const catalog::CatalogBook &book, bool allowMetered = false);
+    /// metered connection until the network is unmetered again. An
+    /// @p automatic download stays quiet when it cannot start.
+    void download(const catalog::CatalogBook &book, bool allowMetered = false,
+                  bool automatic = false);
     /// DownloadState (contract enum) and progress 0..1 of this book's download.
     [[nodiscard]] std::pair<int, double> stateFor(const QString &provider,
                                                   const QString &bookId) const;
