@@ -5,12 +5,15 @@
 // this is what catches type or name differences between the mock the UI was
 // built against and the C++ backend.
 
+#include "AppBackend.h"
 #include "AppContext.h"
 #include "BookListModel.h"
+#include "DownloadsBackend.h"
 #include "LibraryBackend.h"
 #include "LibraryScanner.h"
 #include "SettingsStore.h"
 
+#include <akroa/catalog/DownloadManager.h>
 #include <akroa/catalog/FakeHttpClient.h>
 
 #include <QDir>
@@ -18,6 +21,7 @@
 #include <QPalette>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
 #include <QSignalSpy>
@@ -47,6 +51,18 @@ void recordingHandler(QtMsgType type, const QMessageLogContext &context, const Q
 }
 
 constexpr int SettleMs = 250;
+
+/// By objectName through the visual tree: views do not own their delegates.
+QQuickItem *findItem(QQuickItem *root, const QString &name)
+{
+    if (root->objectName() == name)
+        return root;
+    for (QQuickItem *child : root->childItems()) {
+        if (QQuickItem *found = findItem(child, name))
+            return found;
+    }
+    return nullptr;
+}
 
 } // namespace
 
@@ -111,6 +127,48 @@ private Q_SLOTS:
             QTest::qWait(SettleMs);
         }
         QCOMPARE(m_http->requests().size(), 0);
+    }
+
+    void theDownloadsPageActsOnRealDownloads()
+    {
+        // The queue's ids are text; the page once took them for numbers, which
+        // only shows with a real download on it.
+        namespace catalog = akroa::catalog;
+        catalog::DownloadRequest request;
+        request.provider = u"librivox"_s;
+        request.bookId = u"1005"_s;
+        request.book.provider = request.provider;
+        request.book.id = request.bookId;
+        request.book.title = u"Pride and Prejudice"_s;
+        request.artefact.url = QUrl(QStringLiteral("https:") + u"//archive.org/compress/a/a.zip"_s);
+        request.artefact.fileName = u"a.zip"_s;
+        const auto queued = m_context->downloadManager().enqueue(request);
+        QVERIFY(queued);
+        g_warnings.clear();
+        {
+            QQmlApplicationEngine engine;
+            engine.addImportPath(u"qrc:/qt/qml"_s);
+            engine.load(QUrl(u"qrc:/qt/qml/Akroa/Ui/Main.qml"_s));
+            QVERIFY(!engine.rootObjects().isEmpty());
+            auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+            QVERIFY(window);
+            QMetaObject::invokeMethod(window, "openRoute", Q_ARG(QVariant, u"downloads"_s));
+            QTRY_VERIFY(findItem(window->contentItem(), u"downloadRow"_s));
+            auto *row = findItem(window->contentItem(), u"downloadRow"_s);
+            QCOMPARE(row->property("downloadId").toString(), queued.value());
+            QTest::qWait(SettleMs);
+
+            // Export goes through the page; here it is refused, in words.
+            auto *page = findItem(window->contentItem(), u"downloadsPage"_s);
+            QVERIFY(page && page->setProperty("exportingId", queued.value()));
+            const int notices = m_context->appBackend()->notices()->count();
+            Q_EMIT m_context->appBackend()->folderPicked(u"export"_s,
+                                                         QUrl::fromLocalFile(m_dir.path()));
+            QCOMPARE(m_context->appBackend()->notices()->count(), notices + 1);
+        }
+        QVERIFY2(g_warnings.isEmpty(), qPrintable(g_warnings.join(u"\n"_s)));
+        m_context->downloadsBackend()->remove(queued.value());
+        QCOMPARE(m_context->downloadsBackend()->items()->count(), 0);
     }
 
     void systemColoursFollowALivePaletteChange()

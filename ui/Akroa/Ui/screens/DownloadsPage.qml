@@ -9,8 +9,9 @@ import Akroa.Ui
 // budget, and Export… (a byte-identical copy to a folder the user picks).
 FocusScope {
     id: page
+    objectName: "downloadsPage"
 
-    property int exportingId: 0
+    property string exportingId: ""
 
     function sizeText(bytes) {
         return bytes >= 1073741824 ? qsTr("%1\u00a0GB").arg((bytes / 1073741824).toFixed(1))
@@ -34,9 +35,9 @@ FocusScope {
     Connections {
         target: App
         function onFolderPicked(purpose, location) {
-            if (purpose === "export" && page.exportingId > 0)
+            if (purpose === "export" && page.exportingId !== "")
                 Downloads.exportTo(page.exportingId, location)
-            page.exportingId = 0
+            page.exportingId = ""
         }
     }
 
@@ -143,7 +144,8 @@ FocusScope {
         id: rowComponent
     T.ItemDelegate {
         id: row
-        required property int downloadId
+        objectName: "downloadRow"
+        required property string downloadId
         required property int bookId
         required property string title
         required property string authors

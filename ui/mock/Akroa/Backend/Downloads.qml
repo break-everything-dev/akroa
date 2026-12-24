@@ -14,7 +14,7 @@ QtObject {
     readonly property real budgetBytes: Number(_budget.value) * 1073741824
     property bool metered: MockScenario.argument("--metered", "no") !== "no"
 
-    signal exportFinished(int downloadId, bool ok, string message)
+    signal exportFinished(string downloadId, bool ok, string message)
 
     function pause(id) { _update(id, { state: DownloadState.Paused, bytesPerSecond: 0, statusText: qsTr("Paused") }) }
     function resume(id) {
@@ -81,7 +81,7 @@ QtObject {
         if (_itemFor(providerId, bookKey)) return
         const e = Catalog._entry(bookKey)
         if (!e) return
-        const d = Object.assign({ downloadId: _nextId++, providerId: providerId, bookKey: bookKey, bookId: 0,
+        const d = Object.assign({ downloadId: "mock-" + _nextId++, providerId: providerId, bookKey: bookKey, bookId: 0,
                                   title: e.title, authors: e.authors.map(a => a.name).join(", "), coverUrl: e.coverUrl,
                                   receivedBytes: 0, totalBytes: e.sizeBytes > 0 ? e.sizeBytes : 1.6 * 1073741824, progress: 0, bytesPerSecond: 0, errorText: "" },
                                 _wifiBlocked(allowMetered) ? _waiting() : { state: DownloadState.Downloading, statusText: "" })
@@ -108,19 +108,19 @@ QtObject {
         const gb = 1073741824, mb = 1048576
         const base = { providerId: "librivox", bookId: 0, coverUrl: "", bytesPerSecond: 0, errorText: "", statusText: "" }
         _list = MockScenario.name === "empty" ? [] : [
-            Object.assign({}, base, { downloadId: 1, bookKey: "return-of-sherlock-holmes", title: "The Return of Sherlock Holmes", authors: "Arthur Conan Doyle",
+            Object.assign({}, base, { downloadId: "mock-1", bookKey: "return-of-sherlock-holmes", title: "The Return of Sherlock Holmes", authors: "Arthur Conan Doyle",
                                       state: DownloadState.Downloading, receivedBytes: 144 * mb, totalBytes: 412 * mb, progress: 0.35, bytesPerSecond: 2.4 * mb }),
-            Object.assign({}, base, { downloadId: 2, bookKey: "treasure-island", title: "Treasure Island", authors: "Robert Louis Stevenson",
+            Object.assign({}, base, { downloadId: "mock-2", bookKey: "treasure-island", title: "Treasure Island", authors: "Robert Louis Stevenson",
                                       state: DownloadState.Queued, receivedBytes: 0, totalBytes: 194 * mb, progress: 0, statusText: qsTr("Waiting for Wi-Fi") }),
-            Object.assign({}, base, { downloadId: 3, bookKey: "jane-eyre", title: "Jane Eyre", authors: "Charlotte Brontë",
+            Object.assign({}, base, { downloadId: "mock-3", bookKey: "jane-eyre", title: "Jane Eyre", authors: "Charlotte Brontë",
                                       state: DownloadState.Paused, receivedBytes: 327 * mb, totalBytes: 527 * mb, progress: 0.62, statusText: qsTr("Paused") }),
-            Object.assign({}, base, { downloadId: 4, bookKey: "invisible-man", title: "The Invisible Man", authors: "H. G. Wells",
+            Object.assign({}, base, { downloadId: "mock-4", bookKey: "invisible-man", title: "The Invisible Man", authors: "H. G. Wells",
                                       state: DownloadState.Failed, receivedBytes: 61 * mb, totalBytes: 139 * mb, progress: 0.44,
                                       errorText: qsTr("The connection was lost. Retry continues where it stopped.") }),
-            Object.assign({}, base, { downloadId: 5, bookKey: "marvelous-land-of-oz", bookId: 16, title: "The Marvelous Land of Oz", authors: "L. Frank Baum",
+            Object.assign({}, base, { downloadId: "mock-5", bookKey: "marvelous-land-of-oz", bookId: 16, title: "The Marvelous Land of Oz", authors: "L. Frank Baum",
                                       coverUrl: Qt.resolvedUrl("covers/marvelous-land-of-oz.jpg"), state: DownloadState.Completed,
                                       receivedBytes: 131 * mb, totalBytes: 131 * mb, progress: 1, statusText: qsTr("In your library") }),
-            Object.assign({}, base, { downloadId: 6, bookKey: "twenty-thousand-leagues", bookId: 20, title: "Twenty Thousand Leagues Under the Seas", authors: "Jules Verne",
+            Object.assign({}, base, { downloadId: "mock-6", bookKey: "twenty-thousand-leagues", bookId: 20, title: "Twenty Thousand Leagues Under the Seas", authors: "Jules Verne",
                                       coverUrl: Qt.resolvedUrl("covers/twenty-thousand-leagues.jpg"), state: DownloadState.Completed,
                                       receivedBytes: 0.4 * gb, totalBytes: 0.4 * gb, progress: 1, statusText: qsTr("In your library") })
         ]

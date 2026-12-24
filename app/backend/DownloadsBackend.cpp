@@ -424,13 +424,19 @@ Result<catalog::ExportOutcome> exportToDocument(const QUrl &source, const QUrl &
 
 } // namespace
 
+void DownloadsBackend::reportExport(const QString &downloadId, bool ok, const QString &message)
+{
+    m_context.appBackend()->post(ok ? Notice::Success : Notice::Error, message);
+    Q_EMIT exportFinished(downloadId, ok, message);
+}
+
 void DownloadsBackend::exportTo(const QString &downloadId, const QUrl &folderUrl)
 {
     const auto info = m_context.downloadManager().download(downloadId);
     const bool toDocuments = platform::DocumentExport::canExportTo(folderUrl);
     if (!info || info->state != catalog::DownloadState::Finished
         || (!folderUrl.isLocalFile() && !toDocuments)) {
-        Q_EMIT exportFinished(downloadId, false, tr("Only finished downloads can be exported."));
+        reportExport(downloadId, false, tr("Only finished downloads can be exported."));
         return;
     }
     const QUrl source = info->fileUrl;
@@ -453,10 +459,9 @@ void DownloadsBackend::exportTo(const QString &downloadId, const QUrl &folderUrl
                 const bool ok = outcome->has_value() && outcome->value().ok();
                 const QString where =
                     toDocuments ? name : QDir::toNativeSeparators(target.toLocalFile());
-                Q_EMIT exportFinished(
-                    downloadId, ok,
-                    ok ? tr("Exported to %1.").arg(where)
-                       : tr("The export failed; nothing was changed at the destination."));
+                reportExport(downloadId, ok,
+                             ok ? tr("Exported to %1.").arg(where)
+                                : tr("The export failed; nothing was changed at the destination."));
             });
     thread->start();
 }

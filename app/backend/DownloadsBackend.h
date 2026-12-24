@@ -84,6 +84,7 @@ Q_SIGNALS:
 private:
     void refresh();
     void onFinished(const QString &downloadId, const QUrl &fileUrl);
+    void reportExport(const QString &downloadId, bool ok, const QString &message);
     void attach(const QString &provider, const QString &bookId, const QUrl &fileUrl);
 
     AppContext &m_context;
