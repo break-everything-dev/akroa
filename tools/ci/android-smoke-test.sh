@@ -11,8 +11,9 @@
 #      in the background; a PLAY_PAUSE press toggles (LR-INT-6)
 #   d  force-stop while playing, relaunch: the position is restored
 #   e  no crash, fatal exception or ANR in logcat
-#   f  the APK as it is released: it starts, it is not debuggable, and what
-#      another app puts into the intent neither moves its data nor stops it
+#   f  the APK as it is released: it starts, it is not debuggable, it follows
+#      the system's text size and motion, and what another app puts into the
+#      intent neither moves its data nor stops it
 # plus reported (not failing) observations: POST_NOTIFICATIONS asked at the
 # first play (AR-11), safe-area insets, a forced Doze period.
 #
@@ -379,6 +380,20 @@ if adb install "$release"; then
         fail "f: the released APK is not running 20 s after its start"
     fi
     shot 04-released-apk
+    # Text size and motion follow the system (the job switches animations off).
+    adb shell input keyevent KEYCODE_HOME
+    adb shell settings put system font_scale 1.3
+    sleep 2
+    adb shell am start -W -n "$pkg/$activity" > /dev/null
+    sleep 5
+    asked="$(adb logcat -d | grep -E 'The system asks for' | tail -n 1 | sed -E 's/.*asks for: //')"
+    if grep -q 'reduced motion true text scale 1.3' <<< "$asked"; then
+        pass "f: follows the system: $asked"
+    else
+        fail "f: the system's text size or motion was not followed: ${asked:-nothing logged}"
+    fi
+    shot 05-larger-text
+    adb shell settings put system font_scale 1.0
     if adb shell run-as "$pkg" true > /dev/null 2>&1; then
         fail "f: the released APK is debuggable (run-as works)"
     else

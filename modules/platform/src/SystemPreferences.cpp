@@ -179,6 +179,9 @@ void SystemPreferences::publish(const Values &values)
     if (values == m_values)
         return;
     m_values = values;
+    qCInfo(lcPlatform) << "The system asks for: high contrast" << values.highContrast
+                       << "reduced motion" << values.reducedMotion << "text scale"
+                       << values.textScale;
     Q_EMIT changed();
 }
 
