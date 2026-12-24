@@ -145,11 +145,18 @@ structure, not by care:
 
    | What | Where (`QStandardPaths`) |
    |------|--------------------------|
-   | Database `akroa.sqlite` | `AppDataLocation` |
-   | Cover store | `AppDataLocation/covers` |
-   | Downloads (played in place, exported on request) | `AppDataLocation/downloads` (Android: app-specific external storage) |
-   | HTTP cache, scratch | `CacheLocation` |
+   | Database `akroa.sqlite` | `AppLocalDataLocation` |
+   | Snapshots before a migration | `AppLocalDataLocation/snapshots` |
+   | Cover store | `AppLocalDataLocation/covers` |
+   | Downloads (played in place, exported on request) | `AppLocalDataLocation/downloads` |
+   | Weekly backups, the database a restore replaced | `AppLocalDataLocation/backups` |
+   | Compiled shaders (written by Qt) | `CacheLocation` |
    | Settings | `QSettings` default location |
+
+   On Android all of these are in the app's private internal storage, which
+   is deleted when the app is uninstalled. On the desktop `--data-dir` puts
+   everything into one folder. The README lists the resulting paths; keep it
+   in step.
 
 4. Export copies a download to a place the user picks. It is byte-identical
    to the catalogue's file and verified by checksum where the catalogue

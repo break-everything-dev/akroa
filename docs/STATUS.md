@@ -3,7 +3,7 @@
 Maintained by the project manager. Honest by rule: "done" means built,
 tested and committed; anything less says so.
 
-_Last updated: 2026-12-14 (UTC)_
+_Last updated: 2026-12-24 (UTC)_
 
 ## Delivery plan
 
@@ -34,11 +34,11 @@ _Last updated: 2026-12-14 (UTC)_
 
 | Job | What it proves |
 |-----|----------------|
-| Linux · Qt 6.4 (distro) | Full build with warnings as errors; all 53 test suites under ASan + UBSan; formatting |
-| Linux · Qt 6.12 | Release build, tests, AppImage artefact |
-| Windows · MSVC · Qt 6.12 | Release build, tests (no audio device), deployable zip artefact |
-| Android · Qt 6.12 | arm64-v8a APK artefact (debug-signed), FFmpeg and SQLite verified inside |
-| Android · emulator smoke test | x86_64 emulator (API 35): plays, keeps playing 60 s with the screen off, media keys, resumes the exact place after a force-stop, no crash or ANR |
+| Linux · Qt 6.4 (distro) | Full build with warnings as errors; all 57 test suites under ASan + UBSan; formatting |
+| Linux · Qt 6.12 | Release build, tests, AppImage artefact, which is then started as on a computer without Qt |
+| Windows · MSVC · Qt 6.12 | Release build, tests (no audio device), deployable zip artefact, whose program is then started |
+| Android · Qt 6.12 | arm64-v8a release APK artefact, FFmpeg and SQLite verified inside, not debuggable |
+| Android · emulator smoke test | x86_64 emulator (API 35): plays, keeps playing 60 s with the screen off, media keys, resumes the exact place after a force-stop, no crash or ANR; an APK like the release starts and ignores options from other apps |
 
 ## Open
 
@@ -48,7 +48,12 @@ _Last updated: 2026-12-14 (UTC)_
   folder picker, `content://` folders and export are built but not yet
   exercised on the emulator. Android Auto and starting playback from a
   media button while the app is closed are out of scope (ADR-026).
-* Release signing (APK/AAB), armeabi-v7a, a Windows installer and icon.
+* Android updates need a signing key that stays the same; CI uses one when
+  the repository has it (`docs/BUILDING.md`, Signing). Not built: an AAB for
+  Google Play, armeabi-v7a, a Windows installer and icon, signed Windows
+  programs.
+* The desktop builds have no menu entry of their own and the AppImage runs
+  through XWayland on Wayland desktops (no Wayland plugin inside).
 * Edit details screen (titles, people, series and genres are stored and can be
   edited by the backend already); facet choices are not remembered between
   launches.
