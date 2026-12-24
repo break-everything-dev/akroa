@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 #include "ConfigMapping.h"
+#include "Licences.h"
 #include "SettingsStore.h"
 
+#include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -15,6 +18,7 @@
 #include <functional>
 
 using namespace Qt::StringLiterals;
+using akroa::app::Licences;
 using akroa::app::SettingsStore;
 
 class SettingsTest : public QObject
@@ -287,6 +291,79 @@ private Q_SLOTS:
                          || selfExplaining.contains(key),
                      qPrintable(key + u" has no description"_s));
         }
+    }
+
+    // ---- licences ------------------------------------------------------------
+
+    void theNoticesMatchTheBuild()
+    {
+        const auto fileText = [](const QString &path) {
+            QFile file(QStringLiteral(AKROA_SOURCE_DIR "/") + path);
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+        };
+        const QString notice = fileText(u"NOTICE"_s);
+        QSet<QString> used = {u"MPL-2.0.txt"_s}; // named in qt-third-party.txt
+        QSet<QString> everywhere;
+        for (const QString &platform : {u"linux"_s, u"windows"_s, u"android"_s}) {
+            const QVariantList components = Licences::components(platform);
+            QVERIFY(components.size() > 10);
+            for (const QVariant &entry : components) {
+                const QVariantMap component = entry.toMap();
+                const QString name = component.value(u"name"_s).toString();
+                everywhere.insert(name);
+                QVERIFY2(notice.contains(name), qPrintable(name + u" is not in NOTICE"_s));
+                QVERIFY(!component.value(u"licence"_s).toString().isEmpty());
+                QVERIFY(component.value(u"url"_s).toString().startsWith("https://"_L1));
+                const QVariantList texts = component.value(u"texts"_s).toList();
+                for (const QVariant &text : texts) {
+                    const QString file = text.toMap().value(u"file"_s).toString();
+                    QVERIFY2(!Licences::text(file).isEmpty(), qPrintable(file));
+                    QVERIFY(!text.toMap().value(u"title"_s).toString().isEmpty());
+                    used.insert(file);
+                }
+            }
+        }
+        QCOMPARE(everywhere.size(), Licences::components(u"linux"_s).size() + 3);
+        const QStringList shipped = QDir(QStringLiteral(AKROA_SOURCE_DIR "/packaging/licences"))
+                                        .entryList({u"*.txt"_s}, QDir::Files);
+        for (const QString &file : shipped)
+            QVERIFY2(used.contains(file) && !Licences::text(file).isEmpty(), qPrintable(file));
+
+        // The versions named are the ones that are built.
+        const QString pins = fileText(u"cmake/AkroaDependencies.cmake"_s);
+        const QString workflow = fileText(u".github/workflows/ci.yml"_s);
+        const auto version = [](const QString &text, const QString &pattern) {
+            return QRegularExpression(pattern).match(text).captured(1);
+        };
+        const QString qt = version(workflow, u"QT_VERSION: '([0-9.]+)'"_s);
+        QVERIFY(!qt.isEmpty());
+        QVERIFY(notice.contains(u"Qt "_s + qt + u" ("_s));
+        QCOMPARE(Licences::text(u"qt-third-party.txt"_s).constFirst(),
+                 QString(u"Third-party code inside Qt "_s + qt));
+        QVERIFY(notice.contains(u"TagLib "_s + version(pins, u"/taglib-([0-9.]+)\\.tar"_s)));
+        QVERIFY(
+            notice.contains(u"libarchive "_s + version(pins, u"/libarchive-([0-9.]+)\\.tar"_s)));
+        QVERIFY(notice.contains(u"XZ Utils "_s + version(pins, u"/xz-([0-9.]+)\\.tar"_s)));
+    }
+
+    void licenceTextsFitNarrowScreens()
+    {
+        QVERIFY(Licences::text(u"nothing.txt"_s).isEmpty());
+        QVERIFY(Licences::text(u"../app/settings-schema.json"_s).isEmpty());
+        // Lines broken by the margin are joined; lists and short lines are not.
+        QCOMPARE(
+            Licences::joinLines(u"Redistributions of source code must retain the above copyright\n"
+                                "   notice, this list of conditions."_s),
+            u"Redistributions of source code must retain the above copyright notice, "
+            "this list of conditions."_s);
+        QCOMPARE(Licences::joinLines(u"Copyright (c) 2001 Somebody With A Rather Long Name Here\n"
+                                     "Copyright (c) 2002 Somebody Else"_s)
+                     .count(u'\n'),
+                 1);
+        QCOMPARE(Licences::joinLines(u"==============\nzlib\n=============="_s), u"zlib"_s);
+        const QStringList mit = Licences::text(u"LICENSE"_s);
+        QCOMPARE(mit.constFirst(), u"MIT License"_s);
+        QCOMPARE(mit.size(), 5);
     }
 
     void bedtimeCrossesMidnight()

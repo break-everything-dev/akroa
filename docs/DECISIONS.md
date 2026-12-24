@@ -315,3 +315,17 @@ kind of file into the data folder and keeps the last four.
 **Consequences.** No object has to survive its database being replaced, and a
 crash at any point leaves either the old or the new one. Covers and audio are
 not in the file; the scan after a restore finds covers again.
+
+## ADR-033 — Every build carries the licences of what is in it
+**Context.** The builds contain Qt, FFmpeg, TagLib, libarchive, fonts and, by
+platform, system libraries. Their licences ask for the text and the notices
+to come with every copy.
+**Decision.** The texts are in `packaging/licences`, copied into the AppImage
+(`usr/share/doc/akroa`) and the Windows folder, and compiled into the app on
+every platform, where *Settings › About › Licences* shows them. The notices of
+the code inside Qt are collected from Qt's own attribution files. `NOTICE`
+has one section for what all builds share and one for each platform. Parts
+that Akroa does not need are left out of the Windows folder: other SQL
+drivers, the Direct3D shader compilers and the software OpenGL.
+**Consequences.** About 400 kB of text in the program, compressed. A test
+compares `NOTICE`, the list and the pinned versions.

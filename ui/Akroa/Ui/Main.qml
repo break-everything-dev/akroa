@@ -178,6 +178,12 @@ T.ApplicationWindow {
             openSettings("privacy")
             pushPage(networkUsePage, {})
             break
+        case "licences":
+            openSettings("about")
+            pushPage(licencesPage, {})
+            if (parts[1])
+                pushPage(licenceTextPage, { title: parts[1], fileName: parts[1] })
+            break
         case "folders":
             navigate("library")
             pushPage(libraryFoldersPage, {})
@@ -267,6 +273,8 @@ T.ApplicationWindow {
     Component { id: discoverPage; DiscoverPage {} }
     Component { id: downloadsPage; DownloadsPage {} }
     Component { id: networkUsePage; NetworkUsePage {} }
+    Component { id: licencesPage; LicencesPage {} }
+    Component { id: licenceTextPage; LicenceTextPage {} }
     Component { id: catalogBookPage; CatalogBookPage {} }
     Component { id: personPage; PersonPage {} }
     Component { id: seriesPage; SeriesPage {} }

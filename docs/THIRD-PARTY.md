@@ -1,4 +1,18 @@
-# Third-party assets
+# Third-party code and assets
+
+`NOTICE` lists what the builds contain; `packaging/licences/` has the texts
+and `components.json`, the list behind *Settings › About › Licences*. CI puts
+the texts into the AppImage and the Windows folder with
+`tools/ci/collect-licences.sh`; on Android the page in the app carries them.
+
+When a component is added or changes version, update `NOTICE`,
+`components.json` and the text together. `tst_app_settings` fails when they
+disagree with each other, with the pins in `cmake/AkroaDependencies.cmake` or
+with the Qt version of the release builds. After a change of the Qt version
+run `packaging/licences/qt-notices.py`, which collects the notices of the
+code inside Qt.
+
+## Fonts and icons
 
 Assets bundled with Akroa, where they came from and under which licence.
 Only licences that let Akroa stay MIT are accepted (Apache-2.0, ISC, MIT, OFL-1.1

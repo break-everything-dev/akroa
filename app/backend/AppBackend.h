@@ -106,6 +106,10 @@ public:
     /// Whether announce() can reach a screen reader with this Qt.
     [[nodiscard]] static bool canAnnounce();
 
+    /// What this build contains: maps with name, licence, url, about, texts.
+    Q_INVOKABLE [[nodiscard]] QVariantList licences() const;
+    /// (each a title and a file). licenceText() gives a file's paragraphs.
+    Q_INVOKABLE [[nodiscard]] QStringList licenceText(const QString &fileName) const;
     Q_INVOKABLE void openExternal(const QVariant &link);
     Q_INVOKABLE void pickFolder(const QString &purpose);
     Q_INVOKABLE void pickImage();

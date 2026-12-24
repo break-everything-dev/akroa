@@ -38,6 +38,22 @@ QtObject {
     signal folderPicked(string purpose, url location)
     signal imagePicked(url location)
 
+    function licences() {
+        return [
+            { name: "Akroa", licence: "MIT", url: "https://github.com/break-everything-dev/akroa",
+              about: "This app.", texts: [{ title: "MIT licence", file: "LICENSE" }, { title: "Notices", file: "NOTICE" }] },
+            { name: "Qt", licence: "LGPL-3.0", url: "https://www.qt.io/licensing/open-source-lgpl-obligations",
+              about: "Windows, controls, sound, database access and network. Unmodified shared libraries that you may replace.",
+              texts: [{ title: "LGPL 3.0", file: "LGPL-3.0.txt" }, { title: "GPL 3.0", file: "GPL-3.0.txt" },
+                      { title: "Code of others inside Qt", file: "qt-third-party.txt" }] },
+            { name: "SQLite", licence: "Public domain", url: "https://sqlite.org/copyright.html",
+              about: "The library database, through Qt.", texts: [] }
+        ]
+    }
+    function licenceText(fileName) {
+        return [fileName, "Permission is hereby granted, free of charge, to any person obtaining a copy of this software.",
+                "The software is provided “as is”, without warranty of any kind."]
+    }
     function openExternal(link) {
         _post(NoticeKind.Info, qsTr("Opening %1 in your browser").arg(link), "", null)
     }

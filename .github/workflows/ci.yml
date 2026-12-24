@@ -122,13 +122,15 @@ jobs:
           export QML_SOURCES_PATHS="$PWD/ui/Akroa"
           export LD_LIBRARY_PATH="$QT_ROOT_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           export OUTPUT=Akroa-x86_64.AppImage
+          # linuxdeploy adds the copyright files of the Ubuntu libraries it bundles.
+          tools/ci/collect-licences.sh AppDir/usr/share/doc/akroa
           ../tools/linuxdeploy-x86_64.AppImage --appdir AppDir \
             --executable build/app/akroa \
             --desktop-file "packaging/linux/$id.desktop" --icon-file "../icon/$id.svg" \
             --plugin qt --output appimage
           echo "Multimedia plugins and FFmpeg in the AppImage:"
           find AppDir -path '*plugins/multimedia/*' -o -name 'libav*' -o -name 'libsw*' | sort
-          for want in libffmpegmediaplugin.so libqsqlite.so; do
+          for want in libffmpegmediaplugin.so libqsqlite.so NOTICE.txt LGPL-3.0.txt; do
             find AppDir -name "$want" | grep -q . || { echo "::error::$want is missing"; exit 1; }
           done
 
@@ -186,11 +188,18 @@ jobs:
           # qt_standard_project_setup() puts Windows executables in the build root.
           $exe = Get-ChildItem build -Recurse -Filter akroa.exe | Select-Object -First 1
           Copy-Item $exe.FullName dist/Akroa/
-          windeployqt --release --qmldir ui/Akroa dist/Akroa/akroa.exe
+          # Not needed on the Windows versions Qt 6.12 supports: the shader compiler
+          # for Direct3D 12 (Qt Quick uses 11), the one for Direct3D 11 (part of
+          # Windows) and the software OpenGL.
+          windeployqt --release --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw `
+            --qmldir ui/Akroa dist/Akroa/akroa.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Only the SQLite driver is used; the others need client libraries.
+          Get-ChildItem dist/Akroa/sqldrivers/* -Exclude qsqlite.dll | Remove-Item
+          bash tools/ci/collect-licences.sh dist/Akroa
           Write-Output "Multimedia plugins and FFmpeg in the folder:"
           Get-ChildItem -Recurse dist/Akroa -Include *multimedia*,av*.dll,sw*.dll | ForEach-Object { $_.FullName }
-          foreach ($want in 'ffmpegmediaplugin.dll', 'qsqlite.dll') {
+          foreach ($want in 'ffmpegmediaplugin.dll', 'qsqlite.dll', 'NOTICE.txt', 'LGPL-3.0.txt') {
             if (-not (Get-ChildItem -Recurse dist/Akroa -Filter $want)) { Write-Error "$want is missing"; exit 1 }
           }
 

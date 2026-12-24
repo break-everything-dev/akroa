@@ -133,8 +133,9 @@ private Q_SLOTS:
         engine.load(QUrl(u"qrc:/qt/qml/Akroa/Ui/Main.qml"_s));
         QVERIFY(!engine.rootObjects().isEmpty());
         QObject *window = engine.rootObjects().constFirst();
-        for (const QString &route : {u"home"_s, u"network"_s, u"library"_s,
-                                     u"book:%1"_s.arg(m_bookId), u"player"_s, u"settings"_s}) {
+        for (const QString &route :
+             {u"home"_s, u"network"_s, u"licences"_s, u"licences:qt-third-party.txt"_s,
+              u"library"_s, u"book:%1"_s.arg(m_bookId), u"player"_s, u"settings"_s}) {
             QMetaObject::invokeMethod(window, "openRoute", Q_ARG(QVariant, route));
             QTest::qWait(SettleMs);
         }

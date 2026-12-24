@@ -323,3 +323,7 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
   are real (they were constants) and notify with `systemChanged` while the app
   runs. Contrast needs Qt 6.10 and motion Qt 6.12; on Linux the desktop
   portal answers with any Qt.
+* v11 — `App.licences()` lists the components of this build (`name`,
+  `licence`, `url`, `about`, `texts`: a list of `title` and `file`), and
+  `App.licenceText(file)` gives the paragraphs of a text. New schema action
+  `ui.licences` opens the "Licences" page.

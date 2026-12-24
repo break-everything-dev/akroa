@@ -40,6 +40,7 @@ qt_add_qml_module(akroa_app
         src/ConfigMapping.h src/ConfigMapping.cpp
         src/ImageNetwork.h
         src/LibraryScanner.h
+        src/Licences.h src/Licences.cpp
         src/Logging.h src/Logging.cpp
         src/SettingsStore.h src/SettingsStore.cpp
         src/ModuleLibraryScanner.h src/ModuleLibraryScanner.cpp
@@ -65,6 +66,28 @@ qt_add_resources(akroa_app "akroa_settings_schema"
     PREFIX /akroa/app
     BASE settings
     FILES settings/settings-schema.json)
+
+# The licences of everything a build contains, for Settings > About.
+set(licence_folder "${PROJECT_SOURCE_DIR}/packaging/licences")
+set(font_folder "${PROJECT_SOURCE_DIR}/ui/Akroa/Ui/assets/fonts")
+set(licence_files
+    "${licence_folder}/components.json"
+    "${PROJECT_SOURCE_DIR}/LICENSE"
+    "${PROJECT_SOURCE_DIR}/NOTICE"
+    "${font_folder}/LICENSE-AkroaIcons-MIT.txt"
+    "${font_folder}/LICENSE-AkroaSans-OFL.txt"
+    "${font_folder}/LICENSE-AkroaSerif-OFL.txt")
+foreach(text Apache-2.0 GPL-3.0 LGPL-2.1 LGPL-3.0 MPL-1.1 MPL-2.0 appimage-runtime icu
+             libarchive llvm-libcxx qt-third-party xz zlib)
+    list(APPEND licence_files "${licence_folder}/${text}.txt")
+endforeach()
+foreach(file IN LISTS licence_files)
+    get_filename_component(name "${file}" NAME)
+    set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
+endforeach()
+qt_add_resources(akroa_app "akroa_licences"
+    PREFIX /akroa/licences
+    FILES ${licence_files})
 
 target_include_directories(akroa_app PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src"

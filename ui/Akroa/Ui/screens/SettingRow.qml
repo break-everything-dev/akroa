@@ -65,6 +65,8 @@ FocusScope {
             Router.push(Qt.resolvedUrl("LibraryFoldersPage.qml"), {})
         } else if (id === "ui.networkUse") {
             Router.push(Qt.resolvedUrl("NetworkUsePage.qml"), {})
+        } else if (id === "ui.licences") {
+            Router.push(Qt.resolvedUrl("LicencesPage.qml"), {})
         } else if (id === "ui.shortcuts") {
             Router.openSheet("shortcuts", {})
         } else if (setting.confirm) {

@@ -2,6 +2,7 @@
 #include "AppBackend.h"
 
 #include "AppContext.h"
+#include "Licences.h"
 #include "Logging.h"
 #include "SettingsStore.h"
 
@@ -263,6 +264,16 @@ void AppBackend::announce(const QString &text)
         QAccessible::updateAccessibility(&event);
     }
 #endif
+}
+
+QVariantList AppBackend::licences() const
+{
+    return Licences::components(platform());
+}
+
+QStringList AppBackend::licenceText(const QString &fileName) const
+{
+    return Licences::text(fileName);
 }
 
 void AppBackend::openExternal(const QVariant &link)

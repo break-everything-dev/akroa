@@ -1,0 +1,124 @@
+{
+  "comment": "What Akroa's builds contain (Settings > About > Licences). NOTICE lists the same components; tst_app_settings compares the two. 'platforms' limits an entry to some builds. 'texts' are files in this folder, LICENSE and NOTICE from the root, or the font licences from ui/Akroa/Ui/assets/fonts.",
+  "components": [
+    {
+      "name": "Akroa", "licence": "MIT", "url": "https://github.com/break-everything-dev/akroa",
+      "about": "This app.",
+      "texts": [
+        { "title": "MIT licence", "file": "LICENSE" },
+        { "title": "Notices", "file": "NOTICE" }
+      ]
+    },
+    {
+      "name": "Qt", "licence": "LGPL-3.0", "url": "https://www.qt.io/licensing/open-source-lgpl-obligations",
+      "about": "Windows, controls, sound, database access and network. Unmodified shared libraries that you may replace.",
+      "texts": [
+        { "title": "LGPL 3.0", "file": "LGPL-3.0.txt" },
+        { "title": "GPL 3.0", "file": "GPL-3.0.txt" },
+        { "title": "Code of others inside Qt", "file": "qt-third-party.txt" }
+      ]
+    },
+    {
+      "name": "FFmpeg", "licence": "LGPL-2.1 or later", "url": "https://ffmpeg.org/legal.html",
+      "about": "Decodes the audio. Unmodified shared libraries, as built by the Qt project.",
+      "texts": [
+        { "title": "LGPL 2.1", "file": "LGPL-2.1.txt" }
+      ]
+    },
+    {
+      "name": "TagLib", "licence": "MPL-1.1", "url": "https://taglib.org",
+      "about": "Reads tags and covers. Its source code is available under the Mozilla Public License.",
+      "texts": [
+        { "title": "MPL 1.1", "file": "MPL-1.1.txt" }
+      ]
+    },
+    {
+      "name": "libarchive", "licence": "BSD-2-Clause", "url": "https://libarchive.org",
+      "about": "Reads 7z, RAR and tar archives.",
+      "texts": [
+        { "title": "Licence", "file": "libarchive.txt" }
+      ]
+    },
+    {
+      "name": "XZ Utils", "licence": "0BSD", "url": "https://tukaani.org/xz",
+      "about": "Reads xz and LZMA compression.",
+      "texts": [
+        { "title": "Licence", "file": "xz.txt" }
+      ]
+    },
+    {
+      "name": "zlib", "licence": "Zlib", "url": "https://zlib.net",
+      "about": "Reads ZIP archives.",
+      "texts": [
+        { "title": "Licence", "file": "zlib.txt" }
+      ]
+    },
+    {
+      "name": "SQLite", "licence": "Public domain", "url": "https://sqlite.org/copyright.html",
+      "about": "The library database, through Qt.",
+      "texts": []
+    },
+    {
+      "name": "Literata", "licence": "OFL-1.1", "url": "https://github.com/googlefonts/literata",
+      "about": "The typeface of titles, renamed Akroa Serif.",
+      "texts": [
+        { "title": "Open Font License", "file": "LICENSE-AkroaSerif-OFL.txt" }
+      ]
+    },
+    {
+      "name": "Atkinson Hyperlegible Next", "licence": "OFL-1.1", "url": "https://github.com/googlefonts/atkinson-hyperlegible-next",
+      "about": "The typeface of everything else, renamed Akroa Sans.",
+      "texts": [
+        { "title": "Open Font License", "file": "LICENSE-AkroaSans-OFL.txt" }
+      ]
+    },
+    {
+      "name": "Phosphor Icons", "licence": "MIT", "url": "https://phosphoricons.com",
+      "about": "The icons, a selection renamed Akroa Icons.",
+      "texts": [
+        { "title": "MIT licence", "file": "LICENSE-AkroaIcons-MIT.txt" }
+      ]
+    },
+    {
+      "name": "ICU", "licence": "ICU licence", "url": "https://icu.unicode.org",
+      "about": "Languages and scripts, in the AppImage.", "platforms": [ "linux" ],
+      "texts": [
+        { "title": "ICU licence", "file": "icu.txt" }
+      ]
+    },
+    {
+      "name": "AppImage runtime", "licence": "MIT and others", "url": "https://github.com/AppImage/type2-runtime",
+      "about": "Starts the AppImage.", "platforms": [ "linux" ],
+      "texts": [
+        { "title": "Licences", "file": "appimage-runtime.txt" },
+        { "title": "LGPL 2.1", "file": "LGPL-2.1.txt" }
+      ]
+    },
+    {
+      "name": "Ubuntu libraries", "licence": "LGPL, MIT, BSD and others", "url": "https://packages.ubuntu.com/noble/",
+      "about": "System libraries of Ubuntu 24.04 in the AppImage, unmodified. Their copyright files are inside it, in usr/share/doc.", "platforms": [ "linux" ],
+      "texts": [
+        { "title": "LGPL 2.1", "file": "LGPL-2.1.txt" }
+      ]
+    },
+    {
+      "name": "Microsoft Visual C++ Redistributable", "licence": "Microsoft licence terms", "url": "https://visualstudio.microsoft.com/license-terms/",
+      "about": "vc_redist.x64.exe, Microsoft’s own installer, unmodified.", "platforms": [ "windows" ],
+      "texts": []
+    },
+    {
+      "name": "LLVM libc++", "licence": "Apache-2.0 with LLVM exceptions", "url": "https://libcxx.llvm.org",
+      "about": "The C++ library of the Android NDK.", "platforms": [ "android" ],
+      "texts": [
+        { "title": "Licence", "file": "llvm-libcxx.txt" }
+      ]
+    },
+    {
+      "name": "AndroidX and Kotlin libraries", "licence": "Apache-2.0", "url": "https://developer.android.com/jetpack/androidx",
+      "about": "AndroidX, the Kotlin standard library and kotlinx.coroutines, which Qt for Android uses.", "platforms": [ "android" ],
+      "texts": [
+        { "title": "Apache 2.0", "file": "Apache-2.0.txt" }
+      ]
+    }
+  ]
+}

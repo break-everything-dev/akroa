@@ -8,28 +8,82 @@ sponsored by LibriVox, the Internet Archive, Wikidata, the Wikimedia
 Foundation or any other site or project it names or links to. Those names
 belong to their owners and are used only to say where things come from.
 
-Binary releases of Akroa also contain the third-party components below,
-each under its own licence. The LGPL components are shipped as separate
-shared libraries, so they can be replaced with compatible versions; their
-complete source code is available from the projects listed.
+The builds of Akroa also contain the components below, each under its own
+licence and all unmodified unless noted. The texts are in the "licences"
+folder that comes with each build (usr/share/doc/akroa/licences in the
+AppImage; packaging/licences in the source code) and in the app: Settings,
+About, Licences.
 
-  Qt 6 (Core, Gui, Qml, Quick, Multimedia, Network, Sql, Widgets and their
-  plugins)                       LGPL-3.0     https://www.qt.io/licensing
-  FFmpeg (inside Qt Multimedia)  LGPL-2.1+    https://ffmpeg.org/legal.html
-  TagLib                         MPL-1.1 (TagLib is dual-licensed
-                                 LGPL-2.1 / MPL-1.1; used under the MPL)
-                                              https://taglib.org
-  libarchive                     BSD-2-Clause https://libarchive.org
-  XZ Utils / liblzma             0BSD         https://tukaani.org/xz
-  zlib                           Zlib         https://zlib.net
-  SQLite (through Qt SQL)        Public domain https://sqlite.org/copyright.html
 
-Fonts and icons bundled in the user interface (details and licence files
-in docs/THIRD-PARTY.md and ui/Akroa/Ui/assets/fonts/):
+In every build
+--------------
 
-  Literata ("Akroa Serif")                   OFL-1.1
-  Atkinson Hyperlegible Next ("Akroa Sans")  OFL-1.1
-  Phosphor Icons ("Akroa Icons")             MIT
+  Qt 6.12.1 (Core, Gui, Qml, Quick, Multimedia, Network, Sql, Svg, Widgets
+    and the libraries and plugins they need)                       LGPL-3.0
+    https://www.qt.io/licensing/open-source-lgpl-obligations
+    Source: https://download.qt.io/archive/qt/6.12/6.12.1/
+    Code of others inside Qt: qt-third-party.txt
+  FFmpeg 9.0.2 (libavcodec, libavformat, libavutil, libswresample,
+    libswscale; as built by the Qt project)               LGPL-2.1 or later
+    https://ffmpeg.org/legal.html
+    Source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.gz
+  TagLib 2.3.2 (dual-licensed LGPL-2.1 / MPL-1.1, used under the
+    MPL-1.1)                                                        MPL-1.1
+    Source: https://github.com/taglib/taglib/releases/tag/v2.3.2
+  libarchive 3.8.11                                            BSD-2-Clause
+    https://libarchive.org
+  XZ Utils 5.8.5 (liblzma only)                                        0BSD
+    https://tukaani.org/xz
+  zlib                                                                 Zlib
+    https://zlib.net
+  SQLite (inside Qt's SQL driver)                             Public domain
+    https://sqlite.org/copyright.html
+  Literata, renamed "Akroa Serif"                                   OFL-1.1
+  Atkinson Hyperlegible Next, renamed "Akroa Sans"; the default
+    digits have equal widths                                        OFL-1.1
+  Phosphor Icons, a selection renamed "Akroa Icons"                     MIT
+    More about the fonts and icons: docs/THIRD-PARTY.md
+
+Qt and FFmpeg are separate shared libraries, so you can replace them with
+compatible versions of your own.
+
+
+Only in the Linux AppImage
+--------------------------
+
+  ICU 73 (shipped with Qt)                                      ICU licence
+    https://icu.unicode.org
+  AppImage runtime 20251108 (contains libfuse, squashfuse, Zstandard,
+    zlib, mimalloc and musl)                                 MIT and others
+    https://github.com/AppImage/type2-runtime
+  Ubuntu libraries: about 60 system libraries of Ubuntu 24.04, such as
+    PulseAudio, GLib and D-Bus                    LGPL, MIT, BSD and others
+    The copyright file of each package is in the AppImage, in
+    usr/share/doc/<package>; "Akroa-x86_64.AppImage --appimage-extract"
+    unpacks them.
+    Source: https://packages.ubuntu.com/source/noble/
+
+
+Only in the Windows folder
+--------------------------
+
+  Microsoft Visual C++ Redistributable (vc_redist.x64.exe, Microsoft's own
+    installer)                                      Microsoft licence terms
+    https://visualstudio.microsoft.com/license-terms/
+
+
+Only in the Android app
+-----------------------
+
+  LLVM libc++ (libc++_shared.so of the Android NDK)
+                                            Apache-2.0 with LLVM exceptions
+    https://libcxx.llvm.org
+  AndroidX and Kotlin libraries (AndroidX, the Kotlin standard library and
+    kotlinx.coroutines, which Qt for Android uses)               Apache-2.0
+    https://developer.android.com/jetpack/androidx
+  The app's manifest is adapted from Qt's template
+    (android/AndroidManifest.xml)                                  LGPL-3.0
+
 
 Akroa does not use any Qt module that is available only under the GPL.
 If one is adopted later (see docs/DECISIONS.md, ADR-013), builds that

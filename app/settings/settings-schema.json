@@ -363,7 +363,9 @@
           "title": "Window",
           "settings": [
             { "key": "controls/shortcuts", "type": "action", "action": "ui.shortcuts", "buttonText": "Show", "platforms": ["linux", "windows"],
-              "title": "Keyboard shortcuts", "advanced": false }
+              "title": "Keyboard shortcuts", "advanced": false },
+            { "key": "about/licences", "type": "action", "action": "ui.licences", "buttonText": "Show",
+              "title": "Licences", "description": "Akroa is free software under the MIT licence. Here is what else it contains, and under which terms.", "advanced": false, "keywords": ["open source", "credits", "third party", "copyright", "notice"] }
           ]
         },
         {

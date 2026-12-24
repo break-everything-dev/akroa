@@ -27,7 +27,8 @@ TestCase {
         "sheet:chapters", "sheet:bookmarks", "settings", "settings:playback", "settings:sleep",
         "settings:appearance", "discover", "downloads", "person", "person:104", "series", "series:1",
         "catalog:treasure-island", "catalog:pride-and-prejudice", "catalog:jane-eyre:download",
-        "catalog:war-and-peace-ru", "folders", "filters", "sheet:shortcuts", "network"
+        "catalog:war-and-peace-ru", "folders", "filters", "sheet:shortcuts", "network", "licences",
+        "licences:qt-third-party.txt"
     ]
 
     function test_routes_data() {
