@@ -3,15 +3,23 @@
 #   linux-qt-floor     Ubuntu 24.04's Qt 6.4 + system libraries, ASan/UBSan, format
 #   linux-release-qt   Qt 6.12 + pinned libraries, tests, AppImage
 #   windows            MSVC + Qt 6.12 + pinned libraries, tests, windeployqt folder
-#   android            Qt 6.12 for arm64-v8a, debug-signed APK
-#   android-emulator   x86_64 APK with test hooks, played on an emulator
+#   android            Qt 6.12 for arm64-v8a, release APK
+#   android-emulator   x86_64 APKs on an emulator: one with test hooks plays a
+#                      book, one like the release is checked
 #                      (tools/ci/android-smoke-test.sh)
+#
+# The files people download are made here, so everything that takes part is
+# fixed: actions by commit, tools by version and, where they are downloaded by
+# our own scripts, by SHA-256.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -20,6 +28,7 @@ concurrency:
 env:
   QT_VERSION: '6.12.1'
   SCCACHE_GHA_ENABLED: 'true'
+  SCCACHE_VERSION: 'v0.23.0'
 
 jobs:
   linux-qt-floor:
@@ -27,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install toolchain and libraries
         run: |
@@ -63,9 +72,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: jurplel/install-qt-action@v4
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: linux
@@ -73,6 +82,7 @@ jobs:
           arch: linux_gcc_64
           modules: qtmultimedia
           cache: true
+          aqtversion: '==3.3.0'
 
       - name: Install build tools and the libraries Qt's plugins load
         run: |
@@ -81,14 +91,17 @@ jobs:
             ninja-build zlib1g-dev libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
             libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libegl1 libfontconfig1 libpulse0 \
-            libva2 libva-drm2 libva-x11-2
+            libva2 libva-drm2 libva-x11-2 xvfb
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps-cache
           key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/AkroaDependencies.cmake') }}
 
-      - uses: mozilla-actions/sccache-action@v0.0.9   # compiler cache in the Actions cache
+      - name: Compiler cache in the Actions cache
+        uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad # v0.0.9
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
 
       - name: Configure (pinned TagLib/libarchive)
         run: >
@@ -105,13 +118,7 @@ jobs:
       - name: AppImage (linuxdeploy + Qt plugin)
         run: |
           set -eu
-          mkdir -p ../tools && cd ../tools
-          for tool in linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \
-                      linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage; do
-            wget -q "https://github.com/linuxdeploy/$tool"
-          done
-          chmod +x ./*.AppImage
-          cd "$GITHUB_WORKSPACE"
+          tools/ci/fetch-appimage-tools.sh ../tools
           id=io.github.break_everything_dev.akroa
           mkdir -p ../icon && cp packaging/icons/akroa.svg "../icon/$id.svg"
           # Only the SQLite driver is used; the others need client libraries
@@ -122,6 +129,7 @@ jobs:
           export QML_SOURCES_PATHS="$PWD/ui/Akroa"
           export LD_LIBRARY_PATH="$QT_ROOT_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           export OUTPUT=Akroa-x86_64.AppImage
+          export LDAI_RUNTIME_FILE="$PWD/../tools/runtime-x86_64"
           # linuxdeploy adds the copyright files of the Ubuntu libraries it bundles.
           tools/ci/collect-licences.sh AppDir/usr/share/doc/akroa
           ../tools/linuxdeploy-x86_64.AppImage --appdir AppDir \
@@ -134,7 +142,13 @@ jobs:
             find AppDir -name "$want" | grep -q . || { echo "::error::$want is missing"; exit 1; }
           done
 
-      - uses: actions/upload-artifact@v4
+      - name: Start the AppImage
+        run: tools/ci/check-appimage.sh Akroa-x86_64.AppImage
+
+      - name: Checksum
+        run: tools/ci/build-info.sh Akroa-x86_64.AppImage
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: akroa-linux-x86_64-appimage
           path: Akroa-x86_64.AppImage
@@ -145,13 +159,13 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 60    # a cold build (empty sccache) takes ~30 min; warm ~10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
 
-      - uses: jurplel/install-qt-action@v4
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: windows
@@ -163,12 +177,15 @@ jobs:
           # or Android; a pinned commit of its main branch can.
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps-cache
           key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/AkroaDependencies.cmake') }}
 
-      - uses: mozilla-actions/sccache-action@v0.0.9   # compiler cache in the Actions cache
+      - name: Compiler cache in the Actions cache
+        uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad # v0.0.9
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
 
       - name: Configure (pinned TagLib/libarchive/zlib)
         run: >
@@ -203,7 +220,27 @@ jobs:
             if (-not (Get-ChildItem -Recurse dist/Akroa -Filter $want)) { Write-Error "$want is missing"; exit 1 }
           }
 
-      - uses: actions/upload-artifact@v4
+      - name: Start the program
+        shell: pwsh
+        run: |
+          # Only Windows' own folders in PATH, as on a computer without Qt.
+          foreach ($name in 'QT_PLUGIN_PATH', 'QML2_IMPORT_PATH', 'QT_ROOT_DIR') {
+            Remove-Item "env:$name" -ErrorAction SilentlyContinue
+          }
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $data = Join-Path $env:RUNNER_TEMP 'akroa-data'
+          $app = Start-Process dist/Akroa/akroa.exe -ArgumentList '--data-dir', $data -PassThru
+          Start-Sleep -Seconds 20
+          if ($app.HasExited) { Write-Error "akroa.exe stopped by itself with code $($app.ExitCode)"; exit 1 }
+          Stop-Process -Id $app.Id
+          if (-not (Test-Path "$data/akroa.sqlite")) { Write-Error 'no library database in the data folder'; exit 1 }
+          if (Test-Path "$env:LOCALAPPDATA/Akroa") { Write-Error 'written outside the data folder'; exit 1 }
+
+      - name: Checksum
+        shell: bash
+        run: tools/ci/build-info.sh dist/Akroa
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: akroa-windows-x64
           path: dist/Akroa
@@ -217,9 +254,9 @@ jobs:
       ANDROID_NDK_VERSION: '30.0.16248370'   # the NDK Qt 6.12 is built with (ADR-023)
       ANDROID_PLATFORM: '37.0'               # compile SDK = targetSdk 37; sdkmanager has no plain "37"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: '21'
@@ -234,7 +271,7 @@ jobs:
             > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
 
-      - uses: jurplel/install-qt-action@v4
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: all_os        # Qt >= 6.7 publishes Android packages there
@@ -244,7 +281,7 @@ jobs:
           cache: true
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps-cache
           key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/AkroaDependencies.cmake') }}
@@ -258,7 +295,7 @@ jobs:
           sed -i -E 's#lib/lib(avcodec|avformat|avutil|swscale|swresample)_arm64-v8a\.so#lib/lib\1.so#' \
             "$QT_ROOT_DIR"/lib/Qt6Multimedia_arm64-v8a-android-dependencies.xml
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches
@@ -266,7 +303,10 @@ jobs:
           key: gradle-${{ env.QT_VERSION }}-${{ hashFiles('android/**') }}
           restore-keys: gradle-${{ env.QT_VERSION }}-
 
-      - uses: mozilla-actions/sccache-action@v0.0.9   # compiler cache in the Actions cache
+      - name: Compiler cache in the Actions cache
+        uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad # v0.0.9
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
 
       - name: Configure
         run: |
@@ -276,19 +316,27 @@ jobs:
           "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DQT_HOST_PATH="$host" \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
-            -DQT_ANDROID_DEPLOYMENT_TYPE=Debug \
+            -DQT_ANDROID_DEPLOYMENT_TYPE=Release \
             -DAKROA_BUILD_TESTS=OFF -DAKROA_DEPS_DOWNLOAD_DIR=.deps-cache \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
-      - name: Build the APK (debug-signed; release signing needs secrets, TODO)
-        run: cmake --build build --target akroa_make_apk
+      - name: Build the APK
+        run: tools/ci/retry.sh cmake --build build --target akroa_make_apk
 
-      - name: Collect the APK
+      - name: Sign and check the APK
+        id: sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -eu
-          find build -name '*.apk'
-          apk=$(find build -name '*.apk' | head -n 1)
-          cp "$apk" akroa-android-arm64-v8a.apk
+          apk=$(find build -path '*/release/*.apk' | head -n 1)
+          tools/ci/sign-apk.sh "$apk" akroa-android-arm64-v8a.apk
+
+      - name: Look into the APK
+        run: |
+          set -eu
           unzip -l akroa-android-arm64-v8a.apk 'lib/*' | awk 'NR>3 {print $4}' | sed '/^$/d' > apk-libs.txt
           echo "Native libraries in the APK:"; cat apk-libs.txt
           missing=0
@@ -301,10 +349,13 @@ jobs:
           # (Gradle takes namespace and applicationId from androidPackageName.)
           grep -qx "androidPackageName=$pkg" build/app/android-build/gradle.properties \
             || { echo "::error::the APK's package is not $pkg"; exit 1; }
+          tools/ci/build-info.sh akroa-android-arm64-v8a.apk
 
-      - uses: actions/upload-artifact@v4
+      # An APK signed with a temporary key cannot replace an installed one, so
+      # it has a name that says so (docs/BUILDING.md, "Signing").
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: akroa-android-arm64-v8a-apk
+          name: akroa-android-arm64-v8a-apk${{ steps.sign.outputs.key == 'temporary' && '-temporary-key' || '' }}
           path: akroa-android-arm64-v8a.apk
           if-no-files-found: error
 
@@ -329,9 +380,9 @@ jobs:
           done
           df -h /
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: '21'
@@ -346,7 +397,7 @@ jobs:
             > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
 
-      - uses: jurplel/install-qt-action@v4
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: all_os
@@ -356,7 +407,7 @@ jobs:
           cache: true
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps-cache
           key: deps-src-${{ runner.os }}-${{ hashFiles('cmake/AkroaDependencies.cmake') }}
@@ -367,7 +418,7 @@ jobs:
           sed -i -E "s#lib/lib(avcodec|avformat|avutil|swscale|swresample)_${AKROA_ABI}\.so#lib/lib\1.so#" \
             "$QT_ROOT_DIR/lib/Qt6Multimedia_${AKROA_ABI}-android-dependencies.xml"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches
@@ -375,7 +426,10 @@ jobs:
           key: gradle-${{ env.QT_VERSION }}-${{ hashFiles('android/**') }}
           restore-keys: gradle-${{ env.QT_VERSION }}-
 
-      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: Compiler cache in the Actions cache
+        uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad # v0.0.9
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
 
       - name: Configure (test hooks on)
         run: |
@@ -388,11 +442,18 @@ jobs:
             -DAKROA_BUILD_TESTS=OFF -DAKROA_DEPS_DOWNLOAD_DIR=.deps-cache \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
-      - name: Build the APK
+      - name: Build the APK with test hooks, for this job only
         run: |
           set -eu
-          cmake --build build --target akroa_make_apk
-          cp "$(find build -name '*.apk' | head -n 1)" akroa-android-x86_64-test.apk
+          tools/ci/retry.sh cmake --build build --target akroa_make_apk
+          cp "$(find build -path '*/debug/*.apk' | head -n 1)" test-hooks.apk
+
+      - name: Build the APK as it is released
+        run: |
+          set -eu
+          cmake -DQT_ANDROID_DEPLOYMENT_TYPE=Release -DAKROA_TEST_HOOKS=OFF build
+          tools/ci/retry.sh cmake --build build --target akroa_make_apk
+          tools/ci/sign-apk.sh "$(find build -path '*/release/*.apk' | head -n 1)" release.apk
           rm -rf build   # room for the emulator's data partition
           df -h /
 
@@ -407,7 +468,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Smoke test on the emulator
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.EMULATOR_API }}
           target: google_apis
@@ -416,17 +477,17 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           # No -no-audio: the player needs an output device (QEMU_AUDIO_DRV=none).
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
-          script: bash tools/ci/android-smoke-test.sh akroa-android-x86_64-test.apk smoke-media smoke-results
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
+          script: bash tools/ci/android-smoke-test.sh test-hooks.apk release.apk smoke-media smoke-results
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: akroa-android-emulator-configure-log
           path: build/CMakeFiles/CMakeConfigureLog.yaml
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: akroa-android-emulator-smoke-test

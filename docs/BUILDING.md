@@ -9,8 +9,28 @@ disagree, CI is right.
 | Linux (floor) | 6.4 (Ubuntu 24.04 packages) | GCC 13 | system | — (tests, ASan/UBSan) |
 | Linux (release) | 6.12.1 | GCC 13 | pinned sources | `akroa-linux-x86_64-appimage` |
 | Windows | 6.12.1 `win64_msvc2022_64` | MSVC (VS 2026 on the runner) | pinned sources | `akroa-windows-x64` |
-| Android | 6.12.1 `android_arm64_v8a` | NDK r30, JDK 21 | pinned sources, NDK zlib | `akroa-android-arm64-v8a-apk` |
-| Android (emulator test) | 6.12.1 `android_x86_64` | NDK r30, JDK 21 | pinned sources, NDK zlib | `akroa-android-emulator-smoke-test` (screenshots, logcat, dumpsys) |
+| Android | 6.12.1 `android_arm64_v8a` | NDK r30, JDK 21 | pinned sources, NDK zlib | `akroa-android-arm64-v8a-apk`, or the same with `-temporary-key` (see [Signing](#signing)) |
+| Android (emulator test) | 6.12.1 `android_x86_64` | NDK r30, JDK 21 | pinned sources, NDK zlib | `akroa-android-emulator-smoke-test` (pictures of the app, logcat, dumpsys; no APK) |
+
+The actions CI uses are fixed by commit and the tools by version; the ones
+that make the AppImage are checked by SHA-256 (`tools/ci/fetch-appimage-tools.sh`).
+
+### Where a build came from
+
+Every CI run lists its files with their SHA-256 and the commit in its summary
+(*Actions › the run › Summary*). To check a file you downloaded:
+
+```sh
+sha256sum Akroa-x86_64.AppImage            # Windows: certutil -hashfile akroa.exe SHA256
+```
+
+GitHub also keeps a digest of each artefact as downloaded (the zip), with the
+run and commit it belongs to:
+
+```sh
+gh api repos/break-everything-dev/akroa/actions/artifacts \
+  --jq '.artifacts[] | [.name, .digest, .workflow_run.id, .workflow_run.head_sha] | @tsv'
+```
 
 ## CMake options
 
@@ -84,6 +104,10 @@ rem qt_standard_project_setup() puts executables in the build root on Windows
 C:\Qt\6.12.1\msvc2022_64\bin\windeployqt --release --qmldir ui\Akroa dist\akroa.exe
 ```
 
+If you pass a build on, add the licences: `tools/ci/collect-licences.sh dist`
+(in Git Bash). CI also leaves out what Akroa does not need; see the `windows`
+job.
+
 ## Android
 
 Needs JDK 21, the Android SDK with `platforms;android-37.0` and
@@ -98,19 +122,49 @@ Needs JDK 21, the Android SDK with `platforms;android-37.0` and
 cmake --build build-android --target akroa_make_apk
 ```
 
-`QT_ANDROID_DEPLOYMENT_TYPE=Debug` gives a debug-signed, installable APK with
-optimised native code. Release signing (`QT_ANDROID_SIGN_APK`/`_AAB` with the
-keystore from CI secrets) and an AAB for Play are still to do.
+`QT_ANDROID_DEPLOYMENT_TYPE=Debug` gives a debug-signed APK with optimised
+native code that can be installed at once: right for development, but a
+debugger and `adb` can read the app's data. CI builds with `Release`, which
+gives an unsigned APK, and signs it.
 
-Install on a phone: enable *Developer options → USB debugging*, connect it, then
+### Signing
+
+`tools/ci/sign-apk.sh` aligns and signs the APK and fails if it is debuggable.
+Android accepts an update only from the key that signed the installed app, so
+the key has to stay the same. CI takes it from three repository secrets:
+
+| Secret | Content |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | the keystore file, `base64 -w0 akroa.p12` |
+| `ANDROID_KEYSTORE_PASSWORD` | its password |
+| `ANDROID_KEY_ALIAS` | the name of the key in it, `akroa` below |
+
+Make the key once and keep a copy in a safe place; without it nobody can
+update an installed Akroa:
+
+```sh
+keytool -genkeypair -keystore akroa.p12 -storetype PKCS12 -alias akroa \
+  -keyalg RSA -keysize 3072 -validity 10950 -dname "CN=Akroa"
+```
+
+Without the secrets (as in a fork or a pull request from one) CI makes a key
+for that one build, and the artefact's name ends in `-temporary-key`: to go
+from or to such an APK, Akroa has to be removed first, with all its data. An
+AAB for Google Play is not built yet.
+
+### Install over USB
+
+On the phone switch on *Developer options → USB debugging*, connect it, then
 
 ```sh
 adb install -r akroa-android-arm64-v8a.apk     # -r keeps data when updating
 adb logcat -s Akroa:* Qt:*                     # app output
 ```
 
-An APK from a different CI run may be signed with a different debug key;
-uninstall first if `adb install` reports `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE` means that the installed app was signed
+with another key. Back up in Akroa (*Settings › Backup & storage › Back up now*) to
+a folder outside the app before you uninstall it: Android deletes the
+library, the downloads and the weekly backups with it.
 
 The Android packaging lives in `android/` (`QT_ANDROID_PACKAGE_SOURCE_DIR`):
 - the manifest: package `AKROA_APP_ID`, minSdk 28, targetSdk 37, backup off,
@@ -130,15 +184,17 @@ build never see them).
 
 ### Emulator smoke test
 
-The `android-emulator` CI job builds an `x86_64` APK with
-`-DAKROA_TEST_HOOKS=ON` and runs `tools/ci/android-smoke-test.sh` on an
-API 35 `google_apis` emulator. The book it plays comes from
+The `android-emulator` CI job builds two `x86_64` APKs, one with
+`-DAKROA_TEST_HOOKS=ON` and one like the release, and runs
+`tools/ci/android-smoke-test.sh` on an API 35 `google_apis` emulator. The
+first plays a book; the second is checked for what a released app must not
+allow. Neither is uploaded. The book comes from
 `tools/ci/make-smoke-media.sh` (needs ffmpeg). The same works locally against
 any emulator or phone that `adb` sees:
 
 ```sh
 tools/ci/make-smoke-media.sh /tmp/smoke-media
-tools/ci/android-smoke-test.sh akroa-android-x86_64-test.apk /tmp/smoke-media /tmp/smoke-results
+tools/ci/android-smoke-test.sh test-hooks.apk release.apk /tmp/smoke-media /tmp/smoke-results
 ```
 
 The hooks reach the app as Qt's `applicationArguments` intent extra, which Qt

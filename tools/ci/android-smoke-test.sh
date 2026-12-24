@@ -11,17 +11,20 @@
 #      in the background; a PLAY_PAUSE press toggles (LR-INT-6)
 #   d  force-stop while playing, relaunch: the position is restored
 #   e  no crash, fatal exception or ANR in logcat
+#   f  the APK as it is released: it starts, it is not debuggable, and what
+#      another app puts into the intent neither moves its data nor stops it
 # plus reported (not failing) observations: POST_NOTIFICATIONS asked at the
 # first play (AR-11), safe-area insets, a forced Doze period.
 #
-# Usage: android-smoke-test.sh <apk> <media-dir> <output-dir>
-# Leaves screenshots, logcat and dumpsys output in <output-dir>.
+# Usage: android-smoke-test.sh <test-apk> <release-apk> <media-dir> <output-dir>
+# Leaves pictures of the app, logcat and dumpsys output in <output-dir>.
 
 set -uo pipefail
 
-apk="${1:?apk}"
-media="${2:?media dir}"
-out="${3:?output dir}"
+apk="${1:?test apk}"
+release="${2:?release apk}"
+media="${3:?media dir}"
+out="${4:?output dir}"
 pkg=io.github.break_everything_dev.akroa
 activity=org.qtproject.qt.android.bindings.QtActivity
 mkdir -p "$out"
@@ -33,7 +36,21 @@ log() { echo "--- $*"; }
 pass() { echo "PASS  $*" | tee -a "$summary"; }
 fail() { echo "FAIL  $*" | tee -a "$summary"; echo "::error::$*"; failures=$((failures + 1)); }
 note() { echo "NOTE  $*" | tee -a "$summary"; }
-shot() { adb exec-out screencap -p > "$out/$1.png" || true; }
+# A picture, only while Akroa (or Android's question about it) has the screen:
+# the home screen and other apps have no place in the results.
+shot() {
+    local i focus
+    for ((i = 0; i < 5; i++)); do
+        focus="$(focused_window)"
+        if grep -qE "$pkg/|GrantPermissionsActivity" <<< "$focus"; then
+            adb exec-out screencap -p > "$out/$1.png" || true
+            return
+        fi
+        adb shell am start -W -n "$pkg/$activity" > /dev/null
+        sleep 3
+    done
+    note "no picture $1: Akroa is not on the screen (${focus//  /})"
+}
 
 # The PlaybackState line of Akroa's session in `dumpsys media_session`.
 session_line() {
@@ -191,19 +208,21 @@ fi
 shot 01-after-first-play
 adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true
 if grep -qi 'permissioncontroller\|GrantPermissions' <<< "$focus"; then
-    adb shell input keyevent KEYCODE_BACK # closes only the permission dialog
-    sleep 2
+    sleep 2 # answered: the dialog may be gone, and Back would then leave Akroa
+    if grep -q 'GrantPermissions' <<< "$(focused_window)"; then
+        adb shell input keyevent KEYCODE_BACK
+    fi
 fi
 sleep 2
 safe_area="$(adb logcat -d | grep -E 'Safe area' | sed -E 's/.*Safe area \(dp\)//' | tr -d '\r' | tr '\n' ';')"
 note "insets (dp): ${safe_area:-no safe-area line logged}"
 shot 02-app-playing
-adb shell cmd statusbar expand-notifications
-sleep 3
-shot 03-notification-shade
-adb shell dumpsys notification --noredact | grep -A 12 "pkg=$pkg" > "$out/dumpsys-notification.txt" || true
-adb shell cmd statusbar collapse
-sleep 1
+adb shell dumpsys notification --noredact | grep -A 60 "pkg=$pkg" > "$out/dumpsys-notification.txt" || true
+if grep -q 'android.title=.*Smoke Test Book' "$out/dumpsys-notification.txt"; then
+    pass "a: the notification names the book"
+else
+    fail "a: no notification that names the book"
+fi
 
 # (b) ------------------------------------------------------------------------
 sleep 11 # let a periodic state refresh be logged
@@ -284,10 +303,6 @@ note "doze: '$doze'; state $(session_state); position ${doze_before:-?} -> ${doz
 adb shell dumpsys deviceidle unforce > /dev/null
 adb shell dumpsys battery reset
 
-adb shell input keyevent KEYCODE_WAKEUP
-sleep 3
-shot 04-lock-screen
-
 # Screen on, Akroa behind the launcher: injected keys reach the focused app,
 # which hands media keys it does not use to the media session.
 unlock
@@ -332,7 +347,7 @@ else
     fail "d: restored position ${restored:-none} vs ${killed_at:-?} ms before force-stop (state $state_d)"
 fi
 sleep 2
-shot 05-after-relaunch
+shot 03-after-relaunch
 
 # (e) ------------------------------------------------------------------------
 adb logcat -d > "$out/logcat-after-relaunch.txt"
@@ -349,6 +364,41 @@ else
 fi
 
 adb shell dumpsys media_session > "$out/dumpsys-media-session.txt"
+
+# (f) ------------------------------------------------------------------------
+log "the released APK"
+adb uninstall "$pkg" > /dev/null || true
+adb logcat -c
+if adb install "$release"; then
+    data="/data/user/0/$pkg/files"
+    adb shell "am start -W -n $pkg/$activity --es applicationArguments '--data-dir $data/elsewhere --route settings --screenshot $data/picture.png'"
+    sleep 20
+    if [[ -n "$(adb shell pidof "$pkg")" ]]; then
+        pass "f: the released APK starts and keeps running"
+    else
+        fail "f: the released APK is not running 20 s after its start"
+    fi
+    shot 04-released-apk
+    if adb shell run-as "$pkg" true > /dev/null 2>&1; then
+        fail "f: the released APK is debuggable (run-as works)"
+    else
+        pass "f: run-as is refused: not debuggable"
+    fi
+    adb root > /dev/null && adb wait-for-device # the emulator image allows it
+    sleep 2
+    files="$(adb shell ls "$data" | tr -d '\r' | tr '\n' ' ')"
+    if grep -q 'akroa.sqlite' <<< "$files" && ! grep -qE 'elsewhere|picture' <<< "$files"; then
+        pass "f: options in the intent are ignored (files: $files)"
+    else
+        fail "f: unexpected files in the app's folder: $files"
+    fi
+    adb logcat -d > "$out/logcat-released-apk.txt"
+    if grep -qE "ANR in $pkg|>>> $pkg <<<|Process: $pkg|$pkg.*(SIGSEGV|SIGABRT)" "$out/logcat-released-apk.txt"; then
+        fail "f: the released APK crashed or stopped responding"
+    fi
+else
+    fail "f: the released APK cannot be installed"
+fi
 echo "--- Akroa's log lines (all of them are in the logcat artefacts)"
 cat "$out"/logcat-before-force-stop.txt "$out"/logcat-after-relaunch.txt \
     | grep -E 'AkroaPlayback|AkroaStorage|Safe area|akroa\.|MediaSessionService|MediaSessionStack' \
