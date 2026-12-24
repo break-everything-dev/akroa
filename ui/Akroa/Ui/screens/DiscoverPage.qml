@@ -85,7 +85,7 @@ FocusScope {
             }
             UiText {
                 Layout.fillWidth: true
-                text: qsTr("Free public-domain audiobooks from LibriVox, read by volunteers. Look around and listen before you download anything.")
+                text: qsTr("Free public-domain audiobooks from LibriVox, read by volunteers. Covers, audio and downloads come from the Internet Archive (archive.org). Look around and listen before you download anything.")
                 muted: true
                 wrapMode: Text.Wrap
             }
@@ -105,6 +105,23 @@ FocusScope {
                     role: "bodySmall"
                     muted: true
                     wrapMode: Text.Wrap
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spaceS
+                UiText {
+                    Layout.fillWidth: true
+                    text: qsTr("Akroa is independent and not affiliated with LibriVox or the Internet Archive.")
+                    role: "caption"
+                    muted: true
+                    wrapMode: Text.Wrap
+                }
+                Button {
+                    kind: "text"
+                    text: qsTr("What is sent")
+                    onClicked: Router.push(Qt.resolvedUrl("NetworkUsePage.qml"), {})
                 }
             }
 

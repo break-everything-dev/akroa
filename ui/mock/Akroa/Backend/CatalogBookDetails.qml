@@ -19,6 +19,7 @@ QtObject {
     property real durationMs
     property real sizeBytes
     property var genres: []
+    property string audioHost: ""
     property url coverUrl
     readonly property var sections: MockListModel {}
     readonly property var links: MockListModel {}
@@ -74,6 +75,7 @@ QtObject {
         durationMs = e.durationMs
         sizeBytes = e.sizeBytes
         genres = e.genres
+        audioHost = "www.archive.org"
         coverUrl = e.coverUrl
         sections._setRows(e.sections)
         links._setRows(e.links)

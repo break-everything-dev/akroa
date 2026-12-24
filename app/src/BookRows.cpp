@@ -94,7 +94,7 @@ QString locationHint(const Book &book)
 {
     switch (book.sourceKind) {
     case BookSourceKind::Stream:
-        return book.rootUrl.host();
+        return u"archive.org"_s; // where LibriVox's recordings are stored
     case BookSourceKind::Folder:
         return book.rootUrl.adjusted(QUrl::StripTrailingSlash).fileName();
     default:

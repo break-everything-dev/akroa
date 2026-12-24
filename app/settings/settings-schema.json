@@ -428,7 +428,9 @@
           "title": "Network",
           "settings": [
             { "key": "privacy/offlineMode", "type": "bool", "default": false,
-              "title": "Offline mode", "description": "Stops all network use. Your own books keep playing.", "advanced": false },
+              "title": "Offline mode", "description": "Stops all network use: streaming, downloads, covers and searches. Books on this device keep playing.", "advanced": false },
+            { "key": "privacy/networkUse", "type": "action", "action": "ui.networkUse", "buttonText": "Show",
+              "title": "What Akroa sends, and to whom", "description": "Every service Akroa can contact, when it does and what it sends.", "advanced": false, "keywords": ["librivox", "internet archive", "archive.org", "wikidata", "privacy policy", "tracking"] },
             { "key": "privacy/authorLinks", "type": "bool", "default": false,
               "title": "Find author links on Wikidata", "description": "When you open a LibriVox book or one of its authors, Akroa sends the author’s LibriVox number to wikidata.org and shows the links it gets back, such as Wikipedia.", "advanced": false, "keywords": ["wikipedia", "lookup", "online"] },
             { "key": "privacy/showLinks", "type": "bool", "default": true,

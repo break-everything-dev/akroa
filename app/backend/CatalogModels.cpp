@@ -286,6 +286,8 @@ void CatalogBookDetails::fill(const catalog::CatalogBook &book)
     m_sizeBytes = -1; // not known before the archive is fetched (QA-11)
     m_genres = book.genres;
     m_coverUrl = book.coverUrl;
+    m_audioHost = book.sections.isEmpty() ? book.wholeBookZipUrl.host()
+                                          : book.sections.first().streamUrl.host();
     m_errorText.clear();
 
     QStringList readers;

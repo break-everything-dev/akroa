@@ -3,6 +3,11 @@ Copyright (c) 2026 The Akroa contributors
 
 Akroa's own source code is licensed under the MIT License (see LICENSE).
 
+Akroa is an independent project. It is not affiliated with, endorsed by or
+sponsored by LibriVox, the Internet Archive, Wikidata, the Wikimedia
+Foundation or any other site or project it names or links to. Those names
+belong to their owners and are used only to say where things come from.
+
 Binary releases of Akroa also contain the third-party components below,
 each under its own licence. The LGPL components are shipped as separate
 shared libraries, so they can be replaced with compatible versions; their

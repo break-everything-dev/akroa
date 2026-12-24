@@ -155,6 +155,8 @@ class CatalogBookDetails : public QObject
     Q_PROPERTY(double sizeBytes MEMBER m_sizeBytes NOTIFY detailsChanged)
     Q_PROPERTY(QVariant genres MEMBER m_genres NOTIFY detailsChanged)
     Q_PROPERTY(QUrl coverUrl MEMBER m_coverUrl NOTIFY detailsChanged)
+    /// Server the audio and the download come from ("www.archive.org").
+    Q_PROPERTY(QString audioHost MEMBER m_audioHost NOTIFY detailsChanged)
     Q_PROPERTY(QVariant sections READ sectionsVariant CONSTANT)
     Q_PROPERTY(QVariant links READ linksVariant CONSTANT)
     Q_PROPERTY(bool inLibrary MEMBER m_inLibrary NOTIFY detailsChanged)
@@ -211,6 +213,7 @@ private:
     int m_year = 0, m_libraryBookId = 0, m_downloadState = 0, m_status = 0;
     double m_durationMs = 0, m_sizeBytes = -1, m_downloadProgress = 0;
     QUrl m_coverUrl;
+    QString m_audioHost;
     bool m_inLibrary = false;
     RoleListModel *m_authors;
     RoleListModel *m_sections;

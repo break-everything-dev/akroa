@@ -190,6 +190,14 @@ FocusScope {
                     }
                     UiText {
                         Layout.fillWidth: true
+                        visible: !book.inLibrary && book.audioHost !== ""
+                        text: qsTr("Plays and downloads from the Internet Archive (%1).").arg(book.audioHost)
+                        role: "bodySmall"
+                        muted: true
+                        wrapMode: Text.Wrap
+                    }
+                    UiText {
+                        Layout.fillWidth: true
                         text: book.sizeBytes > 0 ? qsTr("%1, %2 to download").arg(Format.shortDuration(book.durationMs)).arg(page.sizeText(book.sizeBytes))
                                                  : qsTr("%1. The size is known once the download starts.").arg(Format.shortDuration(book.durationMs))
                         role: "bodySmall"
@@ -268,7 +276,8 @@ FocusScope {
                                 { label: qsTr("Language"), value: book.language },
                                 { label: qsTr("First published"), value: book.year > 0 ? String(book.year) : "" },
                                 { label: qsTr("Genres"), value: (book.genres || []).join(", ") },
-                                { label: qsTr("Source"), value: qsTr("LibriVox. Public domain in the USA.") }
+                                { label: qsTr("Catalogue"), value: qsTr("LibriVox (librivox.org). Public domain in the USA.") },
+                                { label: qsTr("Audio and download"), value: book.audioHost !== "" ? qsTr("Internet Archive (%1)").arg(book.audioHost) : "" }
                             ]
                             delegate: RowLayout {
                                 id: detailRow

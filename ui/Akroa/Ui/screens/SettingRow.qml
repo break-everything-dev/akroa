@@ -62,6 +62,8 @@ FocusScope {
         const id = setting.action || ""
         if (id === "ui.libraryFolders") {
             Router.push(Qt.resolvedUrl("LibraryFoldersPage.qml"), {})
+        } else if (id === "ui.networkUse") {
+            Router.push(Qt.resolvedUrl("NetworkUsePage.qml"), {})
         } else if (id === "ui.shortcuts") {
             Router.openSheet("shortcuts", {})
         } else if (id.startsWith("ui.")) {

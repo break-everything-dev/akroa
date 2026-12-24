@@ -306,3 +306,7 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
   empty `value` for `kind: "author"` stays `Idle` and requests nothing: the
   person page sets it when its button is pressed. `privacy/onlineLookups`
   became the on/off setting `privacy/authorLinks`.
+* v7 — `CatalogBookDetails.audioHost`: the server the audio and the download
+  come from. `BookDetails.locationText` of a streamed book names that server
+  instead of the internal `catalog://` address. New schema action
+  `ui.networkUse` opens the "Network use" page.

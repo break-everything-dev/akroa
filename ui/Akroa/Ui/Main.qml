@@ -142,7 +142,7 @@ T.ApplicationWindow {
     }
     // Opens a screen or sheet by name; used by uishot and the tests.
     // home | library | discover | downloads | settings[:category] | book:<id> |
-    // player | sheet:<name> | person | series | edit | missing
+    // player | sheet:<name> | person | series | network | edit | missing
     function openRoute(route) {
         const parts = route.split(":")
         switch (parts[0]) {
@@ -173,6 +173,10 @@ T.ApplicationWindow {
             navigate("discover")
             pushPage(catalogBookPage, { providerId: "librivox", bookKey: parts[1] || "treasure-island",
                                         autoDownload: parts[2] === "download" })
+            break
+        case "network":
+            openSettings("privacy")
+            pushPage(networkUsePage, {})
             break
         case "folders":
             navigate("library")
@@ -270,6 +274,7 @@ T.ApplicationWindow {
     Component { id: placeholderPage; PlaceholderPage {} }
     Component { id: discoverPage; DiscoverPage {} }
     Component { id: downloadsPage; DownloadsPage {} }
+    Component { id: networkUsePage; NetworkUsePage {} }
     Component { id: catalogBookPage; CatalogBookPage {} }
     Component { id: personPage; PersonPage {} }
     Component { id: seriesPage; SeriesPage {} }

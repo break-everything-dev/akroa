@@ -5,6 +5,7 @@
 // continues that same record, and export.
 
 #include "AppContext.h"
+#include "BookDetails.h"
 #include "CatalogBackend.h"
 #include "CatalogBooks.h"
 #include "CatalogModels.h"
@@ -220,6 +221,7 @@ private Q_SLOTS:
                                   int(app::qmlenums::LoadStatus::Ready), NetworkTimeoutMs);
         QCOMPARE(details.property("title").toString(), u"Pride and Prejudice"_s);
         QCOMPARE(details.sections()->count(), 2);
+        QCOMPARE(details.property("audioHost").toString(), u"www.archive.org"_s);
         QCOMPARE(details.property("readers").toStringList(), QStringList{u"Karen Sinely"_s});
         QVERIFY(details.links()->count() > 0); // LibriVox page, IA item, text source
         QCOMPARE(details.authorsModel()->get(0).value(u"name"_s).toString(), u"Jane Austen"_s);
@@ -269,6 +271,11 @@ private Q_SLOTS:
         QCOMPARE(record.value().tracks.size(), 2);
         QCOMPARE(record.value().tracks.at(0).url.scheme(), u"https"_s);
         QCOMPARE(record.value().book.durationMs, qint64(5000));
+
+        app::BookDetails shown;
+        shown.setBookId(m_bookId);
+        QTRY_VERIFY(!shown.property("locationText").toString().isEmpty());
+        QVERIFY(shown.property("locationText").toString().contains(u"www.archive.org"_s));
 
         // Listening to the stream stores progress like for any book.
         Progress progress;

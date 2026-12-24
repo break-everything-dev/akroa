@@ -182,6 +182,15 @@ void BookDetails::refresh()
         size += std::max<qint64>(0, t.sizeBytes);
     m_sizeBytes = double(size);
     m_locationText = b.rootUrl.toDisplayString(QUrl::PreferLocalFile);
+    if (b.sourceKind == BookSourceKind::Stream) {
+        // Not on this device: say where the audio comes from.
+        QString host;
+        for (const Track &t : r.tracks) {
+            if (host.isEmpty())
+                host = t.url.host();
+        }
+        m_locationText = tr("Streamed from the Internet Archive (%1)").arg(host);
+    }
     m_genres = tagNames(b, TagKind::Genre);
     m_topics = tagNames(b, TagKind::Topic);
     m_ageGroup = tagNames(b, TagKind::AgeGroup).value(0);
