@@ -229,12 +229,17 @@ jobs:
           }
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $data = Join-Path $env:RUNNER_TEMP 'akroa-data'
+          $standard = "$env:LOCALAPPDATA/Akroa"
+          Remove-Item $standard -Recurse -Force -ErrorAction SilentlyContinue   # from the tests
           $app = Start-Process dist/Akroa/akroa.exe -ArgumentList '--data-dir', $data -PassThru
           Start-Sleep -Seconds 20
           if ($app.HasExited) { Write-Error "akroa.exe stopped by itself with code $($app.ExitCode)"; exit 1 }
           Stop-Process -Id $app.Id
           if (-not (Test-Path "$data/akroa.sqlite")) { Write-Error 'no library database in the data folder'; exit 1 }
-          if (Test-Path "$env:LOCALAPPDATA/Akroa") { Write-Error 'written outside the data folder'; exit 1 }
+          if (Test-Path $standard) {
+            Get-ChildItem $standard -Recurse | ForEach-Object { $_.FullName }
+            Write-Error 'written outside the data folder'; exit 1
+          }
 
       - name: Checksum
         shell: bash
