@@ -38,6 +38,13 @@ T.ApplicationWindow {
     Binding { target: Adaptive; property: "windowHeight"; value: window.height }
 
     Component.onCompleted: {
+        // Since Qt 6.9 the window pads its content by the safe area. The parts
+        // below place themselves with App.inset*, so that would be space
+        // twice. An assignment here ends Qt's binding; one from C++ does not.
+        for (const padding of ["topPadding", "leftPadding", "rightPadding", "bottomPadding"]) {
+            if (padding in window)
+                window[padding] = 0
+        }
         const s = App.windowState
         if (s && s.width > 0) {
             x = s.x; y = s.y; width = s.width; height = s.height

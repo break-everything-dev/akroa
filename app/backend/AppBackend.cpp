@@ -138,10 +138,6 @@ void AppBackend::trackSafeArea(QWindow *window)
                       << "left" << margins.left() << "right" << margins.right();
         Q_EMIT insetsChanged();
     };
-    // ApplicationWindow pads its content by the same margins (since Qt 6.9);
-    // the UI places every part itself, so the space would be there twice.
-    for (const char *padding : {"topPadding", "leftPadding", "rightPadding", "bottomPadding"})
-        window->setProperty(padding, 0.0);
     connect(window, &QWindow::safeAreaMarginsChanged, this, update);
     m_insets = window->safeAreaMargins();
     qCInfo(lcApp) << "Safe area (dp) at start: top" << m_insets.top() << "bottom"
