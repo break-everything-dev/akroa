@@ -5,6 +5,8 @@
 #include "AppContext.h"
 #include "CatalogBackend.h"
 #include "CatalogBooks.h"
+#include "ConfigMapping.h"
+#include "DownloadsBackend.h"
 #include "Logging.h"
 #include "RecommendationService.h"
 #include "SettingsStore.h"
@@ -65,6 +67,7 @@ void PlayerBackend::connectController()
     connect(c, &PlayerController::stateChanged, this, [this]() {
         if (!m_controller.hasError() && !m_filesMissing)
             m_errorText.clear();
+        onPlayingChanged();
         Q_EMIT stateChanged();
     });
     connect(c, &PlayerController::positionChanged, this, [this]() {
@@ -79,6 +82,7 @@ void PlayerBackend::connectController()
     });
     connect(c, &PlayerController::chapterChanged, this, [this]() {
         refreshChapters();
+        announceChapter();
         Q_EMIT chapterChanged();
     });
     connect(c, &PlayerController::speedChanged, this, [this]() {
@@ -265,9 +269,32 @@ void PlayerBackend::refreshSeries()
     Q_EMIT bookChanged();
 }
 
+void PlayerBackend::afterFinishingDownload(BookId id)
+{
+    const QString choice = m_context.settings().value(u"downloads/afterFinishing"_s).toString();
+    const auto book = m_context.books().find(id);
+    if (choice == "keep"_L1 || !book || book.value().libraryRootId != m_context.downloadsRoot())
+        return;
+    const QString download = m_context.downloadsBackend()->downloadOf(book.value());
+    if (download.isEmpty())
+        return;
+    auto remove = [this, id, download]() {
+        if (m_controller.hasBook() && m_controller.book().id == id)
+            m_controller.stop(); // lets go of the file
+        m_context.downloadsBackend()->remove(download);
+    };
+    if (choice == "remove"_L1)
+        QTimer::singleShot(0, this, remove);
+    else
+        m_context.appBackend()->post(
+            Notice::Info, tr("You finished “%1”. Keep the download?").arg(book.value().title),
+            tr("Remove it"), remove);
+}
+
 void PlayerBackend::onBookFinished(BookId id)
 {
     m_context.notifyLibraryChanged();
+    afterFinishingDownload(id);
     Q_EMIT bookFinished(static_cast<int>(id.value()));
     RecommendationService &service = m_context.recommendations();
     service.refresh();
@@ -635,8 +662,41 @@ void PlayerBackend::extendSleepTimer(int minutes)
     Q_EMIT sleepChanged();
 }
 
+void PlayerBackend::onPlayingChanged()
+{
+    const bool playing = m_controller.isPlaying();
+    if (playing == m_wasPlaying)
+        return;
+    m_wasPlaying = playing;
+    if (playing) // later: the controller is still in the middle of play()
+        QMetaObject::invokeMethod(this, &PlayerBackend::startBedtimeTimer, Qt::QueuedConnection);
+}
+
+void PlayerBackend::startBedtimeTimer()
+{
+    const QDateTime now = m_context.clock().nowUtc().toLocalTime();
+    if (!m_controller.isPlaying() || m_controller.sleepMode() != playback::SleepMode::Off
+        || !isBedtime(m_context.settings(), now.time())
+        || (m_bedtimeOffUntil.isValid() && now < m_bedtimeOffUntil))
+        return;
+    startSleepTimer(m_context.settings().value(u"sleep/defaultMinutes"_s).toInt());
+}
+
+void PlayerBackend::announceChapter()
+{
+    if (m_controller.isPlaying() && m_controller.chapterIndex() >= 0
+        && m_context.settings().value(u"accessibility/announceChapters"_s).toBool())
+        m_context.appBackend()->announce(m_controller.currentChapter().title);
+}
+
 void PlayerBackend::cancelSleepTimer()
 {
+    const QDateTime now = m_context.clock().nowUtc().toLocalTime();
+    if (isBedtime(m_context.settings(), now.time())) {
+        const QTime end = QTime::fromString(
+            m_context.settings().value(u"sleep/bedtimeEnd"_s).toString(), u"H:mm"_s);
+        m_bedtimeOffUntil = QDateTime(now.date().addDays(end > now.time() ? 0 : 1), end);
+    }
     m_sleepTimerRan = false;
     m_controller.cancelSleepTimer();
     m_sleepDurationMs = 0;

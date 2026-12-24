@@ -4,6 +4,7 @@
 #include "Logging.h"
 
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -52,6 +53,40 @@ std::optional<double> toNumber(const QVariant &v)
     return n;
 }
 
+#if QT_VERSION < QT_VERSION_CHECK(6, 8, 0)
+QJsonArray withoutSetting(const QJsonArray &categories, const QString &key)
+{
+    QJsonArray result;
+    for (const QJsonValue &entry : categories) {
+        QJsonObject category = entry.toObject();
+        QJsonArray groups;
+        for (const QJsonValue &groupEntry : category.value(u"groups"_s).toArray()) {
+            QJsonObject group = groupEntry.toObject();
+            QJsonArray settings;
+            for (const QJsonValue &setting : group.value(u"settings"_s).toArray()) {
+                if (setting.toObject().value(u"key"_s).toString() != key)
+                    settings.append(setting);
+            }
+            group.insert(u"settings"_s, settings);
+            groups.append(group);
+        }
+        category.insert(u"groups"_s, groups);
+        if (category.contains(u"children"_s))
+            category.insert(u"children"_s,
+                            withoutSetting(category.value(u"children"_s).toArray(), key));
+        result.append(category);
+    }
+    return result;
+}
+
+QByteArray withoutSetting(const QByteArray &schema, const QString &key)
+{
+    QJsonObject root = QJsonDocument::fromJson(schema).object();
+    root.insert(u"categories"_s, withoutSetting(root.value(u"categories"_s).toArray(), key));
+    return QJsonDocument(root).toJson(QJsonDocument::Compact);
+}
+#endif
+
 Result<void> checkRange(const QString &key, const QVariantMap &meta, double n)
 {
     if (meta.contains(u"min"_s) && n < meta.value(u"min"_s).toDouble())
@@ -79,7 +114,12 @@ QByteArray SettingsStore::bundledSchema()
     QFile file(SchemaResource);
     if (!file.open(QIODevice::ReadOnly))
         return {};
-    return file.readAll();
+    QByteArray schema = file.readAll();
+#if QT_VERSION < QT_VERSION_CHECK(6, 8, 0)
+    // This Qt cannot make a screen reader speak: do not offer it.
+    schema = withoutSetting(schema, u"accessibility/announceChapters"_s);
+#endif
+    return schema;
 }
 
 Result<std::unique_ptr<SettingsStore>> SettingsStore::create(const QByteArray &schemaJson,
@@ -187,6 +227,12 @@ Result<QVariant> SettingsStore::validate(const QString &key, const QVariant &val
         const int maxLength = meta.value(u"maxLength"_s, -1).toInt();
         if (maxLength >= 0 && text.size() > maxLength)
             return invalid(key, u"too long"_s);
+        const QString pattern = meta.value(u"pattern"_s).toString();
+        if (!pattern.isEmpty()
+            && !QRegularExpression(QRegularExpression::anchoredPattern(pattern))
+                    .match(text)
+                    .hasMatch())
+            return invalid(key, u"not in the expected form"_s);
         return QVariant(text);
     }
     if (type == "color"_L1) {

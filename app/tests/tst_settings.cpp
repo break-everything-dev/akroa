@@ -2,10 +2,17 @@
 #include "ConfigMapping.h"
 #include "SettingsStore.h"
 
+#include <QDirIterator>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <functional>
 
 using namespace Qt::StringLiterals;
 using akroa::app::SettingsStore;
@@ -25,6 +32,42 @@ private:
             SettingsStore::create(SettingsStore::bundledSchema(),
                                   std::make_unique<QSettings>(iniPath(), QSettings::IniFormat));
         return store ? std::move(store).value() : nullptr;
+    }
+
+    /// Every setting of the schema file, whatever this Qt offers.
+    static QList<QJsonObject> allSettings()
+    {
+        QFile file(QStringLiteral(AKROA_SOURCE_DIR "/app/settings/settings-schema.json"));
+        if (!file.open(QIODevice::ReadOnly))
+            return {};
+        QList<QJsonObject> result;
+        const std::function<void(const QJsonArray &)> collect = [&](const QJsonArray &categories) {
+            for (const QJsonValue &category : categories) {
+                for (const QJsonValue &group : category[u"groups"_s].toArray()) {
+                    for (const QJsonValue &setting : group[u"settings"_s].toArray())
+                        result.append(setting.toObject());
+                }
+                collect(category[u"children"_s].toArray());
+            }
+        };
+        collect(QJsonDocument::fromJson(file.readAll()).object().value(u"categories"_s).toArray());
+        return result;
+    }
+
+    static QByteArray sourcesBelow(const QStringList &directories)
+    {
+        QByteArray text;
+        for (const QString &directory : directories) {
+            QDirIterator it(QStringLiteral(AKROA_SOURCE_DIR "/") + directory,
+                            {u"*.cpp"_s, u"*.h"_s, u"*.qml"_s, u"*.java"_s}, QDir::Files,
+                            QDirIterator::Subdirectories);
+            while (it.hasNext()) {
+                QFile file(it.next());
+                if (!file.fileName().contains(u"/tests/"_s) && file.open(QIODevice::ReadOnly))
+                    text += file.readAll();
+            }
+        }
+        return text;
     }
 
 private Q_SLOTS:
@@ -62,7 +105,7 @@ private Q_SLOTS:
         auto store = open();
         QCOMPARE(store->value(u"playback/skipForwardSeconds"_s), QVariant(30));
         QCOMPARE(store->value(u"playback/autoRewind"_s), QVariant(u"smart"_s));
-        QCOMPARE(store->value(u"sleep/shakeToExtend"_s), QVariant(true));
+        QCOMPARE(store->value(u"sleep/playButtonExtends"_s), QVariant(true));
         QVERIFY(store->isDefault(u"playback/skipForwardSeconds"_s));
         QVERIFY(!store->value(u"no/suchKey"_s).isValid());
     }
@@ -81,9 +124,13 @@ private Q_SLOTS:
             << u"playback/skipBackSeconds"_s << QVariant(u"ten"_s) << invalid;
         QTest::newRow("unknown choice") << u"appearance/theme"_s << QVariant(u"neon"_s) << invalid;
         QTest::newRow("number for bool")
-            << u"sleep/shakeToExtend"_s << QVariant(u"maybe"_s) << invalid;
+            << u"sleep/playButtonExtends"_s << QVariant(u"maybe"_s) << invalid;
         QTest::newRow("real out of range")
             << u"playback/defaultSpeed"_s << QVariant(9.0) << invalid;
+        QTest::newRow("no time of day")
+            << u"sleep/bedtimeStart"_s << QVariant(u"25:00"_s) << invalid;
+        QTest::newRow("time with more text")
+            << u"sleep/bedtimeStart"_s << QVariant(u"9:00x"_s) << invalid;
         QTest::newRow("action") << u"library/rescan"_s << QVariant(true) << invalid;
         QTest::newRow("unknown key")
             << u"no/suchKey"_s << QVariant(1) << int(akroa::ErrorCode::NotFound);
@@ -198,6 +245,72 @@ private Q_SLOTS:
         for (const QString &key : store->keys())
             QVERIFY2(store->isDefault(key), qPrintable(key));
         QVERIFY(store->uiState(u"windowState"_s).isValid()); // not a setting
+    }
+
+    // ---- the schema itself ---------------------------------------------------
+
+    void everySettingIsUsed()
+    {
+        // A switch nobody reads is worse than no switch.
+        const QByteArray sources = sourcesBelow({u"app"_s, u"modules"_s, u"ui/Akroa"_s});
+        const QByteArray runners = sourcesBelow({u"app/backend"_s, u"ui/Akroa"_s});
+        QVERIFY(!sources.isEmpty() && !runners.isEmpty());
+        const QList<QJsonObject> settings = allSettings();
+        QVERIFY(settings.size() > 40);
+        for (const QJsonObject &setting : settings) {
+            const QString key = setting.value(u"key"_s).toString();
+            if (setting.value(u"type"_s) == "action"_L1) {
+                const QString id = setting.value(u"action"_s).toString();
+                QVERIFY2(runners.contains(QByteArray('"' + id.toUtf8() + '"')),
+                         qPrintable(u"nothing runs the action "_s + id));
+            } else {
+                QVERIFY2(sources.contains(QByteArray('"' + key.toUtf8() + '"')),
+                         qPrintable(u"no code reads "_s + key));
+            }
+        }
+    }
+
+    void everySettingExplainsItself()
+    {
+        // Titles that say it all, or choices that do.
+        const QStringList selfExplaining = {
+            u"playback/speedScope"_s,  u"playback/scrubberScope"_s, u"library/view"_s,
+            u"library/sort"_s,         u"appearance/theme"_s,       u"appearance/darkStyle"_s,
+            u"appearance/textScale"_s, u"controls/shortcuts"_s,     u"about/shortcuts"_s};
+        for (const QJsonObject &setting : allSettings()) {
+            const QString type = setting.value(u"type"_s).toString();
+            const QString key = setting.value(u"key"_s).toString();
+            if (type != "bool"_L1 && type != "choice"_L1 && type != "string"_L1
+                && type != "action"_L1)
+                continue;
+            QVERIFY2(!setting.value(u"description"_s).toString().isEmpty()
+                         || selfExplaining.contains(key),
+                     qPrintable(key + u" has no description"_s));
+        }
+    }
+
+    void bedtimeCrossesMidnight()
+    {
+        auto store = open();
+        const auto at = [&store](int hour, int minute) {
+            return akroa::app::isBedtime(*store, QTime(hour, minute));
+        };
+        QVERIFY(!at(23, 0)); // off by default
+        QVERIFY(store->setValue(u"sleep/bedtimeAuto"_s, true));
+        QVERIFY(at(22, 0) && at(23, 59) && at(0, 0) && at(5, 59));
+        QVERIFY(!at(6, 0) && !at(12, 0) && !at(21, 59));
+        QVERIFY(store->setValue(u"sleep/bedtimeStart"_s, u"0:30"_s));
+        QVERIFY(at(0, 30) && at(5, 0));
+        QVERIFY(!at(0, 29) && !at(23, 0));
+    }
+
+    void excludedFoldersAreAList()
+    {
+        auto store = open();
+        QVERIFY(akroa::app::excludedFolderNames(*store).isEmpty());
+        QVERIFY(store->setValue(u"library/excludedPatterns"_s, u" Music, ,Pod*casts ,"_s));
+        QCOMPARE(akroa::app::excludedFolderNames(*store),
+                 (QStringList{u"Music"_s, u"Pod*casts"_s}));
     }
 
     void settingsMapOntoThePlaybackConfig()

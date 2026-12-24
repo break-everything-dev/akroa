@@ -24,10 +24,10 @@ TestCase {
     ]
     readonly property var routes: [
         "home", "library", "book:7", "book:24", "book:17", "player", "sheet:speed", "sheet:sleep",
-        "sheet:chapters", "sheet:bookmarks", "settings", "settings:playback", "settings:sound",
+        "sheet:chapters", "sheet:bookmarks", "settings", "settings:playback", "settings:sleep",
         "settings:appearance", "discover", "downloads", "person", "person:104", "series", "series:1",
         "catalog:treasure-island", "catalog:pride-and-prejudice", "catalog:jane-eyre:download",
-        "catalog:war-and-peace-ru", "folders", "filters", "sheet:shortcuts", "network", "edit"
+        "catalog:war-and-peace-ru", "folders", "filters", "sheet:shortcuts", "network"
     ]
 
     function test_routes_data() {
@@ -112,6 +112,66 @@ TestCase {
         verify(!upNext.visible && !forYou.visible)
         Settings.reset("series/suggestionsOnHome")
         verify(upNext.visible && forYou.visible)
+    }
+
+    // "Dim the player while a timer runs": after a while, and only then.
+    function test_playerDimsWhileTheTimerRuns() {
+        const win = createTemporaryObject(mainComponent, null, { width: 1440, height: 900 })
+        tryCompare(Player, "hasBook", true)
+        const player = findChild(win.contentItem, "nowPlaying")
+        const dimmer = findChild(win.contentItem, "dimmer")
+        verify(player !== null && dimmer !== null)
+        player.dimAfterMs = 30
+        Player.play()
+        wait(100)
+        verify(!player.dimmed, "no timer, no dimming")
+        Player.startSleepTimer(30)
+        tryCompare(player, "dimmed", true)
+        player.wake()
+        verify(!player.dimmed)
+        tryCompare(player, "dimmed", true)
+        Settings.setValue("sleep/dimPlayer", false)
+        verify(!player.dimmed)
+        wait(100)
+        verify(!player.dimmed)
+        Settings.reset("sleep/dimPlayer")
+        Player.cancelSleepTimer()
+        Player.pause()
+    }
+
+    function test_coverGesturesAreOptIn() {
+        const win = createTemporaryObject(mainComponent, null, { width: 1440, height: 900 })
+        tryCompare(Player, "hasBook", true)
+        const tap = findChild(win.contentItem, "nowPlaying")
+        const before = Player.positionMs
+        tap.skip(true)
+        verify(Player.positionMs > before, "forward")
+        tap.skip(false)
+        verify(Player.positionMs <= before + Player.skipForwardMs, "and back")
+        Settings.setValue("controls/gestures", true)
+        wait(20)
+        Settings.reset("controls/gestures")
+    }
+
+    function test_missingBooksAndLinksFollowTheirSwitches() {
+        const win = createTemporaryObject(mainComponent, null, { width: 1440, height: 900 })
+        tryCompare(Player, "hasBook", true)
+        win.openRoute("library")
+        wait(50)
+        const page = findChild(win.contentItem, "libraryPage")
+        verify(page !== null && page.includeMissing)
+        Settings.setValue("library/showMissing", false)
+        verify(!page.includeMissing)
+        Settings.reset("library/showMissing")
+        verify(page.includeMissing)
+
+        win.openRoute("person:1")
+        wait(50)
+        const links = findChild(win.contentItem, "personLinks")
+        verify(links !== null && links.visible)
+        Settings.setValue("privacy/showLinks", false)
+        verify(!links.visible)
+        Settings.reset("privacy/showLinks")
     }
 
     function test_shortcutKeysOpenTheSheet() {

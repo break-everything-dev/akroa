@@ -342,6 +342,18 @@ Result<QList<QDateTime>> ProgressRepository::finishDates(BookId bookId) const
     });
 }
 
+Result<void> ProgressRepository::clearAll()
+{
+    return detail::inWriteTransaction(m_database, [&](Session &session) -> Result<void> {
+        for (const QLatin1StringView table :
+             {"progress"_L1, "bookmarks"_L1, "listening_events"_L1}) {
+            AKROA_TRY(session.execute(u"DELETE FROM %1 WHERE listener_id = ?"_s.arg(table),
+                                      {m_listenerId}, "clear history"_L1));
+        }
+        return ok();
+    });
+}
+
 Result<void> ProgressRepository::setAside(const QList<BookId> &bookIds, bool aside)
 {
     return detail::inWriteTransaction(m_database, [&](Session &session) -> Result<void> {

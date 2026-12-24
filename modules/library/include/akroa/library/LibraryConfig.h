@@ -4,6 +4,7 @@
 #include <akroa/containers/Config.h>
 
 #include <QString>
+#include <QStringList>
 
 namespace akroa::library {
 
@@ -59,6 +60,16 @@ struct LibraryConfig {
     /// Cover files younger than this are never garbage collected, so a scan
     /// that just stored a cover and has not saved its book yet is safe (ms).
     qint64 coverGarbageGraceMs = 60 * 60 * 1000;
+
+    /// Folders with one of these names are not entered (any depth, case
+    /// ignored; `*` and `?` match as in a file name). Books already known
+    /// below them are left as they are, not marked missing.
+    QStringList excludedFolderNames;
+
+    /// False: archives in the listener's folders are not opened. Books already
+    /// known inside them stay, and Akroa's own downloads (which are archives)
+    /// are always read.
+    bool openArchives = true;
 
     EvidenceSources evidence;
 

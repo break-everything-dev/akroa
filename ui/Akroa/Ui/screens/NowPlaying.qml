@@ -11,6 +11,7 @@ import Akroa.Ui
 // and four secondary actions; everything else is under More (LR-PLY-5).
 FocusScope {
     id: root
+    objectName: "nowPlaying"
 
     property bool docked: false
     readonly property bool horizontal: !docked && width > height * 1.15
@@ -21,10 +22,40 @@ FocusScope {
 
     Setting { id: scopeSetting; key: "playback/scrubberScope" }
     Setting { id: timeAtSpeed; key: "playback/timeLeftReflectsSpeed" }
+    Setting { id: dimSetting; key: "sleep/dimPlayer" }
+    Setting { id: gestures; key: "controls/gestures" }
     readonly property bool bookScope: scopeSetting.value === "book" || Player.chapterCount < 2
     readonly property real rangeStart: bookScope ? 0 : Player.positionMs - Player.chapterPositionMs
     readonly property real rangeEnd: bookScope ? Player.durationMs : rangeStart + Player.chapterDurationMs
     readonly property bool sleeping: Player.sleepMode !== SleepMode.Off
+
+    function skip(forward) {
+        if (forward)
+            Player.skipForward()
+        else
+            Player.skipBack()
+    }
+
+    // While a sleep timer runs, the player darkens after a while without a
+    // touch. The first touch only wakes it, so it cannot hit a button.
+    readonly property bool mayDim: dimSetting.value === true && sleeping && Player.playing && !Theme.highContrast
+    property bool dimmed: false
+    property int dimAfterMs: 15000
+    onMayDimChanged: wake()
+    function wake() {
+        dimmed = false
+        if (mayDim)
+            idle.restart()
+        else
+            idle.stop()
+    }
+    Timer {
+        id: idle
+        interval: root.dimAfterMs
+        onTriggered: root.dimmed = root.mayDim
+    }
+    PointHandler { onActiveChanged: root.wake() }
+    HoverHandler { onPointChanged: root.wake() }
 
     component PlayerAction: T.AbstractButton {
         id: action
@@ -205,6 +236,23 @@ FocusScope {
                     pageFold: true
                     radius: Theme.radiusSmall
                     matte: Theme.bg
+
+                    // Swipe or double-tap to skip (off by default).
+                    TapHandler {
+                        objectName: "coverTap"
+                        enabled: gestures.value === true
+                        onDoubleTapped: (point) => root.skip(point.position.x >= parent.width / 2)
+                    }
+                    DragHandler {
+                        id: swipe
+                        enabled: gestures.value === true
+                        target: null
+                        yAxis.enabled: false
+                        onActiveChanged: {
+                            if (!active && Math.abs(activeTranslation.x) > parent.width / 5)
+                                root.skip(activeTranslation.x < 0)
+                        }
+                    }
                 }
             }
 
@@ -441,6 +489,22 @@ FocusScope {
                     }
                 }
             }
+        }
+    }
+
+    Rectangle {
+        objectName: "dimmer"
+        anchors.fill: parent
+        z: 10
+        color: "black"
+        opacity: root.dimmed ? 0.7 : 0
+        visible: opacity > 0
+        Accessible.ignored: true
+        Behavior on opacity { NumberAnimation { duration: Theme.durationMedium } }
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.dimmed
+            onPressed: root.wake()
         }
     }
 }

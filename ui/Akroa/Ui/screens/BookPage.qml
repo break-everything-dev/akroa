@@ -22,6 +22,7 @@ FocusScope {
     property bool fullDescription: false
     property bool pickingCover: false
 
+    Setting { id: showLinks; key: "privacy/showLinks" }
     BookDetails {
         id: book
         bookId: page.bookId
@@ -82,11 +83,6 @@ FocusScope {
                     id: moreMenu
                     y: moreButton.height
                     x: moreButton.width - width
-                    MenuItem {
-                        text: qsTr("Edit details")
-                        iconName: "edit"
-                        onTriggered: Router.openEditDetails(page.bookId)
-                    }
                     MenuItem {
                         text: qsTr("Choose a cover image…")
                         iconName: "image"
@@ -442,7 +438,7 @@ FocusScope {
 
                     // Links
                     ColumnLayout {
-                        visible: book.links.count > 0
+                        visible: book.links.count > 0 && showLinks.value === true
                         Layout.fillWidth: true
                         spacing: Theme.spaceXs
                         SectionHeader {

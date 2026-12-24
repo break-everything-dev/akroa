@@ -49,7 +49,15 @@ _Last updated: 2026-12-14 (UTC)_
   exercised on the emulator. Android Auto and starting playback from a
   media button while the app is closed are out of scope (ADR-026).
 * Release signing (APK/AAB), armeabi-v7a, a Windows installer and icon.
-* Edit details screen; facet choices are not remembered between launches.
+* Edit details screen (titles, people, series and genres are stored and can be
+  edited by the backend already); facet choices are not remembered between
+  launches.
+* Settings that are planned but not built, and therefore not shown: volume
+  boost, even loudness, mono, balance and skip silence (they need audio
+  processing); shake to extend the sleep timer; books split by disc folder;
+  playing a book while it downloads; what closing the window does while
+  playing; clearing temporary files; exporting a diagnostic log; downloading
+  the next book of a series (LibriVox does not list series).
 * Streaming and downloading from the live LibriVox and Internet Archive
   servers have not been exercised from the sandbox.
 * Seeking a position-before-finish across sessions after a re-listen has

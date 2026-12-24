@@ -310,3 +310,9 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
   come from. `BookDetails.locationText` of a streamed book names that server
   instead of the internal `catalog://` address. New schema action
   `ui.networkUse` opens the "Network use" page.
+* v8 — `Settings`: the schema lists only settings that work; `string` entries
+  may carry `pattern`, and a refused text falls back to the stored value. New
+  action `privacy.clearHistory`. `accessibility/announceChapters` is left out
+  of the schema when Qt (< 6.8) cannot make a screen reader speak.
+  `Router.openEditDetails` and the placeholder page are gone until the screen
+  exists.

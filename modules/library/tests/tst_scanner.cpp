@@ -147,6 +147,7 @@ private Q_SLOTS:
     void userLockedTitleAndUserCoverSurviveAForcedRescan();
     void asyncScanReportsThroughSignals();
     void scanningNeverChangesTheLibrary();
+    void excludedFoldersAndArchivesAreLeftAlone();
 };
 
 void TestScanner::firstScanFindsEveryBookAndReportsTheCorruptZip()
@@ -473,6 +474,54 @@ void TestScanner::scanningNeverChangesTheLibrary()
         QUrl::fromLocalFile(env->path(u"Audiobooks/"_s + PrideFolder + u"/cover.jpg"_s))));
     QVERIFY(test::sameTree(original, test::snapshot(env->lib1)));
     QVERIFY(!env->config.coverDirectory.startsWith(env->lib1));
+}
+
+void TestScanner::excludedFoldersAndArchivesAreLeftAlone()
+{
+    // Left out from the start: nothing below is read or listed.
+    auto env = makeEnv();
+    QVERIFY(env);
+    LibraryConfig config = env->config;
+    config.excludedFolderNames = {u"ARCH*"_s, u"nothing"_s};
+    env->scanner->setConfig(config);
+    ScanSummary s;
+    QVERIFY(env->scan(s));
+    QCOMPARE(env->allBooks().size(), qsizetype(2)); // the folder book and the m4b
+    QCOMPARE(s.failed, 0);                          // the corrupt ZIP is in the excluded folder
+
+    // Taken back in, then left out again: known books stay as they are.
+    env->scanner->setConfig(env->config);
+    QVERIFY(env->scan(s));
+    QCOMPARE(env->allBooks().size(), qsizetype(BooksInLibrary));
+    env->scanner->setConfig(config);
+    QVERIFY(env->scan(s));
+    QCOMPARE(s.missing, 0);
+    QCOMPARE(env->allBooks().size(), qsizetype(BooksInLibrary));
+
+    // The same for archives.
+    config = env->config;
+    config.openArchives = false;
+    env->scanner->setConfig(config);
+    QVERIFY(env->scan(s, ScanRequest{{}, true}));
+    QCOMPARE(s.missing, 0);
+    QCOMPARE(env->allBooks().size(), qsizetype(BooksInLibrary));
+
+    auto fresh = makeEnv();
+    QVERIFY(fresh);
+    fresh->scanner->setConfig(config);
+    QVERIFY(fresh->scan(s));
+    QCOMPARE(fresh->allBooks().size(), qsizetype(2));
+
+    // Akroa's own downloads are archives and are read whatever the settings.
+    storage::LibraryRootRepository roots(*fresh->db);
+    LibraryRoot downloads;
+    downloads.url = QUrl::fromLocalFile(fresh->tmp.filePath(u"downloads"_s));
+    downloads.managedDownloads = true;
+    QVERIFY(test::copyFile(test::mediaFixtures() + u"/archives/pride-stored.zip"_s,
+                           fresh->tmp.filePath(u"downloads/archives/pride-stored.zip"_s)));
+    QVERIFY(roots.add(downloads));
+    QVERIFY(fresh->scan(s));
+    QCOMPARE(fresh->allBooks().size(), qsizetype(3));
 }
 
 QTEST_GUILESS_MAIN(TestScanner)

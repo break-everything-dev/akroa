@@ -246,6 +246,17 @@ std::pair<int, double> DownloadsBackend::stateFor(const QString &provider,
     return result;
 }
 
+QString DownloadsBackend::downloadOf(const Book &book) const
+{
+    const QString file = book.rootUrl.adjusted(QUrl::RemoveFragment).toLocalFile();
+    for (const catalog::DownloadInfo &d : m_context.downloadManager().downloads()) {
+        if (!file.isEmpty() && d.state == catalog::DownloadState::Finished
+            && d.fileUrl.toLocalFile() == file)
+            return d.id;
+    }
+    return {};
+}
+
 void DownloadsBackend::cancelFor(const QString &provider, const QString &bookId)
 {
     for (const catalog::DownloadInfo &d : m_context.downloadManager().downloads()) {

@@ -6,6 +6,11 @@
 akroa_add_test(tst_app_settings
     SOURCES tst_settings.cpp
     LIBRARIES akroa_app)
+if(TARGET tst_app_settings)
+    # Reads the schema and the sources: every setting must be used somewhere.
+    target_compile_definitions(tst_app_settings PRIVATE
+        AKROA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+endif()
 
 akroa_add_test(tst_app_backend
     SOURCES tst_backend.cpp

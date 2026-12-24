@@ -61,6 +61,9 @@ newBooks, relocated = relocated + revived, updated, duplicates, newlyMissing = m
 cancelled. Use `missingBooksFound` for the combined OB-10 prompt. AppContext owns a `CoverStore`
 (`dataDir/covers`), runs `collectGarbage(now)` when idle, and after `resetToAutomatic` starts a scan of that root.
 
+- `LibraryConfig::excludedFolderNames` / `openArchives` leave folders and archives out of a scan. Books already
+  known there are spared, not marked missing; managed downloads ignore both.
+
 ## Not done yet
 * LR-LIB-12: duplicates are separate records, not one book with two locations (needs storage support).
 * LR-LIB-1 split/merge corrections, LR-LIB-15 exclusions, LR-MIS-7 incomplete books, LR-MIS-3 "Locate…" API.

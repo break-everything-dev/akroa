@@ -5,10 +5,12 @@
 #include "AppContext.h"
 #include "LibraryBackend.h"
 #include "Logging.h"
+#include "PlayerBackend.h"
 #include "RecommendationService.h"
 #include "SettingsStore.h"
 
 #include <akroa/storage/Database.h>
+#include <akroa/storage/ProgressRepository.h>
 
 #include <QDir>
 #include <QJSEngine>
@@ -98,11 +100,27 @@ void SettingsBackend::runAction(const QString &actionId)
     } else if (actionId == "recommend.resetDismissed"_L1) {
         m_context.recommendations().resetDismissed();
         app->post(qmlenums::NoticeKind::Success, tr("Dismissed suggestions can appear again."));
+    } else if (actionId == "privacy.clearHistory"_L1) {
+        clearHistory();
     } else if (actionId == "data.backup"_L1) {
         backUp();
     } else {
-        app->post(qmlenums::NoticeKind::Info, tr("This is not available yet."));
+        qCWarning(lcApp) << "Settings: no such action" << actionId;
     }
+}
+
+void SettingsBackend::clearHistory()
+{
+    AppBackend *app = m_context.appBackend();
+    m_context.playerBackend()->unloadBook(); // or its next save brings a position back
+    if (auto cleared = m_context.progress().clearAll(); !cleared) {
+        qCWarning(lcApp) << "Clearing the history failed:" << cleared.error();
+        app->post(qmlenums::NoticeKind::Error, tr("The listening history could not be cleared."));
+        return;
+    }
+    m_context.notifyLibraryChanged();
+    m_context.recommendations().refresh();
+    app->post(qmlenums::NoticeKind::Success, tr("Your listening history is cleared."));
 }
 
 void SettingsBackend::backUp()

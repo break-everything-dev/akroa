@@ -4,6 +4,7 @@
 // search, book details, a streamed book as a library record, a download that
 // continues that same record, and export.
 
+#include "AppBackend.h"
 #include "AppContext.h"
 #include "BookDetails.h"
 #include "CatalogBackend.h"
@@ -408,6 +409,25 @@ private Q_SLOTS:
         QCOMPARE(
             readFile(QDir(target).filePath(copied.first())),
             readFile(Fixtures + u"/media/librivox/prideandprejudice_1005_librivox_64kb_mp3.zip"_s));
+    }
+
+    void afterFinishingADownloadTheListenerIsAsked()
+    {
+        app::AppBackend *app = m_context->appBackend();
+        const auto last = [app]() { return app->notices()->get(app->notices()->count() - 1); };
+        QVERIFY(m_context->settings().setValue(u"downloads/afterFinishing"_s, u"keep"_s));
+        int notices = app->notices()->count();
+        Q_EMIT m_context->player().bookFinished(BookId(m_bookId));
+        QCOMPARE(app->notices()->count(), notices);
+
+        m_context->settings().reset(u"downloads/afterFinishing"_s); // ask
+        notices = app->notices()->count();
+        Q_EMIT m_context->player().bookFinished(BookId(m_bookId));
+        QCOMPARE(app->notices()->count(), notices + 1);
+        QCOMPARE(last().value(u"actionLabel"_s).toString(), u"Remove it"_s);
+        QCOMPARE(m_context->downloadsBackend()->items()->count(), 1); // nothing removed yet
+        app->dismissNotice(last().value(u"noticeId"_s).toInt());
+        // "Remove the download" and the button both end in remove(), tested below.
     }
 
     void removingADownloadKeepsTheBookAndItsHistory()

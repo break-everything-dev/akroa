@@ -7,6 +7,7 @@
 #include <akroa/core/Progress.h>
 #include <akroa/core/Result.h>
 
+#include <QDateTime>
 #include <QObject>
 #include <QUrl>
 #include <QVariant>
@@ -187,6 +188,10 @@ private:
     void refreshSeries();
     void onBookFinished(BookId id);
     void startBook(BookId id);
+    void onPlayingChanged();
+    void startBedtimeTimer();
+    void announceChapter();
+    void afterFinishingDownload(BookId id);
 
     AppContext &m_context;
     playback::PlayerController &m_controller;
@@ -203,6 +208,9 @@ private:
     bool m_relistening = false;   ///< This load is a re-listen of a finished book.
     bool m_sleepTimerRan = false; ///< A sleep timer ran in this listening session (ADR-021).
     int m_autoplayedInARow = 0;
+    bool m_wasPlaying = false;
+    /// The listener cancelled the timer at bedtime: none starts by itself before this.
+    QDateTime m_bedtimeOffUntil;
 };
 
 } // namespace akroa::app

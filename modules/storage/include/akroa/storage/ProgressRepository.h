@@ -82,6 +82,11 @@ public:
     [[nodiscard]] Result<void> setAside(const QList<BookId> &bookIds, bool aside);
     [[nodiscard]] Result<bool> isSetAside(BookId bookId) const;
 
+    /// "Clear listening history": deletes this listener's progress, bookmarks
+    /// and events of every book, in one transaction. The books stay. Close the
+    /// book that is playing first, or its next save brings a position back.
+    [[nodiscard]] Result<void> clearAll();
+
 private:
     Database &m_database;
     ListenerId m_listenerId;

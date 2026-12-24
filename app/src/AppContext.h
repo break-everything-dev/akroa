@@ -161,6 +161,7 @@ private:
     Result<void> openDatabase();
     void createModules();
     void applyOfflineMode();
+    void applyExclusions();
     void createBackends();
     void wire();
     void applySettings(const QString &key);

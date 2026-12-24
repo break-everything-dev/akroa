@@ -161,20 +161,12 @@ private Q_SLOTS:
             QVERIFY(!engine.rootObjects().isEmpty());
             auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
             QVERIFY(window);
-            const QStringList routes = {u"home"_s,
-                                        u"library"_s,
-                                        u"book:%1"_s.arg(m_bookId),
-                                        u"player"_s,
-                                        u"sheet:chapters"_s,
-                                        u"sheet:sleep"_s,
-                                        u"sheet:speed"_s,
-                                        u"settings"_s,
-                                        u"settings:playback"_s,
-                                        u"discover"_s,
-                                        u"downloads"_s,
-                                        u"person"_s,
-                                        u"series"_s,
-                                        u"edit"_s};
+            const QStringList routes = {
+                u"home"_s,        u"library"_s,        u"book:%1"_s.arg(m_bookId),
+                u"player"_s,      u"sheet:chapters"_s, u"sheet:sleep"_s,
+                u"sheet:speed"_s, u"settings"_s,       u"settings:playback"_s,
+                u"discover"_s,    u"downloads"_s,      u"person"_s,
+                u"series"_s};
             for (const QSize size : {QSize(1440, 900), QSize(412, 915)}) {
                 window->resize(size);
                 for (const QString &route : routes) {

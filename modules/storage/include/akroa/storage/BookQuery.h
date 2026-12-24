@@ -39,6 +39,9 @@ struct LibraryQuery {
 
     LibrarySort sort = LibrarySort::Title;
     bool descending = false;
+    /// LibrarySort::Title only: "The Hobbit" under T, as written, instead of
+    /// under H.
+    bool titleAsWritten = false;
     int limit = -1; ///< -1: no limit.
     int offset = 0;
 };

@@ -50,14 +50,23 @@ struct WalkResult {
     QList<ArchiveItem> archives;
     QList<ScanFailure> failures;
     QList<QUrl> failedDirectories; ///< Unlistable: books below them are not missing.
+    /// Folders and archives left out by WalkOptions: nothing is known about
+    /// the books below them, so they are not missing either.
+    QList<QUrl> skipped;
+};
+
+/// What not to look at.
+struct WalkOptions {
+    QList<QUrl> excluded;      ///< Other library roots nested inside this one.
+    QStringList excludedNames; ///< LibraryConfig::excludedFolderNames.
+    bool openArchives = true;  ///< LibraryConfig::openArchives.
 };
 
 /// Lists @p rootUrl recursively through FileAccess (hidden files and
-/// BookGrouping::isIgnored paths skipped, directories in @p excluded — other
-/// library roots nested inside this one — not entered) and groups loose files
-/// into candidate books.
+/// BookGrouping::isIgnored paths skipped, everything @p options leaves out not
+/// entered) and groups loose files into candidate books.
 [[nodiscard]] WalkResult walkRoot(const FileAccess &files, const QUrl &rootUrl,
-                                  const QList<QUrl> &excluded, const std::atomic_bool &cancel);
+                                  const WalkOptions &options, const std::atomic_bool &cancel);
 
 /// Candidate books inside an opened archive.
 [[nodiscard]] QList<Candidate> archiveCandidates(const ArchiveItem &item,

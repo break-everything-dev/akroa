@@ -82,13 +82,16 @@ Result<SqlParts> buildParts(const LibraryQuery &query, ListenerId listener)
     return parts;
 }
 
-QString orderBy(LibrarySort sort, bool descending)
+QString orderBy(LibrarySort sort, bool descending, bool titleAsWritten)
 {
     static_assert(detail::toCode(ReadingStatus::Finished) == 2,
                   "the Progress ordering spells out the code of ReadingStatus::Finished");
     const QString direction = descending ? u" DESC"_s : QString();
     switch (sort) {
     case LibrarySort::Title:
+        // search_text begins with the folded title, articles included.
+        if (titleAsWritten)
+            return u"b.search_text%1, b.id%1"_s.arg(direction);
         return u"b.sort_key%1, b.id%1"_s.arg(direction);
     case LibrarySort::Author:
         return u"b.author_sort_key = '', b.author_sort_key%1, b.sort_key, b.id"_s.arg(direction);
@@ -126,9 +129,9 @@ Result<QList<LibraryEntry>> BookRepository::list(const LibraryQuery &query) cons
         return parts.error();
     const QString sql =
         u"SELECT b.id, %1, COALESCE(p.set_aside, 0), COALESCE(r.reachable, 1) FROM %2 WHERE %3 "
-        u"ORDER BY %4 LIMIT ? OFFSET ?"_s.arg(detail::progressColumns("p"_L1), parts.value().from,
-                                              parts.value().where,
-                                              orderBy(query.sort, query.descending));
+        u"ORDER BY %4 LIMIT ? OFFSET ?"_s.arg(
+            detail::progressColumns("p"_L1), parts.value().from, parts.value().where,
+            orderBy(query.sort, query.descending, query.titleAsWritten));
     QVariantList bindings = parts.value().bindings;
     bindings << query.limit << std::max(0, query.offset);
 

@@ -12,6 +12,7 @@ Sheet {
     title: qsTr("Sleep timer")
 
     Setting { id: usualMinutes; key: "sleep/defaultMinutes" }
+    Setting { id: restarts; key: "sleep/playButtonExtends" }
 
     readonly property bool running: Player.sleepMode !== SleepMode.Off
     readonly property bool hasChapters: Player.chapterCount > 1
@@ -46,7 +47,8 @@ Sheet {
         width: sheet.innerWidth
         text: Player.sleepMode === SleepMode.EndOfChapter
               ? qsTr("Pauses in about %1, when “%2” ends.").arg(Format.shortDuration(Player.sleepRemainingMs)).arg(Player.chapterTitle)
-              : qsTr("Playback fades out and pauses. Shake the phone or press play to keep listening.")
+              : (restarts.value === true ? qsTr("Playback fades out and pauses. Press play within two minutes to start the timer again.")
+                                          : qsTr("Playback fades out and pauses."))
         muted: true
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter

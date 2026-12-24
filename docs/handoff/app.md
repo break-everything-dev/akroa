@@ -67,7 +67,8 @@ fixture book is 9194 ms, so 9194 − 2298 = 6896. Reproduced exactly in
 finish needs ≥ 10 s heard after a jump, the guard could be limited to skips (product decision).
 
 ## Settings → config (only `src/ConfigMapping.cpp`)
-Playback, catalogue (budget, concurrency, offline mode, link consent), auto-download, series navigation.
+Playback, catalogue (budget, concurrency, offline mode, author links), auto-download, series navigation,
+what a scan leaves out, bedtime. A key in the schema that no code reads fails `tst_app_settings`.
 
 ## Debug command line (`akroa --help`)
 `--data-dir`, `--add-root`, `--scan`, `--load-book ID|first`, `--seek MS`, `--route R`, `--size WxH`,
@@ -77,7 +78,7 @@ Playback, catalogue (budget, concurrency, offline mode, link consent), auto-down
 - Unfinish after a re-listen across restarts returns to 0:00 (the old place is an in-session undo only);
   a stored position-before-finish would need a storage migration.
 - Facet `coverUrl` is empty; person biography/portrait are filled only when stored.
-- Series gaps carry sequence numbers only (no catalogue series data). Auto-download used bytes untracked.
+- Series gaps carry sequence numbers only (no catalogue series data).
 - Streaming not exercised against real servers. Android integration (SAF picker, suspend flush, insets,
   metering, media session): `docs/handoff/platform.md`.
 

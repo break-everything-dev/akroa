@@ -62,10 +62,10 @@ TestCase {
     ]
     readonly property var routes: [
         "home", "library", "book:7", "book:24", "book:17", "player", "sheet:speed", "sheet:sleep",
-        "sheet:chapters", "sheet:bookmarks", "settings", "settings:playback", "settings:sound",
+        "sheet:chapters", "sheet:bookmarks", "settings", "settings:playback", "settings:sleep",
         "settings:appearance", "discover", "downloads", "person", "person:104", "series", "series:1",
         "catalog:treasure-island", "catalog:pride-and-prejudice", "catalog:jane-eyre:download",
-        "catalog:war-and-peace-ru", "folders", "filters", "sheet:shortcuts", "edit"
+        "catalog:war-and-peace-ru", "folders", "filters", "sheet:shortcuts", "network"
     ]
     property var before: ({})
 

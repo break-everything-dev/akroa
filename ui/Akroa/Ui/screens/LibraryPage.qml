@@ -9,14 +9,16 @@ import Akroa.Ui
 // status filter. Scanning shows progress without blocking anything.
 FocusScope {
     id: page
+    objectName: "libraryPage"
 
     property int statusFilter: -1      // -1 all, ReadingStatus value, or -2 missing
     property int facetKind: -1
     property string facetValue: ""
     property int sourceFilter: -1
-    property bool includeMissing: true
+    readonly property bool missingByDefault: showMissing.value === true
+    property bool includeMissing: missingByDefault
     readonly property bool filtered: search.text !== "" || statusFilter !== -1 || facetKind >= 0 || sourceFilter !== -1 || !includeMissing
-    readonly property int extraFilters: (facetKind >= 0 ? 1 : 0) + (sourceFilter !== -1 ? 1 : 0) + (includeMissing ? 0 : 1)
+    readonly property int extraFilters: (facetKind >= 0 ? 1 : 0) + (sourceFilter !== -1 ? 1 : 0) + (includeMissing !== missingByDefault ? 1 : 0)
     readonly property var facetLabels: ({ [FacetKind.Authors]: qsTr("Author"), [FacetKind.Narrators]: qsTr("Read by"),
                                           [FacetKind.Series]: qsTr("Series"), [FacetKind.Genres]: qsTr("Genre"),
                                           [FacetKind.Languages]: qsTr("Language"), [FacetKind.Tags]: qsTr("Tag") })
@@ -24,7 +26,7 @@ FocusScope {
     function openFilters() {
         Router.openSheet("libraryFilters", {
             facetKind: page.facetKind, facetValue: page.facetValue, sourceFilter: page.sourceFilter,
-            includeMissing: page.includeMissing,
+            includeMissing: page.includeMissing, missingByDefault: page.missingByDefault,
             apply: function (changes) {
                 for (const key in changes)
                     page[key] = changes[key]
@@ -50,6 +52,7 @@ FocusScope {
     }
 
     Setting { id: viewSetting; key: "library/view" }
+    Setting { id: showMissing; key: "library/showMissing" }
     Setting { id: sortSetting; key: "library/sort" }
 
     BookListModel {

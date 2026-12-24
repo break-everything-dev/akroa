@@ -56,6 +56,8 @@ public:
     /// @p automatic download stays quiet when it cannot start.
     void download(const catalog::CatalogBook &book, bool allowMetered = false,
                   bool automatic = false);
+    /// The finished download @p book plays from; empty when it is not one.
+    [[nodiscard]] QString downloadOf(const Book &book) const;
     /// DownloadState (contract enum) and progress 0..1 of this book's download.
     [[nodiscard]] std::pair<int, double> stateFor(const QString &provider,
                                                   const QString &bookId) const;

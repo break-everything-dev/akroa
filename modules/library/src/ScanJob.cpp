@@ -240,10 +240,16 @@ void ScanJob::scanRoot(const LibraryRoot &root)
         if (other.id != root.id && isUnder(other.url, root.url) && !isUnder(root.url, other.url))
             nested.append(other.url);
     }
-    const WalkResult walk = walkRoot(m_files, root.url, nested, m_cancel);
+    WalkOptions options;
+    options.excluded = nested;
+    if (!root.managedDownloads) {
+        options.excludedNames = m_config.excludedFolderNames;
+        options.openArchives = m_config.openArchives;
+    }
+    const WalkResult walk = walkRoot(m_files, root.url, options, m_cancel);
     for (const ScanFailure &failure : walk.failures)
         addFailure(failure);
-    m_notMissingBelow.insert(root.id, walk.failedDirectories + nested);
+    m_notMissingBelow.insert(root.id, walk.failedDirectories + walk.skipped + nested);
     if (m_cancel.load())
         return;
 

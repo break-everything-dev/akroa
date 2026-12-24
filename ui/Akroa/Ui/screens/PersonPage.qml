@@ -19,6 +19,7 @@ FocusScope {
     property string askedFor: ""
     readonly property bool asked: askedFor !== "" && askedFor === displayName
 
+    Setting { id: showLinks; key: "privacy/showLinks" }
     PersonDetails {
         id: person
         personId: page.personId
@@ -100,7 +101,8 @@ FocusScope {
                     wrapMode: Text.Wrap
                 }
                 Flow {
-                    visible: person.links.count > 0
+                    objectName: "personLinks"
+                    visible: person.links.count > 0 && showLinks.value === true
                     Layout.fillWidth: true
                     Layout.leftMargin: Adaptive.pageMargin
                     Layout.rightMargin: Adaptive.pageMargin

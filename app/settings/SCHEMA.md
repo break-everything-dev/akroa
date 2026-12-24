@@ -56,7 +56,7 @@ categories with a few plain choices each; an experienced user can switch on
 | `bool` | — | bool | Switch |
 | `int`, `real` | `min`, `max`, `step`, `unit` | number | Stepper or slider |
 | `duration` | `min`, `max`, `step` (all in seconds) | int seconds | Duration picker |
-| `string` | `maxLength`, `placeholder` | string | Text field |
+| `string` | `maxLength`, `placeholder`, `pattern` (a regular expression the whole text must match) | string | Text field |
 | `choice` | `choices: [{ "value": …, "label": "…", "description"?: "…", "platforms"?: […] }]` (a choice with `platforms` is offered only there) | the chosen `value` | Radio list / dropdown |
 | `color` | — | `"#rrggbb"` | Colour swatches |
 | `action` | `action: "<id>"`, `buttonText`, optional `confirm` — no stored value | — | Button; the backend runs the named action via `Settings.runAction(id)` (e.g. `library.rescan`, `storage.clearCache`); asks first when `confirm` is set |
@@ -66,13 +66,19 @@ matches), `platforms`, `dependsOn`, `restartRequired`. On `action` only:
 `buttonText` (the button label) and `confirm` (question asked first).
 
 The backend (`app/src/SettingsStore.cpp`) refuses writes that do not match
-the type, `min`/`max`, `choices` or `maxLength`; a stored value that no
+the type, `min`/`max`, `choices`, `maxLength` or `pattern`; a stored value that no
 longer validates reads as the default; a value equal to the default is not
-stored. Implemented actions: `library.rescan`, `settings.resetAll`,
-`data.backup`; the others answer "not available yet".
+stored. Actions run in `app/backend/SettingsBackend.cpp`, except `ui.*`, which
+`SettingRow.qml` handles by opening a page or sheet.
 
 ## Rules
 
+* Only settings that do something are listed. An idea for a setting goes into
+  `docs/STATUS.md`, not here: `tst_app_settings` fails for a key that no code
+  reads and for an action that nothing runs.
+* A `bool`, `string` or `action`, and a `choice` whose options do not explain
+  themselves, has a `description` that says what changes. What it says has to
+  stay true when the behaviour changes.
 * Keys never change once shipped. To replace a setting, add a new key and
   migrate the old value in the backend.
 * Every setting has a default that is right for a new user; nobody should

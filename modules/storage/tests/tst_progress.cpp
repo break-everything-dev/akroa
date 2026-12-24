@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "TestSupport.h"
 
+#include <akroa/storage/BookRepository.h>
 #include <akroa/storage/BookmarkRepository.h>
 #include <akroa/storage/HistoryRepository.h>
 #include <akroa/storage/ProgressRepository.h>
@@ -368,6 +369,28 @@ private Q_SLOTS:
         QCOMPARE(repository.isSetAside(m_book).value(), true);
         VERIFY_OK(repository.setAside({m_book}, false));
         QCOMPARE(repository.isSetAside(m_book).value(), false);
+    }
+
+    void clearAllForgetsTheListeningAndKeepsTheBooks()
+    {
+        ProgressRepository repository(*m_database);
+        ProgressRepository other(*m_database, 2);
+        VERIFY_OK(repository.save(inProgressAt(m_book, 4'800'000)));
+        VERIFY_OK(other.save(inProgressAt(m_book, 2000)));
+        VERIFY_OK(repository.markFinished({m_book}, utc(2026, 1, 4, 8, 0)));
+        BookmarkRepository bookmarks(*m_database);
+        Bookmark mark;
+        mark.bookId = m_book;
+        mark.positionMs = 1000;
+        VERIFY_OK(bookmarks.add(mark));
+
+        VERIFY_OK(repository.clearAll());
+        QVERIFY(!repository.load(m_book).value().has_value());
+        QVERIFY(bookmarks.listForBook(m_book).value().isEmpty());
+        QVERIFY(HistoryRepository(*m_database).listForBook(m_book).value().isEmpty());
+        QVERIFY(repository.finishDates(m_book).value().isEmpty());
+        QVERIFY(BookRepository(*m_database).find(m_book));
+        QCOMPARE(loaded(other, m_book).positionMs, qint64(2000));
     }
 
     void listenersHaveSeparateProgress()

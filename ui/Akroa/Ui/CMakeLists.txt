@@ -67,7 +67,6 @@ qt_add_qml_module(akroa_ui
         screens/SettingsPage.qml
         screens/SettingsCategoryPage.qml
         screens/SettingRow.qml
-        screens/PlaceholderPage.qml
         screens/NetworkUsePage.qml
         screens/DiscoverPage.qml
         screens/CatalogBookPage.qml

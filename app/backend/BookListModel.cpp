@@ -4,6 +4,7 @@
 #include "AppContext.h"
 #include "Enums.h"
 #include "Logging.h"
+#include "SettingsStore.h"
 
 #include <akroa/storage/BookRepository.h>
 #include <akroa/storage/PersonRepository.h>
@@ -13,6 +14,8 @@
 namespace akroa::app {
 
 namespace {
+
+const QString IgnoreArticlesKey = QStringLiteral("library/ignoreArticles");
 
 storage::LibrarySort librarySort(int sort, bool hasSeries)
 {
@@ -45,8 +48,13 @@ BookListModel::BookListModel(QObject *parent)
         m_limit = PageSize;
         schedule();
     });
-    if (m_context)
+    if (m_context) {
         connect(m_context, &AppContext::libraryChanged, this, &BookListModel::schedule);
+        connect(&m_context->settings(), &SettingsStore::changed, this, [this](const QString &key) {
+            if (key == IgnoreArticlesKey)
+                schedule();
+        });
+    }
     schedule();
 }
 
@@ -76,6 +84,7 @@ void BookListModel::rebuildNow()
     query.tag = TagId(m_tagId);
     query.sort = librarySort(m_sort, m_seriesId > 0);
     query.descending = m_descending;
+    query.titleAsWritten = !m_context->settings().value(IgnoreArticlesKey).toBool();
     query.limit = m_limit;
     if (m_sourceFilter == 1)
         query.libraryRoot = m_context->downloadsRoot();

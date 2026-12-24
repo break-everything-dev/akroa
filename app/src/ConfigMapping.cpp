@@ -111,6 +111,33 @@ recommend::SeriesNavigatorConfig seriesNavigatorConfigFrom(const SettingsStore &
     return c;
 }
 
+QStringList excludedFolderNames(const SettingsStore &s)
+{
+    QStringList names;
+    for (const QString &name :
+         s.value(u"library/excludedPatterns"_s).toString().split(u',', Qt::SkipEmptyParts)) {
+        if (!name.trimmed().isEmpty())
+            names.append(name.trimmed());
+    }
+    return names;
+}
+
+bool affectsScanning(const QString &key)
+{
+    return key == "library/excludedPatterns"_L1 || key == "library/lookInsideArchives"_L1;
+}
+
+bool isBedtime(const SettingsStore &s, const QTime &now)
+{
+    if (!s.value(u"sleep/bedtimeAuto"_s).toBool())
+        return false;
+    const QTime from = QTime::fromString(s.value(u"sleep/bedtimeStart"_s).toString(), u"H:mm"_s);
+    const QTime to = QTime::fromString(s.value(u"sleep/bedtimeEnd"_s).toString(), u"H:mm"_s);
+    if (from <= to)
+        return now >= from && now < to;
+    return now >= from || now < to; // across midnight
+}
+
 bool affectsCatalog(const QString &key)
 {
     return key.startsWith("downloads/"_L1) || key.startsWith("privacy/"_L1);

@@ -9,7 +9,6 @@ QtObject {
     signal bookRequested(int bookId)
     signal personRequested(int personId, string name)
     signal seriesRequested(int seriesId, string name)
-    signal editRequested(int bookId)
     signal catalogBookRequested(string providerId, string bookKey)
     signal playerRequested(bool open)
     signal sheetRequested(string name, var properties)
@@ -27,7 +26,6 @@ QtObject {
     function openBook(bookId: int) { bookRequested(bookId) }
     function openPerson(personId: int, name: string) { personRequested(personId, name) }
     function openSeries(seriesId: int, name: string) { seriesRequested(seriesId, name) }
-    function openEditDetails(bookId: int) { editRequested(bookId) }
     function openCatalogBook(providerId: string, bookKey: string) { catalogBookRequested(providerId, bookKey) }
     function openPlayer() { playerRequested(true) }
     function closePlayer() { playerRequested(false) }

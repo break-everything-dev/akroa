@@ -7,6 +7,7 @@
 #include <QMetaType>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 namespace akroa::app {
 
@@ -45,6 +46,10 @@ public:
     /// Asks the running scan to stop soon; finished() still follows.
     virtual void cancel() = 0;
     [[nodiscard]] virtual bool isRunning() const = 0;
+    /// What the listener does not want read, from the next scan on.
+    /// @p skipFolders are folder names (`*` allowed); without @p openArchives
+    /// new archives are passed over. Known books stay either way.
+    virtual void setExclusions(const QStringList &skipFolders, bool openArchives) = 0;
 
 Q_SIGNALS:
     void started();

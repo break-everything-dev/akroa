@@ -15,6 +15,7 @@ Sheet {
     property string facetValue: ""
     property int sourceFilter: -1
     property bool includeMissing: true
+    property bool missingByDefault: true
     property var apply: null
     property int browsing: -1          // the FacetKind being picked, or -1
 
@@ -33,7 +34,7 @@ Sheet {
         if (apply)
             apply(changes)
     }
-    readonly property bool anyFilter: facetKind >= 0 || sourceFilter !== -1 || !includeMissing
+    readonly property bool anyFilter: facetKind >= 0 || sourceFilter !== -1 || includeMissing !== missingByDefault
 
     title: browsing >= 0 ? kindInfo(browsing).label : qsTr("Filter books")
     preferredHeight: browsing >= 0 && parent ? parent.height * 0.8 : -1
@@ -102,7 +103,7 @@ Sheet {
         iconName: "undo"
         text: qsTr("Clear filters")
         onClicked: {
-            sheet.commit({ facetKind: -1, facetValue: "", sourceFilter: -1, includeMissing: true })
+            sheet.commit({ facetKind: -1, facetValue: "", sourceFilter: -1, includeMissing: sheet.missingByDefault })
             sheet.close()
         }
     }

@@ -186,7 +186,7 @@ FocusScope {
                                         text: qsTr("Remove %1").arg(root.displayName)
                                         onClicked: Router.openSheet("confirm", {
                                             title: qsTr("Stop using “%1”?").arg(root.displayName),
-                                            message: qsTr("Akroa stops looking in this folder and its books leave your library. Your files are not touched, and the listening history is kept in case you add the folder again."),
+                                            message: qsTr("Akroa stops looking for new books in this folder. The books it found there stay in your library, with your place in each, until you remove them. Your files are not touched."),
                                             confirmText: qsTr("Remove folder"),
                                             danger: true,
                                             action: function () { Library.removeRoot(root.rootId) }

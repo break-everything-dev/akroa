@@ -38,6 +38,7 @@ public:
     void start(const QList<LibraryRootId> &roots = {}, bool force = false) override;
     void cancel() override;
     [[nodiscard]] bool isRunning() const override;
+    void setExclusions(const QStringList &skipFolders, bool openArchives) override;
 
 private:
     std::unique_ptr<library::LibraryScanner> m_scanner;

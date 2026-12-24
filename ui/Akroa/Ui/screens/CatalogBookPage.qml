@@ -29,6 +29,7 @@ FocusScope {
         bookKey: page.bookKey
     }
     Setting { id: wifiOnly; key: "downloads/wifiOnly" }
+    Setting { id: showLinks; key: "privacy/showLinks" }
 
     function sizeText(bytes) {
         if (bytes < 0)
@@ -305,7 +306,7 @@ FocusScope {
 
                     // Links: the book's encyclopaedia page and its text.
                     ColumnLayout {
-                        visible: book.links.count > 0
+                        visible: book.links.count > 0 && showLinks.value === true
                         Layout.fillWidth: true
                         spacing: Theme.spaceXs
                         SectionHeader {

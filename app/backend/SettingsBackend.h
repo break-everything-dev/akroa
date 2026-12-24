@@ -47,6 +47,7 @@ Q_SIGNALS:
     void changed(const QString &key, const QVariant &value);
 
 private:
+    void clearHistory();
     void backUp();
 
     AppContext &m_context;

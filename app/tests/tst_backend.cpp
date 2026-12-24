@@ -11,6 +11,7 @@
 #include "LibraryBackend.h"
 #include "LibraryScanner.h"
 #include "PlayerBackend.h"
+#include "SettingsBackend.h"
 #include "SettingsStore.h"
 
 #include <akroa/playback/PlayerController.h>
@@ -350,6 +351,100 @@ private Q_SLOTS:
                  QDir::cleanPath(media()));
     }
 
+    void theTimerStartsByItselfAtBedtime()
+    {
+        app::PlayerBackend *player = m_context->playerBackend();
+        app::SettingsStore &settings = m_context->settings();
+        const QTime now = QTime::currentTime();
+        QVERIFY(
+            settings.setValue(u"sleep/bedtimeStart"_s, now.addSecs(-3600).toString(u"HH:mm"_s)));
+        QVERIFY(settings.setValue(u"sleep/bedtimeEnd"_s, now.addSecs(3600).toString(u"HH:mm"_s)));
+        QVERIFY(player->loadBook(BookId(m_timeMachineId)));
+        player->play();
+        QTest::qWait(50);
+        QCOMPARE(player->sleepMode(), int(playback::SleepMode::Off)); // switched off
+        player->pause();
+
+        QVERIFY(settings.setValue(u"sleep/bedtimeAuto"_s, true));
+        player->play();
+        QTRY_COMPARE(player->sleepMode(), int(playback::SleepMode::Duration));
+
+        // Cancelled once, it stays off for the night.
+        player->cancelSleepTimer();
+        player->pause();
+        player->play();
+        QTest::qWait(50);
+        QCOMPARE(player->sleepMode(), int(playback::SleepMode::Off));
+        player->unloadBook();
+        for (const QString &key :
+             {u"sleep/bedtimeAuto"_s, u"sleep/bedtimeStart"_s, u"sleep/bedtimeEnd"_s})
+            settings.reset(key);
+    }
+
+    void chaptersAreAnnouncedOnRequest()
+    {
+        app::PlayerBackend *player = m_context->playerBackend();
+        QSignalSpy announced(m_context->appBackend(), &app::AppBackend::announced);
+        QVERIFY(player->loadBook(BookId(m_prideId)));
+        player->play();
+        player->goToChapter(1);
+        QCOMPARE(announced.count(), 0);
+        if (!m_context->settings().contains(u"accessibility/announceChapters"_s)) {
+            QVERIFY(!app::AppBackend::canAnnounce());
+            player->unloadBook();
+            QSKIP("This Qt cannot make a screen reader speak; the setting is not offered.");
+        }
+        QVERIFY(m_context->settings().setValue(u"accessibility/announceChapters"_s, true));
+        player->goToChapter(0);
+        QCOMPARE(announced.count(), 1);
+        QCOMPARE(announced.first().first().toString(), player->property("chapterTitle").toString());
+        m_context->settings().reset(u"accessibility/announceChapters"_s);
+        player->unloadBook();
+    }
+
+    void sortingFollowsTheArticleSetting()
+    {
+        app::BookListModel books;
+        books.setProperty("sort", int(app::qmlenums::BookSort::Title));
+        books.setProperty("descending", false);
+        books.rebuildNow();
+        QCOMPARE(books.get(books.count() - 1).value(u"title"_s).toString(), u"The Time Machine"_s);
+        m_context->libraryBackend()->updateBook(m_prideId, {{u"title"_s, u"Summer"_s}});
+        books.rebuildNow();
+        const auto last = [&books]() {
+            return books.get(books.count() - 1).value(u"title"_s).toString();
+        };
+        QCOMPARE(last(), u"The Time Machine"_s); // Time after Summer
+        m_context->libraryBackend()->updateBook(m_prideId, {{u"title"_s, u"Tide"_s}});
+        books.rebuildNow();
+        QCOMPARE(last(), u"The Time Machine"_s); // Time after Tide
+        QVERIFY(m_context->settings().setValue(u"library/ignoreArticles"_s, false));
+        QTRY_COMPARE(last(), u"Tide"_s); // The before Tide
+        m_context->settings().reset(u"library/ignoreArticles"_s);
+        QTRY_COMPARE(last(), u"The Time Machine"_s);
+        m_context->libraryBackend()->updateBook(m_prideId,
+                                                {{u"title"_s, u"Pride and Prejudice"_s}});
+    }
+
+    void leftOutFoldersShowUpWhenTheyAreAllowedAgain()
+    {
+        QVERIFY(copyTree(Fixtures + u"/single"_s, media(u"Podcasts"_s)));
+        QSignalSpy finished(&m_context->scanner(), &app::LibraryScanner::finished);
+        const int before = m_context->books().count({}).value();
+        QVERIFY(m_context->settings().setValue(u"library/excludedPatterns"_s, u"podcasts"_s));
+        QVERIFY(finished.wait(ScanTimeoutMs)); // the change itself starts a scan
+        QCOMPARE(m_context->books().count({}).value(), before);
+        QVERIFY(m_context->settings().setValue(u"library/excludedPatterns"_s, QString()));
+        QVERIFY(finished.wait(ScanTimeoutMs));
+        const int after = m_context->books().count({}).value();
+        QVERIFY(after > before);
+        QVERIFY(QDir(media(u"Podcasts"_s)).removeRecursively());
+        scan();
+        for (const Book &b : m_context->books().listMissing().valueOr({}))
+            QVERIFY(m_context->books().removeWithHistory(b.id));
+        QCOMPARE(m_context->books().count({}).value(), before);
+    }
+
     void missingBooksKeepTheirHistoryAndComeBack()
     {
         Bookmark mark;
@@ -442,6 +537,33 @@ private Q_SLOTS:
         QVERIFY(player->errorCanSkip());
         player->skipFailedTrack();
         QTRY_COMPARE(m_context->player().trackIndex(), 2);
+    }
+
+    void clearingTheHistoryForgetsEverythingButTheBooks()
+    {
+        const int books = m_context->books().count({}).value();
+        QVERIFY(books > 0);
+        m_context->libraryBackend()->markFinished(m_timeMachineId);
+        QVERIFY(m_context->playerBackend()->loadBook(BookId(m_timeMachineId)));
+        m_context->playerBackend()->addBookmark(u"here"_s);
+        QVERIFY(storedProgress(m_timeMachineId));
+
+        m_context->settingsBackend()->runAction(u"privacy.clearHistory"_s);
+        QVERIFY(!m_context->playerBackend()->hasBook());
+        const auto entries = m_context->books().list({}).valueOr({});
+        for (const storage::LibraryEntry &e : entries) {
+            QVERIFY(!e.progress);
+            QVERIFY(m_context->bookmarks().listForBook(e.book.id).value().isEmpty());
+        }
+        QCOMPARE(m_context->books().count({}).value(), books);
+        const auto *notices = m_context->appBackend()->notices();
+        QCOMPARE(notices->get(notices->count() - 1).value(u"kind"_s).toInt(),
+                 int(app::qmlenums::NoticeKind::Success));
+        // Nothing comes back with a restart.
+        m_context.reset();
+        openContext();
+        QVERIFY(!m_context->playerBackend()->hasBook());
+        QVERIFY(!storedProgress(m_timeMachineId));
     }
 };
 

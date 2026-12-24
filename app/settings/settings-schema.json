@@ -48,7 +48,7 @@
               "title": "Replay a little when resuming", "description": "Helps you find the thread again after a pause.", "advanced": false, "keywords": ["rewind", "auto-rewind", "recap"] },
             { "key": "playback/fixedRewindSeconds", "type": "int", "default": 10, "min": 0, "max": 60, "step": 5, "unit": "s",
               "title": "Amount to replay", "advanced": true, "dependsOn": { "key": "playback/autoRewind", "equals": "fixed" } },
-            { "key": "playback/rewindAfterInterruptionSeconds", "type": "int", "default": 3, "min": 0, "max": 15, "step": 1, "unit": "s",
+            { "key": "playback/rewindAfterInterruptionSeconds", "type": "int", "platforms": ["android"], "default": 3, "min": 0, "max": 15, "step": 1, "unit": "s",
               "title": "Replay after an interruption", "description": "After a call or a navigation prompt.", "advanced": true }
           ]
         },
@@ -56,12 +56,6 @@
           "id": "finishing",
           "title": "Finishing a book",
           "settings": [
-            { "key": "playback/atBookEnd", "type": "choice", "default": "offerNext",
-              "choices": [
-                { "value": "offerNext", "label": "Stop and offer the next book in the series" },
-                { "value": "stop", "label": "Just stop" }
-              ],
-              "title": "At the end of a book", "advanced": false },
             { "key": "playback/finishedThresholdSeconds", "type": "duration", "default": 60, "min": 0, "max": 600, "step": 15,
               "title": "Count as finished within", "description": "Stopping this close to the end marks the book finished, so end credits don’t keep it open.", "advanced": true }
           ]
@@ -80,32 +74,6 @@
               "title": "Time left reflects speed", "description": "At 2×, two hours of book show as one hour left.", "advanced": true }
           ]
         }
-      ],
-      "children": [
-        {
-          "id": "sound",
-          "title": "Sound",
-          "summary": "Volume boost, levelling and mono",
-          "icon": "volume",
-          "groups": [
-            {
-              "id": "sound",
-              "title": "Sound",
-              "settings": [
-                { "key": "playback/volumeBoost", "type": "bool", "default": false,
-                  "title": "Volume boost", "description": "Makes quiet recordings louder without distortion.", "advanced": false },
-                { "key": "playback/levelLoudness", "type": "bool", "default": false,
-                  "title": "Even out loudness between chapters", "description": "Useful for recordings with several readers.", "advanced": false },
-                { "key": "playback/mono", "type": "bool", "default": false,
-                  "title": "Mono", "description": "Plays both channels in each ear, for listening with one earbud.", "advanced": false },
-                { "key": "playback/balance", "type": "real", "default": 0, "min": -1, "max": 1, "step": 0.1,
-                  "title": "Balance", "description": "Negative values favour the left ear.", "advanced": true },
-                { "key": "playback/skipSilence", "type": "bool", "default": false,
-                  "title": "Skip silence", "description": "Shortens pauses; this changes the reader’s pacing.", "advanced": true }
-              ]
-            }
-          ]
-        }
       ]
     },
     {
@@ -122,8 +90,6 @@
               "title": "Usual duration", "description": "Offered first. Updated each time you start a timer.", "advanced": false },
             { "key": "sleep/fadeSeconds", "type": "int", "default": 30, "min": 0, "max": 60, "step": 5, "unit": "s",
               "title": "Fade out over", "description": "A gentle stop, and a cue to extend if you are still awake.", "advanced": false },
-            { "key": "sleep/shakeToExtend", "type": "bool", "default": true, "platforms": ["android"],
-              "title": "Shake to extend", "description": "Works while the timer runs and for two minutes after it ends.", "advanced": false },
             { "key": "sleep/playButtonExtends", "type": "bool", "default": true,
               "title": "Play button restarts the timer", "description": "For two minutes after the timer ends, play starts it again.", "advanced": true }
           ]
@@ -133,15 +99,15 @@
           "title": "Bedtime",
           "settings": [
             { "key": "sleep/bedtimeAuto", "type": "bool", "default": false,
-              "title": "Start the timer automatically at night", "description": "Only when you start playing between the times below.", "advanced": false },
-            { "key": "sleep/bedtimeStart", "type": "string", "default": "22:00", "maxLength": 5, "placeholder": "22:00",
-              "title": "Night starts at", "advanced": false, "dependsOn": { "key": "sleep/bedtimeAuto", "equals": true } },
-            { "key": "sleep/bedtimeEnd", "type": "string", "default": "06:00", "maxLength": 5, "placeholder": "06:00",
-              "title": "Night ends at", "advanced": false, "dependsOn": { "key": "sleep/bedtimeAuto", "equals": true } },
+              "title": "Start the timer automatically at night", "description": "Sets the usual duration when you press play between the times below. Cancel it once and it stays off for that night.", "advanced": false },
+            { "key": "sleep/bedtimeStart", "type": "string", "default": "22:00", "maxLength": 5, "placeholder": "22:00", "pattern": "([01]?[0-9]|2[0-3]):[0-5][0-9]",
+              "title": "Night starts at", "description": "On the 24-hour clock, such as 22:30.", "advanced": false, "dependsOn": { "key": "sleep/bedtimeAuto", "equals": true } },
+            { "key": "sleep/bedtimeEnd", "type": "string", "default": "06:00", "maxLength": 5, "placeholder": "06:00", "pattern": "([01]?[0-9]|2[0-3]):[0-5][0-9]",
+              "title": "Night ends at", "description": "On the 24-hour clock, such as 06:00.", "advanced": false, "dependsOn": { "key": "sleep/bedtimeAuto", "equals": true } },
             { "key": "sleep/offerSleepMarks", "type": "bool", "default": true,
               "title": "Offer “where you were when you set the timer”", "description": "Helps you find your place the next day.", "advanced": true },
             { "key": "sleep/dimPlayer", "type": "bool", "default": true,
-              "title": "Dim the player while a timer runs", "advanced": true }
+              "title": "Dim the player while a timer runs", "description": "After 15 seconds without a touch the player darkens. Touch it to wake it.", "advanced": true }
           ]
         }
       ]
@@ -159,21 +125,19 @@
             { "key": "library/folders", "type": "action", "action": "ui.libraryFolders", "buttonText": "Manage",
               "title": "Library folders", "description": "The folders Akroa looks in. Your files are only read, never changed.", "advanced": false },
             { "key": "library/rescan", "type": "action", "action": "library.rescan", "buttonText": "Rescan",
-              "title": "Look for new and moved books now", "advanced": true },
+              "title": "Look for new and moved books now", "description": "Goes through every library folder once.", "advanced": true },
             { "key": "library/rescanOnLaunch", "type": "bool", "default": true,
-              "title": "Look for changes when Akroa starts", "advanced": true },
+              "title": "Look for changes when Akroa starts", "description": "When off, new books appear after you press Rescan.", "advanced": true },
             { "key": "library/excludedPatterns", "type": "string", "default": "", "maxLength": 400, "placeholder": "Music, Podcasts",
-              "title": "Skip folders named", "description": "Separate names with commas.", "advanced": true }
+              "title": "Skip folders named", "description": "Separate names with commas; * stands for anything. Books already in your library stay.", "advanced": true }
           ]
         },
         {
           "id": "books",
           "title": "Recognising books",
           "settings": [
-            { "key": "library/mergeDiscFolders", "type": "bool", "default": true,
-              "title": "Treat CD1, CD2 … folders as one book", "advanced": true },
             { "key": "library/lookInsideArchives", "type": "bool", "default": true,
-              "title": "Play books inside ZIP, RAR and 7z archives", "description": "Archives are read in place and never unpacked.", "advanced": true }
+              "title": "Find books inside ZIP, RAR and 7z archives", "description": "Archives are read in place and never unpacked. When off, new archives are passed over; books already in your library and your downloads keep playing.", "advanced": true }
           ]
         },
         {
@@ -192,7 +156,7 @@
               ],
               "title": "Sort by", "advanced": false },
             { "key": "library/ignoreArticles", "type": "bool", "default": true,
-              "title": "Ignore “The” and “A” when sorting titles", "advanced": true }
+              "title": "Ignore “The” and “A” when sorting titles", "description": "“The Hobbit” is listed under H instead of T.", "advanced": true }
           ]
         },
         {
@@ -200,7 +164,7 @@
           "title": "Missing books",
           "settings": [
             { "key": "library/showMissing", "type": "bool", "default": true,
-              "title": "Show books whose files are missing", "description": "Their listening history stays until you delete it.", "advanced": true }
+              "title": "Show books whose files are missing", "description": "When off, they are left out of the library list. Their listening history stays either way, until you delete it.", "advanced": true }
           ]
         }
       ]
@@ -215,12 +179,10 @@
           "id": "network",
           "title": "Network",
           "settings": [
-            { "key": "downloads/wifiOnly", "type": "bool", "default": true,
-              "title": "Download on Wi-Fi only", "description": "Never uses mobile data without asking.", "advanced": false, "keywords": ["mobile data", "metered"] },
-            { "key": "downloads/playWhileDownloading", "type": "bool", "default": true,
-              "title": "Play while downloading", "advanced": true },
+            { "key": "downloads/wifiOnly", "type": "bool", "default": true, "platforms": ["android"],
+              "title": "Download on Wi-Fi only", "description": "Downloads wait while you are on mobile data, unless you choose “Use mobile data now”. Streaming is not affected.", "advanced": false, "keywords": ["mobile data", "metered"] },
             { "key": "downloads/simultaneous", "type": "int", "default": 2, "min": 1, "max": 5, "step": 1,
-              "title": "Downloads at the same time", "advanced": true }
+              "title": "Downloads at the same time", "description": "Others wait their turn.", "advanced": true }
           ]
         },
         {
@@ -228,10 +190,10 @@
           "title": "Storage",
           "settings": [
             { "key": "downloads/storageBudgetGb", "type": "int", "default": 5, "min": 1, "max": 500, "step": 1, "unit": "GB",
-              "title": "Space for downloads", "description": "Automatic downloads stop at this limit.", "advanced": false },
+              "title": "Space for downloads", "description": "For all downloads together, also the ones you start yourself. A book that does not fit is not downloaded.", "advanced": false },
             { "key": "downloads/afterFinishing", "type": "choice", "default": "ask",
               "choices": [ { "value": "ask", "label": "Ask me" }, { "value": "keep", "label": "Keep it" }, { "value": "remove", "label": "Remove the download" } ],
-              "title": "After finishing a downloaded book", "advanced": false }
+              "title": "After finishing a downloaded book", "description": "Only for books Akroa downloaded, never for your own files. Your history is kept.", "advanced": false }
           ]
         },
         {
@@ -262,7 +224,7 @@
           "title": "Series",
           "settings": [
             { "key": "series/offerNext", "type": "bool", "default": true,
-              "title": "Offer the next book in the series", "advanced": false },
+              "title": "Offer the next book in the series", "description": "At the end of a book, shows which book comes next with a Play button. When off, Akroa just stops.", "advanced": false },
             { "key": "series/autoplayNext", "type": "bool", "default": false,
               "title": "Play the next book automatically", "description": "Never while a sleep timer is running.", "advanced": false,
               "dependsOn": { "key": "series/offerNext", "equals": true } },
@@ -352,10 +314,10 @@
           "title": "Seeing and touching",
           "settings": [
             { "key": "accessibility/largerPlayerControls", "type": "bool", "default": false,
-              "title": "Larger player controls", "advanced": false },
+              "title": "Larger player controls", "description": "Makes the play, skip and chapter buttons bigger.", "advanced": false },
             { "key": "accessibility/reduceMotion", "type": "choice", "default": "system",
               "choices": [ { "value": "system", "label": "Match the device" }, { "value": "on", "label": "Always reduce motion" }, { "value": "off", "label": "Never reduce motion" } ],
-              "title": "Reduce motion", "advanced": false, "keywords": ["animation"] }
+              "title": "Reduce motion", "description": "Replaces sliding and fading with plain changes.", "advanced": false, "keywords": ["animation"] }
           ]
         },
         {
@@ -363,9 +325,9 @@
           "title": "Screen readers",
           "settings": [
             { "key": "accessibility/announceChapters", "type": "bool", "default": false,
-              "title": "Announce chapter changes", "description": "Off by default because speech talks over the book.", "advanced": true },
+              "title": "Announce chapter changes", "description": "The screen reader says the title of each new chapter. Off by default because speech talks over the book.", "advanced": true },
             { "key": "accessibility/keepUndoUntilDismissed", "type": "bool", "default": false,
-              "title": "Keep “go back” offers until dismissed", "advanced": true }
+              "title": "Keep “go back” offers until dismissed", "description": "After a jump, a message offers to take you back to where you were. Normally it goes away by itself after a while.", "advanced": true }
           ]
         }
       ]
@@ -380,9 +342,9 @@
           "id": "headset",
           "title": "Headset and car buttons",
           "settings": [
-            { "key": "controls/nextPrevious", "type": "choice", "default": "skip",
+            { "key": "controls/nextPrevious", "type": "choice", "platforms": ["android"], "default": "skip",
               "choices": [ { "value": "skip", "label": "Skip forward and back" }, { "value": "chapter", "label": "Next and previous chapter" } ],
-              "title": "Next and previous buttons", "advanced": false }
+              "title": "Next and previous buttons", "description": "What the track buttons of a headset, a car or the notification do.", "advanced": false }
           ]
         },
         {
@@ -391,18 +353,15 @@
           "settings": [
             { "key": "controls/onNavigationPrompt", "type": "choice", "default": "pause",
               "choices": [ { "value": "pause", "label": "Pause and replay a moment" }, { "value": "duck", "label": "Lower the volume" } ],
-              "title": "During navigation prompts", "advanced": false, "platforms": ["android"] },
+              "title": "During navigation prompts", "description": "When another app speaks for a moment.", "advanced": false, "platforms": ["android"] },
             { "key": "controls/resumeAfterCalls", "type": "bool", "default": true, "platforms": ["android"],
-              "title": "Resume after calls", "advanced": false }
+              "title": "Resume after calls", "description": "Only if a book was playing when the call came in.", "advanced": false }
           ]
         },
         {
           "id": "window",
           "title": "Window",
           "settings": [
-            { "key": "controls/closeWhilePlaying", "type": "choice", "default": "ask", "platforms": ["linux", "windows"],
-              "choices": [ { "value": "ask", "label": "Ask me" }, { "value": "background", "label": "Keep playing in the background" }, { "value": "quit", "label": "Stop and quit" } ],
-              "title": "Closing the window while playing", "advanced": false },
             { "key": "controls/shortcuts", "type": "action", "action": "ui.shortcuts", "buttonText": "Show", "platforms": ["linux", "windows"],
               "title": "Keyboard shortcuts", "advanced": false }
           ]
@@ -412,7 +371,7 @@
           "title": "Touch gestures",
           "settings": [
             { "key": "controls/gestures", "type": "bool", "default": false,
-              "title": "Swipe or double-tap the cover to skip", "description": "Off by default because it is easy to do by accident.", "advanced": true }
+              "title": "Swipe or double-tap the cover to skip", "description": "Swipe left or double-tap the right half to go forward, the other way to go back. Off by default because it is easy to do by accident.", "advanced": true }
           ]
         }
       ]
@@ -434,7 +393,7 @@
             { "key": "privacy/authorLinks", "type": "bool", "default": false,
               "title": "Find author links on Wikidata", "description": "When you open a LibriVox book or one of its authors, Akroa sends the author’s LibriVox number to wikidata.org and shows the links it gets back, such as Wikipedia.", "advanced": false, "keywords": ["wikipedia", "lookup", "online"] },
             { "key": "privacy/showLinks", "type": "bool", "default": true,
-              "title": "Show author and book links", "advanced": true }
+              "title": "Show author and book links", "description": "Buttons on author and book pages that open websites, such as Wikipedia, in your browser. Nothing is sent until you press one.", "advanced": true }
           ]
         },
         {
@@ -442,8 +401,8 @@
           "title": "History",
           "settings": [
             { "key": "privacy/clearHistory", "type": "action", "action": "privacy.clearHistory", "buttonText": "Clear…",
-              "confirm": "Clear every position, finished date and bookmark? Your audiobook files are not touched.",
-              "title": "Clear listening history", "advanced": true }
+              "confirm": "Clear every position, finished date and bookmark? This cannot be undone. Your books stay in the library, your audiobook files are not touched, and backups you made keep their copy.",
+              "title": "Clear listening history", "description": "Forgets what you listened to, how far, and your bookmarks.", "advanced": true }
           ]
         }
       ]
@@ -459,25 +418,16 @@
           "title": "Backup",
           "settings": [
             { "key": "data/backupNow", "type": "action", "action": "data.backup", "buttonText": "Back up",
-              "title": "Back up now", "description": "Saves positions, bookmarks, history and settings to a file you choose.", "advanced": false },
-            { "key": "data/restore", "type": "action", "action": "data.restore", "buttonText": "Restore…",
-              "confirm": "Replace your current listening history and settings with the backup?",
-              "title": "Restore a backup", "advanced": false },
-            { "key": "data/scheduledBackup", "type": "bool", "default": false,
-              "title": "Back up every week", "advanced": false }
+              "title": "Back up now", "description": "Saves positions, bookmarks and history to a file in Akroa’s data folder.", "advanced": false }
           ]
         },
         {
           "id": "storage",
           "title": "Storage",
           "settings": [
-            { "key": "data/clearCache", "type": "action", "action": "data.clearCache", "buttonText": "Clear",
-              "title": "Clear temporary files", "description": "Removes cover thumbnails and temporary files. Listening data is kept.", "advanced": false },
             { "key": "data/resetSettings", "type": "action", "action": "settings.resetAll", "buttonText": "Reset…",
               "confirm": "Reset every setting to its default? Your library and listening history are kept.",
-              "title": "Reset all settings", "advanced": true },
-            { "key": "data/exportLog", "type": "action", "action": "data.exportLog", "buttonText": "Export",
-              "title": "Export a diagnostic log", "description": "Contains no file names or personal details.", "advanced": true }
+              "title": "Reset all settings", "description": "Your library, history and downloads stay.", "advanced": true }
           ]
         }
       ]
@@ -493,9 +443,7 @@
           "title": "Akroa",
           "settings": [
             { "key": "about/shortcuts", "type": "action", "action": "ui.shortcuts", "buttonText": "Show",
-              "title": "Keyboard shortcuts", "advanced": false },
-            { "key": "about/licences", "type": "action", "action": "ui.licences", "buttonText": "Show",
-              "title": "Licences", "description": "Akroa is free software under the MIT licence.", "advanced": false }
+              "title": "Keyboard shortcuts", "advanced": false }
           ]
         }
       ]

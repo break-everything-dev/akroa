@@ -5,6 +5,7 @@
 #include "Logging.h"
 #include "SettingsStore.h"
 
+#include <QAccessible>
 #include <QDesktopServices>
 #include <QEvent>
 #include <QFileInfo>
@@ -216,6 +217,24 @@ int AppBackend::post(qmlenums::NoticeKind::Value kind, const QString &text,
     if (action)
         m_actions.insert(id, std::move(action));
     return id;
+}
+
+bool AppBackend::canAnnounce()
+{
+    return QT_VERSION >= QT_VERSION_CHECK(6, 8, 0);
+}
+
+void AppBackend::announce(const QString &text)
+{
+    if (text.isEmpty())
+        return;
+    Q_EMIT announced(text);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    if (QWindow *window = QGuiApplication::focusWindow()) {
+        QAccessibleAnnouncementEvent event(window, text);
+        QAccessible::updateAccessibility(&event);
+    }
+#endif
 }
 
 void AppBackend::openExternal(const QVariant &link)

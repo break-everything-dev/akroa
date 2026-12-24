@@ -91,6 +91,11 @@ public:
     int post(qmlenums::NoticeKind::Value kind, const QString &text, const QString &actionLabel = {},
              std::function<void()> action = {});
 
+    /// Has the screen reader say @p text (Qt >= 6.8; nothing before).
+    void announce(const QString &text);
+    /// Whether announce() can reach a screen reader with this Qt.
+    [[nodiscard]] static bool canAnnounce();
+
     Q_INVOKABLE void openExternal(const QVariant &link);
     Q_INVOKABLE void pickFolder(const QString &purpose);
     Q_INVOKABLE void pickImage();
@@ -104,6 +109,7 @@ public:
 
 Q_SIGNALS:
     void firstRunChanged();
+    void announced(const QString &text);
     void systemChanged();
     void insetsChanged();
     void windowStateChanged();

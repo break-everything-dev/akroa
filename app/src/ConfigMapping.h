@@ -7,6 +7,8 @@
 #include <akroa/recommend/SeriesNavigator.h>
 
 #include <QString>
+#include <QStringList>
+#include <QTime>
 
 namespace akroa::app {
 
@@ -35,6 +37,12 @@ class SettingsStore;
 autoDownloadSettingsFrom(const SettingsStore &settings);
 [[nodiscard]] recommend::SeriesNavigatorConfig
 seriesNavigatorConfigFrom(const SettingsStore &settings);
+/// "Skip folders named": the names, trimmed, without empty ones.
+[[nodiscard]] QStringList excludedFolderNames(const SettingsStore &settings);
+/// "Find books inside archives" and "Skip folders named" change what a scan reads.
+[[nodiscard]] bool affectsScanning(const QString &key);
+/// The sleep timer should start by itself when a book starts at @p now.
+[[nodiscard]] bool isBedtime(const SettingsStore &settings, const QTime &now);
 /// Whether a change of @p key can change any of the catalogue settings above.
 [[nodiscard]] bool affectsCatalog(const QString &key);
 

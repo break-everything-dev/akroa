@@ -6,6 +6,7 @@
 #include <akroa/metadata/BookGrouping.h>
 
 #include <QCryptographicHash>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <algorithm>
@@ -145,13 +146,23 @@ QString Candidate::relativeToBook(const QString &path) const
     return path;
 }
 
-WalkResult walkRoot(const FileAccess &files, const QUrl &rootUrl, const QList<QUrl> &excluded,
+WalkResult walkRoot(const FileAccess &files, const QUrl &rootUrl, const WalkOptions &options,
                     const std::atomic_bool &cancel)
 {
     WalkResult result;
     QSet<QString> excludedKeys;
-    for (const QUrl &url : excluded)
+    for (const QUrl &url : options.excluded)
         excludedKeys.insert(urlKey(url));
+    QList<QRegularExpression> excludedNames;
+    for (const QString &name : options.excludedNames)
+        excludedNames.append(
+            QRegularExpression(QRegularExpression::wildcardToRegularExpression(name),
+                               QRegularExpression::CaseInsensitiveOption));
+    const auto isExcludedName = [&excludedNames](const QString &name) {
+        return std::any_of(
+            excludedNames.cbegin(), excludedNames.cend(),
+            [&name](const QRegularExpression &e) { return e.match(name).hasMatch(); });
+    };
 
     QList<metadata::ListingEntry> listing;
     QHash<QString, FileEntry> fileEntries;
@@ -180,12 +191,20 @@ WalkResult walkRoot(const FileAccess &files, const QUrl &rootUrl, const QList<QU
             if (entry.isDirectory) {
                 if (excludedKeys.contains(urlKey(entry.url)) || directory.depth >= MaxDepth)
                     continue;
+                if (isExcludedName(entry.name)) {
+                    result.skipped.append(entry.url);
+                    continue;
+                }
                 directories.insert(path, entry.url);
                 listing.append(metadata::ListingEntry{path, -1, true, false, {}, -1, -1});
                 stack.append(Pending{entry.url, path, directory.depth + 1});
             } else if (isManifestName(entry.name)) {
                 manifests.insert(path, entry);
             } else if (containers::looksLikeArchive(entry.name)) {
+                if (!options.openArchives) {
+                    result.skipped.append(entry.url);
+                    continue;
+                }
                 result.archives.append(ArchiveItem{path, entry, std::nullopt});
             } else {
                 fileEntries.insert(path, entry);

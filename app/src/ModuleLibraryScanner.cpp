@@ -89,4 +89,12 @@ bool ModuleLibraryScanner::isRunning() const
     return m_scanner->isRunning();
 }
 
+void ModuleLibraryScanner::setExclusions(const QStringList &skipFolders, bool openArchives)
+{
+    library::LibraryConfig config = m_scanner->config();
+    config.excludedFolderNames = skipFolders;
+    config.openArchives = openArchives;
+    m_scanner->setConfig(config);
+}
+
 } // namespace akroa::app

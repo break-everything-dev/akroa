@@ -66,10 +66,6 @@ FocusScope {
             Router.push(Qt.resolvedUrl("NetworkUsePage.qml"), {})
         } else if (id === "ui.shortcuts") {
             Router.openSheet("shortcuts", {})
-        } else if (id.startsWith("ui.")) {
-            const titles = { "ui.libraryFolders": qsTr("Library folders"), "ui.shortcuts": qsTr("Keyboard shortcuts"), "ui.licences": qsTr("Licences") }
-            Router.push(Qt.resolvedUrl("PlaceholderPage.qml"), { title: titles[id] || setting.title, showBack: true, iconName: "info",
-                        message: qsTr("This page is not built yet.") })
         } else if (setting.confirm) {
             Router.openSheet("confirm", { title: setting.title, message: setting.confirm, confirmText: setting.buttonText || setting.title,
                              danger: true, action: function () { Settings.runAction(id) } })
@@ -161,7 +157,11 @@ FocusScope {
                 placeholderText: row.setting.placeholder || ""
                 maximumLength: row.setting.maxLength || 200
                 Accessible.name: row.setting.title || ""
-                onEditingFinished: current.value = text
+                onEditingFinished: {
+                    current.value = text
+                    // A text that is refused gives way to the value in force.
+                    text = Qt.binding(() => row.type === "string" ? String(current.value) : "")
+                }
             }
         }
         IconButton {

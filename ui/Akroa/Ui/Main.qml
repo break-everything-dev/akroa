@@ -142,7 +142,7 @@ T.ApplicationWindow {
     }
     // Opens a screen or sheet by name; used by uishot and the tests.
     // home | library | discover | downloads | settings[:category] | book:<id> |
-    // player | sheet:<name> | person | series | network | edit | missing
+    // player | sheet:<name> | person | series | network
     function openRoute(route) {
         const parts = route.split(":")
         switch (parts[0]) {
@@ -185,9 +185,6 @@ T.ApplicationWindow {
         case "filters":
             navigate("library")
             Router.libraryFiltersRequested()
-            break
-        case "edit":
-            Router.openEditDetails(Player.bookId || 1)
             break
         default:
             console.warn("Main: unknown route", route)
@@ -244,10 +241,6 @@ T.ApplicationWindow {
         function onCatalogBookRequested(providerId, bookKey) {
             window.pushPage(catalogBookPage, { providerId: providerId, bookKey: bookKey })
         }
-        function onEditRequested(bookId) {
-            window.pushPage(placeholderPage, { title: qsTr("Edit details"), iconName: "edit", showBack: true,
-                            message: qsTr("Correct the title, people, series, genres and description. Your edits are kept by Akroa; your files are never changed.") })
-        }
         function onPlayerRequested(open) { if (open) window.openPlayer(); else window.playerOpen = false }
         function onSheetRequested(name, properties) { window.openSheet(name, properties) }
         function onPageRequested(page, properties) { window.pushPage(page, properties) }
@@ -271,7 +264,6 @@ T.ApplicationWindow {
     Component { id: libraryPage; LibraryPage {} }
     Component { id: bookPage; BookPage {} }
     Component { id: settingsPage; SettingsPage {} }
-    Component { id: placeholderPage; PlaceholderPage {} }
     Component { id: discoverPage; DiscoverPage {} }
     Component { id: downloadsPage; DownloadsPage {} }
     Component { id: networkUsePage; NetworkUsePage {} }

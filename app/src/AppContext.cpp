@@ -201,6 +201,7 @@ void AppContext::createModules()
     m_covers = std::make_unique<library::CoverStore>(*m_files, *m_database, libraryConfig);
     m_scanner = std::make_unique<ModuleLibraryScanner>(*m_files, *m_database, *m_covers,
                                                        libraryConfig, m_clock);
+    applyExclusions();
 }
 
 void AppContext::createBackends()
@@ -343,10 +344,20 @@ void AppContext::applyOfflineMode()
                            tr("Offline mode stopped the stream. Your place is saved."));
 }
 
+void AppContext::applyExclusions()
+{
+    m_scanner->setExclusions(excludedFolderNames(*m_settings),
+                             m_settings->value(u"library/lookInsideArchives"_s).toBool());
+}
+
 void AppContext::applySettings(const QString &key)
 {
     if (key == OfflineModeKey)
         applyOfflineMode();
+    if (affectsScanning(key)) {
+        applyExclusions();
+        m_scanner->start(); // what was left out so far shows up at once
+    }
     if (affectsCatalog(key) && m_downloadManager) {
         m_downloadManager->setBudgetBytes(downloadBudgetBytes(*m_settings));
         m_downloadManager->setMaxConcurrent(downloadConcurrency(*m_settings));

@@ -141,6 +141,13 @@ private Q_SLOTS:
         LibraryQuery descending;
         descending.descending = true;
         QCOMPARE(titles(descending).first(), u"A Tale of Two Cities"_s);
+
+        LibraryQuery asWritten;
+        asWritten.titleAsWritten = true;
+        QCOMPARE(titles(asWritten),
+                 (QStringList{u"100% Wolf"_s, u"A Tale of Two Cities"_s, u"Emma"_s, u"Germinal"_s,
+                              u"Juvenilia"_s, u"Persuasion"_s, u"Pride and Prejudice"_s,
+                              u"Sense and Sensibility"_s, u"The Hobbit"_s}));
     }
 
     void searchMatchesTitlesAndNamesIgnoringCaseAndAccents()
