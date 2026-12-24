@@ -34,6 +34,18 @@ set_property(TEST tst_app_qml APPEND PROPERTY ENVIRONMENT "QT_MEDIA_BACKEND=gstr
 set_tests_properties(tst_app_qml PROPERTIES TIMEOUT 300)
 endif()
 
+if(AKROA_APP_HAS_UI AND AKROA_TEST_HOOKS AND UNIX)
+    # The program itself, started the way a user would.
+    add_test(NAME tst_app_startup
+        COMMAND "${CMAKE_COMMAND}" -DAKROA=$<TARGET_FILE:akroa>
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/startup
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/startup.cmake")
+    akroa_test_environment(startup_environment)
+    set_tests_properties(tst_app_startup PROPERTIES
+        ENVIRONMENT "${startup_environment};QT_MEDIA_BACKEND=gstreamer" TIMEOUT 120
+        LABELS ui)
+endif()
+
 akroa_add_test(tst_app_catalog
     SOURCES tst_catalog.cpp
     LIBRARIES akroa_app

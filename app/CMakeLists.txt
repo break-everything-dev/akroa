@@ -120,10 +120,7 @@ target_link_libraries(akroa PRIVATE
     Qt6::Quick Qt6::Sql Qt6::Multimedia)
 set_target_properties(akroa PROPERTIES WIN32_EXECUTABLE ON MACOSX_BUNDLE ON)
 akroa_target_defaults(akroa)
-if(AKROA_TEST_HOOKS)
-    # CI-only start-up hooks (--play); never in a build that is shipped.
-    target_compile_definitions(akroa PRIVATE AKROA_TEST_HOOKS=1)
-endif()
+target_compile_definitions(akroa PRIVATE AKROA_TEST_HOOKS=$<BOOL:${AKROA_TEST_HOOKS}>)
 if(ANDROID)
     # APK packaging (docs/BUILDING.md). SDK levels: ADR-023. The QML root is
     # where androiddeployqt looks for the imports whose Qt plugins it bundles.

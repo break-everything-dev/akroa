@@ -24,7 +24,7 @@ disagree, CI is right.
 | `AKROA_WITH_LIBARCHIVE` | `ON` | 7z/RAR/tar support; without it only ZIP is readable |
 | `AKROA_DEPS_DOWNLOAD_DIR` | `<build>/_deps/downloads` | Where source tarballs are kept (CI caches it) |
 | `AKROA_ANDROID_TARGET_SDK` | `37` | Android `targetSdkVersion` |
-| `AKROA_TEST_HOOKS` | `OFF` | Start-up hooks for device tests (`--play`); CI's emulator build only, never a shipped build |
+| `AKROA_TEST_HOOKS` | `OFF` (`ON` in the `dev` and `asan` presets) | Start-up options for development and device tests, such as `--route` and `--screenshot` (`akroa --help` lists them); never in a build that is shipped |
 
 ## Third-party libraries (ADR-025)
 

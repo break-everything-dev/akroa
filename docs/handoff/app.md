@@ -70,9 +70,11 @@ finish needs ≥ 10 s heard after a jump, the guard could be limited to skips (p
 Playback, catalogue (budget, concurrency, offline mode, author links), auto-download, series navigation,
 what a scan leaves out, bedtime. A key in the schema that no code reads fails `tst_app_settings`.
 
-## Debug command line (`akroa --help`)
-`--data-dir`, `--add-root`, `--scan`, `--load-book ID|first`, `--seek MS`, `--route R`, `--size WxH`,
-`--screenshot FILE`, `--settle MS`. Shots: `build/app-shots/`.
+## Start-up options (`akroa --help`, `app/main.cpp`)
+For users: `--data-dir FOLDER` keeps database, covers, downloads, backups and settings (`Akroa.conf`) in one
+folder; not on Android. Only with `AKROA_TEST_HOOKS` (dev and asan presets, CI's emulator test):
+`--add-root`, `--scan`, `--load-book ID|first`, `--play`, `--seek MS`, `--route R`, `--size WxH`,
+`--screenshot FILE`, `--settle MS`. `tst_app_startup` starts the program with them.
 
 ## Not done yet (honest)
 - Unfinish after a re-listen across restarts returns to 0:00 (the old place is an in-session undo only);

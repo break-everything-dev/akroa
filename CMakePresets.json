@@ -15,6 +15,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "AKROA_BUILD_TESTS": "ON",
+        "AKROA_TEST_HOOKS": "ON",
         "AKROA_WARNINGS_AS_ERRORS": "ON"
       }
     },
