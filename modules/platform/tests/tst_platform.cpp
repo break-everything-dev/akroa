@@ -15,7 +15,13 @@
 #include <akroa/platform/FolderPicker.h>
 #include <akroa/platform/NetworkMonitor.h>
 #include <akroa/platform/Platform.h>
+#include <akroa/platform/SystemPreferences.h>
 
+#if AKROA_HAS_DBUS
+#include <QDBusConnection>
+#include <QDBusMetaType>
+#include <QDBusVariant>
+#endif
 #include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTest>
@@ -23,6 +29,24 @@
 using namespace Qt::StringLiterals;
 using namespace akroa;
 using namespace akroa::platform;
+
+#if AKROA_HAS_DBUS
+/// The two parts of org.freedesktop.portal.Settings that are used.
+class FakePortal : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.portal.Settings")
+
+public:
+    QMap<QString, QVariantMap> settings;
+
+public Q_SLOTS:
+    QMap<QString, QVariantMap> ReadAll(const QStringList &) const { return settings; }
+
+Q_SIGNALS:
+    void SettingChanged(const QString &space, const QString &key, const QDBusVariant &value);
+};
+#endif
 
 class TestPlatform : public QObject
 {
@@ -129,6 +153,64 @@ private Q_SLOTS:
         QVERIFY(policy.shouldPublish(s, SessionStatePolicy::RefreshIntervalMs + 1));
     }
 
+    void desktopSettingsBecomePreferences()
+    {
+        using Values = SystemPreferences::Values;
+        const QString appearance = u"org.freedesktop.appearance"_s;
+        const QString gnome = u"org.gnome.desktop.interface"_s;
+        const QString plasma = u"org.kde.kdeglobals.KDE"_s;
+        const QString general = u"org.kde.kdeglobals.General"_s;
+        const auto from = &SystemPreferences::fromPortal;
+
+        QCOMPARE(from({}), Values());
+        QCOMPARE(from({{appearance, {{u"contrast"_s, 0U}, {u"reduced-motion"_s, 0U}}},
+                       {gnome, {{u"text-scaling-factor"_s, 1.0}, {u"enable-animations"_s, true}}},
+                       {plasma, {{u"AnimationDurationFactor"_s, u"1"_s}}},
+                       {general, {{u"font"_s, u"Noto Sans,10,-1,5,50,0,0,0,0,0"_s}}}}),
+                 Values());
+
+        QVERIFY(from({{appearance, {{u"contrast"_s, 1U}}}}).highContrast);
+        QVERIFY(from({{appearance, {{u"reduced-motion"_s, 1U}}}}).reducedMotion);
+        QVERIFY(from({{gnome, {{u"enable-animations"_s, false}}}}).reducedMotion);
+        QVERIFY(from({{plasma, {{u"AnimationDurationFactor"_s, u"0"_s}}}}).reducedMotion);
+        QVERIFY(!from({{plasma, {{u"AnimationDurationFactor"_s, u"0.5"_s}}}}).reducedMotion);
+
+        QCOMPARE(from({{gnome, {{u"text-scaling-factor"_s, 1.25}}}}).textScale, 1.25);
+        QCOMPARE(from({{general, {{u"font"_s, u"Noto Sans,13,-1,5,400,0"_s}}}}).textScale, 1.3);
+        // Nonsense counts as no wish, extremes stay usable.
+        QCOMPARE(from({{gnome, {{u"text-scaling-factor"_s, u"big"_s}}}}).textScale, 1.0);
+        QCOMPARE(from({{general, {{u"font"_s, u"Noto Sans"_s}}}}).textScale, 1.0);
+        QCOMPARE(from({{gnome, {{u"text-scaling-factor"_s, 5.0}}}}).textScale, 2.0);
+    }
+
+    void theDesktopPortalIsAskedAndFollowed()
+    {
+#if AKROA_HAS_DBUS
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        if (!bus.isConnected() || !bus.registerService(u"org.freedesktop.portal.Desktop"_s))
+            QSKIP("Needs a session bus without a desktop: dbus-run-session -- ctest -R platform");
+        FakePortal portal;
+        portal.settings = {{ u"org.freedesktop.appearance"_s, { { u"contrast"_s, 1U } } }};
+        qDBusRegisterMetaType<QMap<QString, QVariantMap>>();
+        QVERIFY(bus.registerObject(u"/org/freedesktop/portal/desktop"_s, &portal,
+                                   QDBusConnection::ExportAllSlots
+                                       | QDBusConnection::ExportAllSignals));
+        SystemPreferences preferences;
+        QTRY_VERIFY(preferences.values().highContrast);
+        QVERIFY(!preferences.values().reducedMotion);
+
+        QSignalSpy changed(&preferences, &SystemPreferences::changed);
+        portal.settings = {{ u"org.freedesktop.appearance"_s, { { u"reduced-motion"_s, 1U } } }};
+        Q_EMIT portal.SettingChanged(u"org.freedesktop.appearance"_s, u"reduced-motion"_s,
+                                     QDBusVariant(1U));
+        QTRY_VERIFY(preferences.values().reducedMotion);
+        QVERIFY(!preferences.values().highContrast);
+        QCOMPARE(changed.count(), 1);
+#else
+        QSKIP("No desktop portal on this platform.");
+#endif
+    }
+
     void onlyTheAccessInUseIsKept()
     {
         const QString books =
@@ -177,5 +259,5 @@ private Q_SLOTS:
     }
 };
 
-QTEST_GUILESS_MAIN(TestPlatform)
+QTEST_MAIN(TestPlatform)
 #include "tst_platform.moc"

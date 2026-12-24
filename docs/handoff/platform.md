@@ -12,6 +12,7 @@ only in the Android CI jobs. Decisions: ADR-026, ADR-027, **ADR-029** (framework
 | `createFolderPicker()` | `AndroidFolderPicker` → `PickerActivity.java` | `nullptr` (app's dialog) |
 | `createNetworkMonitor()` | `AndroidNetworkMonitor` ⇄ `Connectivity.java` | always unmetered |
 | `DocumentExport` | new document in a picked tree (export, backup) | `Unsupported` |
+| `SystemPreferences` | contrast and motion from Qt, text size from `Configuration.fontScale` | the same from Qt; Windows' `TextScaleFactor`; on Linux the settings portal (GNOME, Plasma) |
 | `retainFolderAccess()` | releases every persisted grant not named | nothing to release |
 
 App wiring (`AppContext::createModules/wire`): SAF access joins `CompositeFileAccess`, so the

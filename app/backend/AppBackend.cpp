@@ -20,6 +20,7 @@
 
 #include <akroa/platform/FolderPicker.h>
 #include <akroa/platform/Platform.h>
+#include <akroa/platform/SystemPreferences.h>
 
 #include <utility>
 
@@ -55,6 +56,8 @@ AppBackend::AppBackend(AppContext &context, QObject *parent)
 {
     if (QCoreApplication::instance())
         QCoreApplication::instance()->installEventFilter(this);
+    connect(&context.systemPreferences(), &platform::SystemPreferences::changed, this,
+            &AppBackend::systemChanged);
     if (platform::FolderPicker *picker = context.folderPicker()) {
         connect(picker, &platform::FolderPicker::picked, this, &AppBackend::onPicked);
         connect(picker, &platform::FolderPicker::cancelled, this,
@@ -165,6 +168,21 @@ QString AppBackend::systemColorScheme() const
 #endif
     const int lightness = QGuiApplication::palette().color(QPalette::Window).lightness();
     return lightness < DarkLightness ? u"dark"_s : u"light"_s;
+}
+
+bool AppBackend::systemHighContrast() const
+{
+    return m_context.systemPreferences().values().highContrast;
+}
+
+bool AppBackend::systemReducedMotion() const
+{
+    return m_context.systemPreferences().values().reducedMotion;
+}
+
+double AppBackend::systemTextScale() const
+{
+    return m_context.systemPreferences().values().textScale;
 }
 
 QVariantMap AppBackend::desktopPalette() const

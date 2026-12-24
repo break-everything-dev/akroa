@@ -15,6 +15,7 @@
 
 #include <akroa/catalog/DownloadManager.h>
 #include <akroa/catalog/FakeHttpClient.h>
+#include <akroa/platform/SystemPreferences.h>
 
 #include <QDir>
 #include <QGuiApplication>
@@ -52,6 +53,13 @@ void recordingHandler(QtMsgType type, const QMessageLogContext &context, const Q
 
 constexpr int SettleMs = 250;
 
+/// A system whose accessibility settings the test changes.
+class TestPreferences : public akroa::platform::SystemPreferences
+{
+public:
+    using SystemPreferences::publish;
+};
+
 /// By objectName through the visual tree: views do not own their delegates.
 QQuickItem *findItem(QQuickItem *root, const QString &name)
 {
@@ -74,6 +82,7 @@ private:
     QTemporaryDir m_dir;
     std::unique_ptr<AppContext> m_context;
     akroa::catalog::FakeHttpClient *m_http = nullptr;
+    TestPreferences *m_preferences = nullptr;
     int m_bookId = 0;
 
 private Q_SLOTS:
@@ -93,6 +102,9 @@ private Q_SLOTS:
         auto http = std::make_unique<akroa::catalog::FakeHttpClient>(); // never the network
         m_http = http.get();
         options.http = std::move(http);
+        auto preferences = std::make_unique<TestPreferences>();
+        m_preferences = preferences.get();
+        options.systemPreferences = std::move(preferences);
         auto created = AppContext::create(std::move(options));
         QVERIFY(created);
         m_context = std::move(created).value();
@@ -127,6 +139,42 @@ private Q_SLOTS:
             QTest::qWait(SettleMs);
         }
         QCOMPARE(m_http->requests().size(), 0);
+    }
+
+    void matchTheDeviceFollowsTheSystem()
+    {
+        QQmlApplicationEngine engine;
+        engine.addImportPath(u"qrc:/qt/qml"_s);
+        engine.load(QUrl(u"qrc:/qt/qml/Akroa/Ui/Main.qml"_s));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nimport Akroa.Ui\n"
+                          "QtObject { property bool contrast: Theme.highContrast; "
+                          "property bool still: Theme.reducedMotion; "
+                          "property real scale: Theme.textScale }",
+                          QUrl());
+        const std::unique_ptr<QObject> theme(component.create());
+        QVERIFY2(theme, qPrintable(component.errorString()));
+        QCOMPARE(theme->property("contrast").toBool(), false);
+        QCOMPARE(theme->property("still").toBool(), false);
+        QCOMPARE(theme->property("scale").toDouble(), 1.0);
+
+        // Changed while the app runs, no restart.
+        m_preferences->publish({true, true, 1.3});
+        QCOMPARE(theme->property("contrast").toBool(), true);
+        QCOMPARE(theme->property("still").toBool(), true);
+        QCOMPARE(theme->property("scale").toDouble(), 1.3);
+
+        // The listener's own choice goes first.
+        QVERIFY(m_context->settings().setValue(u"appearance/theme"_s, u"dark"_s));
+        QVERIFY(m_context->settings().setValue(u"accessibility/reduceMotion"_s, u"off"_s));
+        QVERIFY(m_context->settings().setValue(u"appearance/textScale"_s, 1));
+        QCOMPARE(theme->property("contrast").toBool(), false);
+        QCOMPARE(theme->property("still").toBool(), false);
+        QCOMPARE(theme->property("scale").toDouble(), 1.0);
+        m_context->settings().resetAll();
+        m_preferences->publish({});
+        QCOMPARE(theme->property("contrast").toBool(), false);
     }
 
     void theDownloadsPageActsOnRealDownloads()

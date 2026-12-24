@@ -7,6 +7,7 @@
 
 #include <akroa/core/Result.h>
 #include <akroa/core/ports/Clock.h>
+#include <akroa/platform/SystemPreferences.h>
 
 #include <QObject>
 #include <QTimer>
@@ -89,6 +90,9 @@ public:
         bool restoreLastBook = true;
         /// All catalogue traffic. Null: the real network client. Tests pass a fake.
         std::unique_ptr<catalog::HttpClient> http;
+        /// High contrast, motion and text size of the system. Null: the real
+        /// ones. Tests pass their own.
+        std::unique_ptr<platform::SystemPreferences> systemPreferences;
         /// LibriVox request spacing; tests set it to 0. Negative: module default.
         qint64 libriVoxRequestIntervalMs = -1;
     };
@@ -122,6 +126,8 @@ public:
     [[nodiscard]] const catalog::NetworkPolicy &networkPolicy() const { return *m_networkPolicy; }
     /// Metered or not (platform module; never metered on the desktop).
     [[nodiscard]] platform::NetworkMonitor &network() { return *m_network; }
+    /// What "Match the device" follows besides light and dark.
+    [[nodiscard]] platform::SystemPreferences &systemPreferences() { return *m_systemPreferences; }
     /// The system folder picker (Android SAF), or nullptr: use a dialog.
     [[nodiscard]] platform::FolderPicker *folderPicker() const { return m_folderPicker.get(); }
     /// The listener chose "Use mobile data now": downloads run on this
@@ -202,6 +208,7 @@ private:
     std::unique_ptr<StreamGate> m_streamGate;
     std::unique_ptr<MediaSession> m_session;
     std::unique_ptr<platform::NetworkMonitor> m_network;
+    std::unique_ptr<platform::SystemPreferences> m_systemPreferences;
     std::unique_ptr<platform::FolderPicker> m_folderPicker;
     bool m_meteredDownloadsAllowed = false;
     std::unique_ptr<playback::QtMultimediaEngine> m_engine;

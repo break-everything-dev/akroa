@@ -148,6 +148,9 @@ Result<void> AppContext::init(Options &options)
     if (m_restored)
         BackupService::applyRestoredSettings(*m_appState, *m_settings);
     m_networkPolicy->setOnline(!m_settings->value(OfflineModeKey).toBool());
+    m_systemPreferences = options.systemPreferences
+        ? std::move(options.systemPreferences)
+        : std::make_unique<platform::SystemPreferences>();
     createModules();
     createCatalog(options);
     ensureDownloadsRoot();

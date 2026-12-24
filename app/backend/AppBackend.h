@@ -76,9 +76,9 @@ public:
     }
     [[nodiscard]] QString systemColorScheme() const;
     [[nodiscard]] QVariantMap desktopPalette() const;
-    [[nodiscard]] bool systemHighContrast() const { return false; }
-    [[nodiscard]] bool systemReducedMotion() const { return false; }
-    [[nodiscard]] double systemTextScale() const { return 1.0; }
+    [[nodiscard]] bool systemHighContrast() const;
+    [[nodiscard]] bool systemReducedMotion() const;
+    [[nodiscard]] double systemTextScale() const;
     [[nodiscard]] bool touchPrimary() const;
     [[nodiscard]] double insetTop() const { return m_insets.top(); }
     [[nodiscard]] double insetBottom() const { return m_insets.bottom(); }
