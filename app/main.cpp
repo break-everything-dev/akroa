@@ -228,6 +228,8 @@ int main(int argc, char *argv[])
         contextOptions.settings = std::make_unique<QSettings>(
             folder.filePath(u"%1.conf"_s.arg(QCoreApplication::applicationName())),
             QSettings::IniFormat);
+        // Qt keeps compiled shaders in the user's cache folder otherwise.
+        QCoreApplication::setAttribute(Qt::AA_DisableShaderDiskCache);
     }
     auto created = AppContext::create(std::move(contextOptions));
     if (!created) {
