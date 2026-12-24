@@ -38,6 +38,7 @@ namespace catalog {
 class DownloadManager;
 class LibriVoxProvider;
 class LinkResolver;
+class NetworkPolicy;
 struct LibriVoxConfig;
 } // namespace catalog
 namespace platform {
@@ -63,6 +64,7 @@ class RecommendationService;
 class RecommendationsBackend;
 class SettingsBackend;
 class SettingsStore;
+class StreamGate;
 
 /// The composition root: owns every module object and the QML backend
 /// singletons, wires them together (docs/handoff/app.md has the graph) and
@@ -115,6 +117,8 @@ public:
     [[nodiscard]] catalog::LibriVoxProvider &libriVox() { return *m_libriVox; }
     [[nodiscard]] catalog::LinkResolver &links() { return *m_links; }
     [[nodiscard]] catalog::DownloadManager &downloadManager() { return *m_downloadManager; }
+    /// Offline mode and the servers Akroa may contact; every request asks it.
+    [[nodiscard]] const catalog::NetworkPolicy &networkPolicy() const { return *m_networkPolicy; }
     /// Metered or not (platform module; never metered on the desktop).
     [[nodiscard]] platform::NetworkMonitor &network() { return *m_network; }
     /// The system folder picker (Android SAF), or nullptr: use a dialog.
@@ -156,6 +160,7 @@ private:
     Result<void> init(Options &options);
     Result<void> openDatabase();
     void createModules();
+    void applyOfflineMode();
     void createBackends();
     void wire();
     void applySettings(const QString &key);
@@ -170,6 +175,7 @@ private:
     // Declaration order is construction order; destruction runs backwards,
     // so users are always destroyed before what they use.
     std::unique_ptr<SettingsStore> m_settings;
+    std::unique_ptr<catalog::NetworkPolicy> m_networkPolicy;
     std::unique_ptr<storage::Database> m_database;
     std::unique_ptr<storage::BookRepository> m_books;
     std::unique_ptr<storage::ProgressRepository> m_progress;
@@ -179,6 +185,7 @@ private:
     std::unique_ptr<storage::ProvenanceRepository> m_provenance;
     std::unique_ptr<containers::CompositeFileAccess> m_files;
     std::unique_ptr<containers::ContainerMediaOpener> m_opener;
+    std::unique_ptr<StreamGate> m_streamGate;
     std::unique_ptr<MediaSession> m_session;
     std::unique_ptr<platform::NetworkMonitor> m_network;
     std::unique_ptr<platform::FolderPicker> m_folderPicker;

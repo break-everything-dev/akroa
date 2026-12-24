@@ -70,6 +70,7 @@ public:
     /// listening order; with no @p chapters there is one per track. Fails
     /// (and leaves nothing loaded) when the stored progress cannot be read,
     /// so that a broken store can never cause the position to be overwritten.
+    /// Remote tracks are not requested before play().
     Result<void> load(const akroa::Book &book, const QList<akroa::Track> &tracks,
                       const QList<akroa::Chapter> &chapters = {});
     /// Saves and closes the current book.
@@ -232,7 +233,7 @@ private:
 
     void resetSession();
     void loadTrack(int index, qint64 offsetMs, bool play);
-    void positionEngine(const akroa::TrackPosition &target, bool seekNeeded);
+    void positionEngine(const akroa::TrackPosition &requested, bool seekNeeded);
     void relocate(qint64 targetMs, bool recordEvent, bool continuesBurst);
     void manualJump(qint64 targetMs);
     [[nodiscard]] bool noteManualJump(qint64 fromMs, qint64 toMs, const QDateTime &now);
@@ -285,6 +286,8 @@ private:
     int m_failedTrack = -1;
     bool m_failedWhilePlaying = false;
     std::optional<SeekGuard> m_seekGuard;
+    /// Where a remote track will be opened once play is pressed.
+    std::optional<akroa::TrackPosition> m_unopened;
     double m_speed = 1.0;
     double m_volume = 1.0;
     double m_fadeFactor = 1.0;

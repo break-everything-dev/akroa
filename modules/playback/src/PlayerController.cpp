@@ -179,6 +179,7 @@ void PlayerController::resetSession()
     m_failedTrack = -1;
     m_failedWhilePlaying = false;
     m_seekGuard.reset();
+    m_unopened.reset();
     m_fadeFactor = 1.0;
     m_duckFactor = 1.0;
     m_heardSinceJumpMs = 0;
@@ -608,14 +609,25 @@ void PlayerController::loadTrack(int index, qint64 offsetMs, bool play)
 {
     m_trackIndex = index;
     m_seekGuard.reset();
-    m_engine.load(locatorFor(m_book, m_tracks.at(index)), LoadOptions{offsetMs, play});
+    m_unopened.reset();
+    const MediaLocator locator = locatorFor(m_book, m_tracks.at(index));
+    if (!play && locator.isRemote()) {
+        // A stream is requested only when the listener plays it: opening the
+        // app, choosing a book or moving around while paused stays offline.
+        m_engine.stop();
+        m_unopened = TrackPosition{index, offsetMs};
+        return;
+    }
+    m_engine.load(locator, LoadOptions{offsetMs, play});
     if (m_trackIndex == index && index + 1 < m_tracks.size())
         m_engine.prepareNext(locatorFor(m_book, m_tracks.at(index + 1)));
 }
 
-void PlayerController::positionEngine(const TrackPosition &target, bool seekNeeded)
+void PlayerController::positionEngine(const TrackPosition &requested, bool seekNeeded)
 {
     const EngineState state = m_engine.state();
+    // The offset in a track of unknown length survives only in m_unopened.
+    const TrackPosition target = !seekNeeded && m_unopened ? *m_unopened : requested;
     const bool reload = target.trackIndex != m_trackIndex || state == EngineState::Idle
         || state == EngineState::Ended || state == EngineState::Failed;
     if (reload) {

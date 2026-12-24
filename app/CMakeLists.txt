@@ -37,11 +37,13 @@ qt_add_qml_module(akroa_app
         src/BookRows.h src/BookRows.cpp
         src/CatalogBooks.h src/CatalogBooks.cpp
         src/ConfigMapping.h src/ConfigMapping.cpp
+        src/ImageNetwork.h
         src/LibraryScanner.h
         src/Logging.h src/Logging.cpp
         src/SettingsStore.h src/SettingsStore.cpp
         src/ModuleLibraryScanner.h src/ModuleLibraryScanner.cpp
         src/RecommendationService.h src/RecommendationService.cpp
+        src/StreamGate.h src/StreamGate.cpp
         backend/AppBackend.h backend/AppBackend.cpp
         backend/BookDetails.h backend/BookDetails.cpp
         backend/BookListModel.h backend/BookListModel.cpp

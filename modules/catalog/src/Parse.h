@@ -42,6 +42,9 @@ inline constexpr qint64 MsPerSecond = 1000;
 /// An http(s) URL from catalogue text (a literal space is encoded);
 /// invalid for empty or non-http input.
 [[nodiscard]] QUrl httpUrl(const QString &text);
+/// httpUrl() for an address the app itself will fetch: https, and one of the
+/// servers it works with (NetworkPolicy::servedHosts()); otherwise empty.
+[[nodiscard]] QUrl servedUrl(const QString &text);
 /// A JSON document that must be an object.
 [[nodiscard]] Result<QJsonObject> jsonObject(const QByteArray &json);
 /// @p url with a query built from @p items, every value percent-encoded

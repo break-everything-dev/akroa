@@ -127,6 +127,66 @@ private Q_SLOTS:
         QVERIFY(player->nowPlaying().streaming);
     }
 
+    // --- streams ---------------------------------------------------------------
+
+    static QList<Track> streamedTracks(qint64 durationMs = TrackMs)
+    {
+        QList<Track> tracks{track(0, durationMs), track(1, durationMs), track(2, durationMs)};
+        for (Track &t : tracks)
+            t.url = QUrl(QStringLiteral("https://archive.org/download/a/") + t.relativePath);
+        return tracks;
+    }
+
+    void streamThis()
+    {
+        book.sourceKind = BookSourceKind::Stream;
+        book.rootUrl = QUrl(QStringLiteral("catalog://librivox/1"));
+    }
+
+    void aStreamIsNotRequestedBeforePlay()
+    {
+        streamThis();
+        store->put(storedAt(TrackMs + 20'000, 1, 20'000, QStringLiteral("fp1")));
+        open(streamedTracks());
+        QCOMPARE(player->positionMs(), TrackMs + 20'000);
+        QCOMPARE(player->trackIndex(), 1);
+        QVERIFY(!player->isLoading());
+        player->seek(10'000); // moving around while paused is not listening either
+        player->nextChapter();
+        player->undoSeek();
+        QCOMPARE(engine->loadCount(), 0);
+
+        const qint64 from = player->positionMs();
+        player->play();
+        QCOMPARE(engine->loadCount(), 1);
+        QVERIFY(engine->locator().isRemote());
+        engine->finishLoading();
+        engine->advance(5'000);
+        QVERIFY(player->isPlaying());
+        QCOMPARE(player->positionMs(), from + 5'000);
+    }
+
+    void aStreamOfUnknownLengthKeepsItsPlaceUntilPlay()
+    {
+        PlaybackConfig config;
+        config.rewindMode = RewindMode::Off;
+        make(config);
+        streamThis();
+        store->put(storedAt(0, 1, 20'000, QStringLiteral("fp1")));
+        open(streamedTracks(0));
+        QCOMPARE(engine->loadCount(), 0);
+        player->play();
+        QCOMPARE(engine->loadCount(), 1);
+        QVERIFY2(journalHas(QStringLiteral("load t1.mp3 @20000 play")),
+                 qPrintable(engine->journal().join(QLatin1Char('|'))));
+    }
+
+    void localFilesAreStillOpenedAtOnce()
+    {
+        open();
+        QCOMPARE(engine->loadCount(), 1);
+    }
+
     void cleanup()
     {
         player.reset();

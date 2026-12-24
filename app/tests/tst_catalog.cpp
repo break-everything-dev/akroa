@@ -11,11 +11,14 @@
 #include "DownloadsBackend.h"
 #include "Enums.h"
 #include "LibraryScanner.h"
+#include "PlayerBackend.h"
 #include "SettingsStore.h"
 
 #include <akroa/catalog/FakeHttpClient.h>
 #include <akroa/catalog/InternetArchiveResolver.h>
 #include <akroa/catalog/LibriVoxProvider.h>
+#include <akroa/catalog/NetworkPolicy.h>
+#include <akroa/playback/PlayerController.h>
 #include <akroa/storage/BookRepository.h>
 #include <akroa/storage/ProgressRepository.h>
 
@@ -251,6 +254,32 @@ private Q_SLOTS:
         progress.status = ReadingStatus::InProgress;
         progress.lastPlayedAt = QDateTime::currentDateTimeUtc();
         QVERIFY(m_context->progress().save(progress));
+    }
+
+    void aStreamWaitsForPlayAndForTheNetwork()
+    {
+        // Choosing a streamed book (or starting with one) requests nothing.
+        app::PlayerBackend *player = m_context->playerBackend();
+        QVERIFY(player->loadBook(BookId(m_bookId)));
+        QVERIFY(player->isStream());
+        QVERIFY(!player->loading() && !m_context->player().hasError());
+        QCOMPARE(player->positionMs(), 3000.0);
+
+        // In offline mode the player is told why, and never sees the address.
+        QVERIFY(m_context->settings().setValue(u"privacy/offlineMode"_s, true));
+        const qsizetype asked = m_http->requests().size();
+        player->play();
+        QTRY_VERIFY(m_context->player().hasError());
+        QVERIFY(!player->playing());
+        QVERIFY2(player->property("errorText").toString().contains(u"offline mode"_s),
+                 qPrintable(player->property("errorText").toString()));
+        QVERIFY(!player->errorCanSkip());
+        QCOMPARE(player->positionMs(), 3000.0);
+        QCOMPARE(m_http->requests().size(), asked);
+        QVERIFY(!m_context->networkPolicy().isOnline());
+        QVERIFY(m_context->settings().setValue(u"privacy/offlineMode"_s, false));
+        QVERIFY(m_context->networkPolicy().isOnline());
+        player->unloadBook();
     }
 
     void aFinishedDownloadContinuesTheStreamedRecord()

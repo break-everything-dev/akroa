@@ -33,6 +33,9 @@ connect(tracker, &ProgressTracker::saveFailed, …one notice…);  // also: book
 // Android onPause / aboutToQuit: player->flush();   Mark (un)finished for the loaded book: tracker->markFinished(false)
 ```
 
+Remote tracks (`MediaLocator::isRemote()`) are not given to the engine before `play()`: loading a book, seeking and
+changing chapters while paused only move the position.
+
 ## State machine
 No book → `load()` → **paused** at the resolved position (engine *Loading* until the stream is ready) →
 `play()` → **playing** (may be *buffering*/*loading* while a track opens; track ends chain to the next

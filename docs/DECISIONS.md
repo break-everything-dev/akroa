@@ -266,3 +266,21 @@ Bluetooth/headset keys, Wear and Assistant see the same thing.
 **Consequences.** About 400 lines of Java we own. Android Auto (a
 browsable `MediaBrowserService`) and cold-start playback resumption are
 still out of scope (ADR-026); revisit Media3 if they come in.
+
+## ADR-030 — One policy decides every network request
+**Context.** ADR-018 promises that Akroa goes online only for what the
+listener asked for, and that offline mode stops everything. Four different
+parts can open a connection: the catalogue client, the download manager,
+QML's image loader and the audio engine. The addresses of audio, covers and
+archives also come from LibriVox's answers, not from Akroa.
+**Decision.** `catalog::NetworkPolicy` is asked before every request and
+every redirect. It allows https to `librivox.org`, `archive.org` and
+`wikidata.org` (and their sub-domains) while offline mode is off, and nothing
+else; an http address on those servers is upgraded. All four paths go through
+it: `GuardedHttpClient`, `GuardedNetworkAccessManager` (also for images) and
+`StreamGate`, which decides whether the audio engine learns an address at all.
+A stream is opened when the listener presses play, never because a book was
+restored or selected.
+**Consequences.** Adding a service means adding its host in one place and
+naming it in the app and the README. The audio engine follows redirects by
+itself, so for streams only the first address is checked.

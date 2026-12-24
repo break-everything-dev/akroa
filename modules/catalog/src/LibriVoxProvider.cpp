@@ -71,7 +71,7 @@ QList<CatalogSection> parseSections(const QJsonArray &array)
         section.id = parse::text(o.value(u"id"_s));
         section.number = static_cast<int>(parse::integer(o.value(u"section_number"_s), INT_MAX));
         section.title = parse::text(o.value(u"title"_s)).trimmed();
-        section.streamUrl = parse::httpUrl(parse::text(o.value(u"listen_url"_s)));
+        section.streamUrl = parse::servedUrl(parse::text(o.value(u"listen_url"_s)));
         section.fileName = parse::lastPathSegment(section.streamUrl);
         section.language = parse::text(o.value(u"language"_s));
         const qint64 playSeconds = parse::integer(o.value(u"playtime"_s), 0);
@@ -267,8 +267,8 @@ CatalogBook LibriVoxProvider::parseBook(const QJsonObject &o)
     book.authors = parseAuthorList(o.value(u"authors"_s));
     book.translators = parseAuthorList(o.value(u"translators"_s));
     book.pageUrl = parse::httpUrl(parse::text(o.value(u"url_librivox"_s)));
-    book.feedUrl = parse::httpUrl(parse::text(o.value(u"url_rss"_s)));
-    book.wholeBookZipUrl = parse::httpUrl(parse::text(o.value(u"url_zip_file"_s)));
+    book.feedUrl = parse::servedUrl(parse::text(o.value(u"url_rss"_s)));
+    book.wholeBookZipUrl = parse::servedUrl(parse::text(o.value(u"url_zip_file"_s)));
     book.sections = parseSections(o.value(u"sections"_s).toArray());
     const QJsonArray genres = o.value(u"genres"_s).toArray();
     for (const QJsonValue &genre : genres) {
@@ -294,8 +294,8 @@ CatalogBook LibriVoxProvider::parseBook(const QJsonObject &o)
         book.archiveIdentifier =
             InternetArchiveResolver::identifierFromUrl(book.sections.first().streamUrl);
 
-    book.coverUrl = parse::httpUrl(parse::text(o.value(u"coverart_jpg"_s)));
-    book.coverThumbnailUrl = parse::httpUrl(parse::text(o.value(u"coverart_thumbnail"_s)));
+    book.coverUrl = parse::servedUrl(parse::text(o.value(u"coverart_jpg"_s)));
+    book.coverThumbnailUrl = parse::servedUrl(parse::text(o.value(u"coverart_thumbnail"_s)));
     if (!book.archiveIdentifier.isEmpty()) {
         const QUrl fallback =
             InternetArchiveResolver::coverUrl(QUrl(DefaultArchiveBase), book.archiveIdentifier);

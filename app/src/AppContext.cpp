@@ -13,11 +13,15 @@
 #include "RecommendationService.h"
 #include "SettingsBackend.h"
 #include "SettingsStore.h"
+#include "StreamGate.h"
 
 #include <akroa/catalog/DownloadManager.h>
+#include <akroa/catalog/GuardedHttpClient.h>
+#include <akroa/catalog/GuardedNetworkAccessManager.h>
 #include <akroa/catalog/LibriVoxProvider.h>
 #include <akroa/catalog/LinkResolver.h>
 #include <akroa/catalog/NetworkHttpClient.h>
+#include <akroa/catalog/NetworkPolicy.h>
 #include <akroa/containers/CompositeFileAccess.h>
 #include <akroa/containers/ContainerMediaOpener.h>
 #include <akroa/containers/LocalFileAccess.h>
@@ -50,6 +54,26 @@ namespace {
 AppContext *s_current = nullptr;
 /// Library changes are coalesced for this long before views refresh.
 constexpr int ChangeCoalesceMs = 100;
+const QString OfflineModeKey = QStringLiteral("privacy/offlineMode");
+
+/// The real network client on a manager that asks the policy, redirects included.
+class PolicyHttpClient final : public catalog::HttpClient
+{
+public:
+    explicit PolicyHttpClient(const catalog::NetworkPolicy &policy)
+        : m_manager(policy)
+        , m_client({}, &m_manager)
+    {
+    }
+    std::unique_ptr<catalog::HttpReply> get(const catalog::HttpRequest &request) override
+    {
+        return m_client.get(request);
+    }
+
+private:
+    catalog::GuardedNetworkAccessManager m_manager;
+    catalog::NetworkHttpClient m_client;
+};
 
 } // namespace
 
@@ -108,6 +132,8 @@ Result<void> AppContext::init(Options &options)
     if (!settings)
         return settings.error();
     m_settings = std::move(settings).value();
+    m_networkPolicy = std::make_unique<catalog::NetworkPolicy>();
+    m_networkPolicy->setOnline(!m_settings->value(OfflineModeKey).toBool());
 
     if (auto opened = openDatabase(); !opened)
         return opened;
@@ -165,7 +191,8 @@ void AppContext::createModules()
     m_session = platform::createMediaSession(); // Android: ADR-026/029; else NullMediaSession
     m_network = platform::createNetworkMonitor();
     m_folderPicker = platform::createFolderPicker();
-    m_engine = std::make_unique<playback::QtMultimediaEngine>(*m_opener);
+    m_streamGate = std::make_unique<StreamGate>(*m_opener, *m_networkPolicy);
+    m_engine = std::make_unique<playback::QtMultimediaEngine>(*m_streamGate);
     m_tracker = std::make_unique<playback::ProgressTracker>(*m_progress, m_clock);
     m_player = std::make_unique<playback::PlayerController>(*m_engine, *m_tracker, m_clock);
     applySettings(u"playback/"_s);
@@ -256,8 +283,10 @@ void AppContext::wire()
 
 void AppContext::createCatalog(Options &options)
 {
-    m_http =
-        options.http ? std::move(options.http) : std::make_unique<catalog::NetworkHttpClient>();
+    std::unique_ptr<catalog::HttpClient> client = std::move(options.http);
+    if (!client)
+        client = std::make_unique<PolicyHttpClient>(*m_networkPolicy);
+    m_http = std::make_unique<catalog::GuardedHttpClient>(std::move(client), *m_networkPolicy);
     catalog::LibriVoxConfig libriVoxConfig;
     if (options.libriVoxRequestIntervalMs >= 0)
         libriVoxConfig.minRequestIntervalMs = options.libriVoxRequestIntervalMs;
@@ -300,8 +329,24 @@ QString AppContext::downloadsDirectory() const
     return QDir(m_dataDirectory).filePath(u"downloads"_s);
 }
 
+void AppContext::applyOfflineMode()
+{
+    const bool online = !m_settings->value(OfflineModeKey).toBool();
+    m_networkPolicy->setOnline(online);
+    if (online || !m_player->hasBook() || m_player->book().sourceKind != BookSourceKind::Stream)
+        return;
+    // A stream that is open would go on using the network.
+    const bool wasPlaying = m_player->isPlaying();
+    m_player->stop();
+    if (wasPlaying)
+        m_appBackend->post(qmlenums::NoticeKind::Info,
+                           tr("Offline mode stopped the stream. Your place is saved."));
+}
+
 void AppContext::applySettings(const QString &key)
 {
+    if (key == OfflineModeKey)
+        applyOfflineMode();
     if (affectsCatalog(key) && m_downloadManager) {
         m_downloadManager->setBudgetBytes(downloadBudgetBytes(*m_settings));
         m_downloadManager->setMaxConcurrent(downloadConcurrency(*m_settings));

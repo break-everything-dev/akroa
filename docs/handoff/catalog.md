@@ -59,6 +59,11 @@ links.linksForEntity(u"Q9711"_s, this, cb);          // Off -> PermissionDenied 
 - Server ignores Range (200) -> restart from zero; wrong 206 range or 416 -> one clean restart; size differing from
   the catalogue or MD5 mismatch -> our `.part` deleted, `Failed/Corrupt`. `retry()` re-queues.
 
+- Addresses inside a server's answer (`listen_url`, covers, ZIP) are kept only when they pass `servedUrl()`: https
+  (http is upgraded) on `librivox.org`, `archive.org` or `wikidata.org` (ADR-030). Outbound links are not filtered:
+  they open in the browser, never in the app.
+- `GuardedHttpClient` / `GuardedNetworkAccessManager` ask one `NetworkPolicy` before every request and redirect.
+
 ## Not done yet
 - No local catalogue mirror / `since` sync, no IA `advancedsearch` provider (so no free-text/language search;
   `ia_advancedsearch.json` fixture unused), no HTTP response cache.

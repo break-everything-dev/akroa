@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "Parse.h"
 
+#include <akroa/catalog/NetworkPolicy.h>
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
@@ -99,6 +101,11 @@ QUrl httpUrl(const QString &input)
     if (!url.isValid() || (url.scheme() != "https"_L1 && url.scheme() != "http"_L1))
         return {};
     return url;
+}
+
+QUrl servedUrl(const QString &input)
+{
+    return catalog::servedUrl(httpUrl(input));
 }
 
 Result<QJsonObject> jsonObject(const QByteArray &json)

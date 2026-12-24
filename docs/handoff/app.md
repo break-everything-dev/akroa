@@ -10,10 +10,11 @@ screens). Tests never use the network: `AppContext::Options::http` takes the cat
 ```
 AppContext ── SettingsStore (schema resource + QSettings)
            ── storage::Database (AppLocalDataLocation/akroa.sqlite, WAL, synchronous=NORMAL) + repositories
-           ── CompositeFileAccess{LocalFileAccess} ── ContainerMediaOpener
+           ── catalog::NetworkPolicy (offline mode + known servers, ADR-030)
+           ── CompositeFileAccess{LocalFileAccess} ── ContainerMediaOpener ── StreamGate (asks the policy)
            ── library::CoverStore (dataDir/covers) ── ModuleLibraryScanner → library::LibraryScanner
            ── platform::createMediaSession() ⇄ PlayerController ← QtMultimediaEngine; ProgressTracker → ProgressRepository
-           ── catalog: HttpClient → LibriVoxProvider, LinkResolver, DownloadManager (dataDir/downloads,
+           ── catalog: GuardedHttpClient → LibriVoxProvider, LinkResolver, DownloadManager (dataDir/downloads,
            │           a managed library root "Downloads", ADR-011/017)
            ── RecommendationService (recommend: SeriesNavigator, ContentBasedRecommender, planAutoDownloads)
            └─ backends: App, Settings, Library, Player, Catalog, Downloads, Recommendations (QML singletons)
@@ -37,6 +38,10 @@ types) use `AppContext::current()`. Model properties are `var` (QVariant holding
   changes or failures, never for "up to date" (QA-8/9). `rescanRoot(id)` scans one folder.
 - Streaming / downloads: `Stream` record `catalog://<p>/<key>`; a finished download is scanned and the
   streamed record moves onto it (same id). `Downloads.remove` → `DownloadManager::remove` + rescan.
+- Every network path asks `networkPolicy()`: catalogue and downloads (`GuardedHttpClient`), QML images
+  (`ImageNetwork`, installed on the engine in `main.cpp`) and audio streams (`StreamGate`). Turning offline
+  mode on also closes a stream that is open. A stream is requested only by `Player.play()`, not when the
+  last book is restored.
 - Series end-of-book (ADR-021) and recommendations: see `src/RecommendationService.*` (ranking on a
   worker; catalogue candidates only after the listener opened a catalogue page or allowed lookups).
 

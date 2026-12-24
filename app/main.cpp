@@ -22,6 +22,7 @@
 
 #include "AppBackend.h"
 #include "AppContext.h"
+#include "ImageNetwork.h"
 #include "LibraryBackend.h"
 #include "LibraryScanner.h"
 #include "Logging.h"
@@ -217,7 +218,9 @@ int main(int argc, char *argv[])
                      });
 
     // Declared after the context: destroyed first.
+    akroa::app::ImageNetwork imageNetwork(context->networkPolicy());
     QQmlApplicationEngine engine;
+    engine.setNetworkAccessManagerFactory(&imageNetwork);
     engine.addImportPath(u"qrc:/qt/qml"_s);
     engine.load(QUrl(u"qrc:/qt/qml/Akroa/Ui/Main.qml"_s));
     if (engine.rootObjects().isEmpty())

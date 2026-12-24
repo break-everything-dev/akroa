@@ -426,7 +426,13 @@ void PlayerBackend::onError(const akroa::Error &error)
         m_controller.chapterIndex() >= 0 ? m_controller.currentChapter().title : QString();
     if (part.isEmpty() && index >= 0 && index < tracks.size())
         part = tracks.at(index).title;
-    if (file.isEmpty())
+    if (isStream() && !m_context.catalogBackend()->online())
+        m_errorText = tr("This book is streamed, and offline mode is on. Turn offline mode off in "
+                         "Settings › Privacy to go on listening. Your place is saved.");
+    else if (isStream() && (error.code == ErrorCode::Network || error.code == ErrorCode::Timeout))
+        m_errorText = tr("The Internet Archive cannot be reached. Check your connection and press "
+                         "play again. Your place is saved.");
+    else if (file.isEmpty())
         m_errorText = tr("This part of the book could not be played. Your place is saved.");
     else if (error.code == ErrorCode::NotFound)
         m_errorText = tr("%1 (%2) cannot be found. Your place is saved.").arg(part, file);
@@ -533,7 +539,9 @@ void PlayerBackend::play()
 
 bool PlayerBackend::errorCanSkip() const
 {
-    return m_controller.hasError() && m_controller.canSkipFailedTrack();
+    // Offline, the next part of a stream would fail in the same way.
+    return m_controller.hasError() && m_controller.canSkipFailedTrack()
+        && !(isStream() && !m_context.catalogBackend()->online());
 }
 
 void PlayerBackend::skipFailedTrack()
