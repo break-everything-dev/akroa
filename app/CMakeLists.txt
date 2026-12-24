@@ -34,6 +34,7 @@ qt_add_qml_module(akroa_app
     OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml-real/Akroa/Backend"
     SOURCES
         src/AppContext.h src/AppContext.cpp
+        src/BackupService.h src/BackupService.cpp
         src/BookRows.h src/BookRows.cpp
         src/CatalogBooks.h src/CatalogBooks.cpp
         src/ConfigMapping.h src/ConfigMapping.cpp

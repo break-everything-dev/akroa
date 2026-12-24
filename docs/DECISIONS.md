@@ -301,3 +301,17 @@ Using the catalogue never switches either of them on.
 **Consequences.** The author page has a button instead of an automatic
 search. Without listening history nothing is asked even with the switch on:
 there is no author or genre to ask about.
+
+## ADR-032 — A backup is one file, and restoring happens at the next start
+**Context.** "Back up now" wrote into the app's own data folder, where
+removing the app also removes the backup, and nothing could restore one.
+**Decision.** A backup is a snapshot of the database with the settings stored
+inside it: one SQLite file, written where the listener chooses (on Android
+into a folder picked with the Storage Access Framework). A restore copies the
+chosen file, checks the copy by opening it, and puts it aside; the next start
+swaps it in before the database is opened. The replaced database is kept as
+`backups/before-restore-….sqlite`. The optional weekly backup writes the same
+kind of file into the data folder and keeps the last four.
+**Consequences.** No object has to survive its database being replaced, and a
+crash at any point leaves either the old or the new one. Covers and audio are
+not in the file; the scan after a restore finds covers again.

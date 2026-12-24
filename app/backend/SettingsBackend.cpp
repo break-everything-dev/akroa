@@ -3,16 +3,17 @@
 
 #include "AppBackend.h"
 #include "AppContext.h"
+#include "BackupService.h"
 #include "LibraryBackend.h"
 #include "Logging.h"
 #include "PlayerBackend.h"
 #include "RecommendationService.h"
 #include "SettingsStore.h"
 
-#include <akroa/storage/Database.h>
 #include <akroa/storage/ProgressRepository.h>
 
-#include <QDir>
+#include <QCoreApplication>
+#include <QDesktopServices>
 #include <QJSEngine>
 
 using namespace Qt::StringLiterals;
@@ -21,13 +22,16 @@ namespace akroa::app {
 
 namespace {
 constexpr QLatin1StringView ShowAdvancedKey{"showAdvanced"};
-}
+const QString BackupPurpose = QStringLiteral("backup");
+const QString RestorePurpose = QStringLiteral("restore");
+} // namespace
 
 SettingsBackend::SettingsBackend(AppContext &context, QObject *parent)
     : QObject(parent)
     , m_context(context)
 {
     connect(&context.settings(), &SettingsStore::changed, this, &SettingsBackend::changed);
+    connect(context.appBackend(), &AppBackend::filePicked, this, &SettingsBackend::onFilePicked);
 }
 
 SettingsBackend *SettingsBackend::create(QQmlEngine *, QJSEngine *)
@@ -103,7 +107,11 @@ void SettingsBackend::runAction(const QString &actionId)
     } else if (actionId == "privacy.clearHistory"_L1) {
         clearHistory();
     } else if (actionId == "data.backup"_L1) {
-        backUp();
+        app->pickSaveLocation(BackupPurpose, m_context.backups().suggestedName());
+    } else if (actionId == "data.restore"_L1) {
+        app->pickFile(RestorePurpose);
+    } else if (actionId == "data.openFolder"_L1) {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(m_context.dataDirectory()));
     } else {
         qCWarning(lcApp) << "Settings: no such action" << actionId;
     }
@@ -123,23 +131,55 @@ void SettingsBackend::clearHistory()
     app->post(qmlenums::NoticeKind::Success, tr("Your listening history is cleared."));
 }
 
-void SettingsBackend::backUp()
+void SettingsBackend::onFilePicked(const QString &purpose, const QUrl &location)
 {
-    const QDir directory(QDir(m_context.dataDirectory()).filePath(u"backups"_s));
-    const QString stamp = m_context.clock().nowUtc().toString(u"yyyyMMdd-HHmmss"_s);
-    const QString file = directory.filePath(u"akroa-%1.sqlite"_s.arg(stamp));
-    AppBackend *app = m_context.appBackend();
-    if (!QDir().mkpath(directory.path())) {
-        app->post(qmlenums::NoticeKind::Error, tr("The backup could not be written."));
-        return;
-    }
-    if (auto result = m_context.database().snapshotTo(file); !result) {
-        qCWarning(lcApp) << "Backup failed:" << result.error();
-        app->post(qmlenums::NoticeKind::Error, tr("The backup could not be written."));
-        return;
-    }
-    app->post(qmlenums::NoticeKind::Success,
-              tr("Backed up your library and history to %1.").arg(QDir::toNativeSeparators(file)));
+    if (purpose == BackupPurpose)
+        backUpTo(location);
+    else if (purpose == RestorePurpose)
+        restoreFrom(location);
+}
+
+void SettingsBackend::backUpTo(const QUrl &location)
+{
+    m_context.startUsing(location);
+    m_context.backups().writeTo(location, [this, location](const Result<QString> &written) {
+        m_context.finishedWith(location);
+        AppBackend *app = m_context.appBackend();
+        if (!written) {
+            qCWarning(lcApp) << "Backup failed:" << written.error();
+            app->post(qmlenums::NoticeKind::Error,
+                      written.error().code == ErrorCode::Conflict
+                          ? tr("A backup is already being made. Try again in a moment.")
+                          : tr("The backup could not be written there."));
+            return;
+        }
+        app->post(
+            qmlenums::NoticeKind::Success,
+            tr("Backed up your library list, history and settings to %1.").arg(written.value()));
+    });
+}
+
+void SettingsBackend::restoreFrom(const QUrl &location)
+{
+    m_context.startUsing(location);
+    m_context.backups().stageRestore(location, [this, location](const Result<QString> &staged) {
+        m_context.finishedWith(location);
+        AppBackend *app = m_context.appBackend();
+        if (!staged) {
+            qCWarning(lcApp) << "Restoring failed:" << staged.error();
+            app->post(qmlenums::NoticeKind::Error,
+                      staged.error().code == ErrorCode::Unsupported
+                          ? tr("This backup was made by a newer Akroa. Update Akroa first.")
+                          : staged.error().code == ErrorCode::Corrupt
+                          ? tr("This file is not an Akroa backup, or it is damaged. Nothing was "
+                               "changed.")
+                          : tr("The backup could not be read. Nothing was changed."));
+            return;
+        }
+        app->post(qmlenums::NoticeKind::Success,
+                  tr("The backup is ready. It takes effect the next time Akroa starts."),
+                  tr("Close Akroa"), []() { QCoreApplication::quit(); });
+    });
 }
 
 } // namespace akroa::app

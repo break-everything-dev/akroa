@@ -55,6 +55,7 @@ class QtMultimediaEngine;
 namespace akroa::app {
 
 class AppBackend;
+class BackupService;
 class CatalogBackend;
 class DownloadsBackend;
 class LibraryBackend;
@@ -130,7 +131,8 @@ public:
     [[nodiscard]] LibraryRootId downloadsRoot() const { return m_downloadsRoot; }
     [[nodiscard]] QString downloadsDirectory() const;
 
-    /// A picked folder or file that is in use (an export): its
+    [[nodiscard]] BackupService &backups() { return *m_backups; }
+    /// A picked folder or file that is in use (an export, a backup): its
     /// access is kept until finishedWith(), and then given back unless the
     /// library reads the same folder.
     void startUsing(const QUrl &location);
@@ -175,9 +177,11 @@ private:
     void applySettings(const QString &key);
     void createCatalog(Options &options);
     void ensureDownloadsRoot();
+    void forgetOtherDownloadsRoots();
 
     QString m_dataDirectory;
     QString m_startupNotice;
+    bool m_restored = false;
     QList<QUrl> m_locationsInUse;
     SystemClock m_clock;
     QTimer m_changeTimer;
@@ -211,6 +215,7 @@ private:
     std::unique_ptr<catalog::LinkResolver> m_links;
     std::unique_ptr<catalog::DownloadManager> m_downloadManager;
     std::unique_ptr<RecommendationService> m_recommendationService;
+    std::unique_ptr<BackupService> m_backups;
     std::unique_ptr<AppBackend> m_appBackend;
     std::unique_ptr<SettingsBackend> m_settingsBackend;
     std::unique_ptr<LibraryBackend> m_libraryBackend;

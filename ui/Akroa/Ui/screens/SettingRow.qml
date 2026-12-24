@@ -24,7 +24,8 @@ FocusScope {
     readonly property bool clickable: type === "bool" || type === "choice"
     // A one-line status note under the value (UI state, not schema text).
     readonly property string note: setting.key === "appearance/theme" && Theme.systemColoursAdjusted
-                                   ? qsTr("Some colours were adjusted to stay readable.") : ""
+                                   ? qsTr("Some colours were adjusted to stay readable.")
+                                   : setting.key === "data/folder" ? App.dataDirectory : ""
 
     implicitWidth: 320
     implicitHeight: Math.max(Theme.touchTarget + Theme.spaceL, layout.implicitHeight + 2 * Theme.spaceM)

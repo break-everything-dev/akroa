@@ -2,6 +2,7 @@
 #include "AppContext.h"
 
 #include "AppBackend.h"
+#include "BackupService.h"
 #include "CatalogBackend.h"
 #include "ConfigMapping.h"
 #include "DownloadsBackend.h"
@@ -88,6 +89,7 @@ AppContext::~AppContext()
         s_current = nullptr;
     // Explicit order: views first, then the scanner thread, then playback,
     // then what playback and the scanner use.
+    m_backups.reset();
     m_downloads.reset();
     m_catalog.reset();
     m_recommendationService.reset();
@@ -134,13 +136,23 @@ Result<void> AppContext::init(Options &options)
         return settings.error();
     m_settings = std::move(settings).value();
     m_networkPolicy = std::make_unique<catalog::NetworkPolicy>();
-    m_networkPolicy->setOnline(!m_settings->value(OfflineModeKey).toBool());
 
+    if (auto restored = BackupService::applyStagedRestore(m_dataDirectory, m_clock); !restored) {
+        qCWarning(lcApp) << "The backup was not restored:" << restored.error();
+        m_startupNotice = tr("The backup could not be restored. Your library is as it was.");
+    } else {
+        m_restored = restored.value();
+    }
     if (auto opened = openDatabase(); !opened)
         return opened;
+    if (m_restored)
+        BackupService::applyRestoredSettings(*m_appState, *m_settings);
+    m_networkPolicy->setOnline(!m_settings->value(OfflineModeKey).toBool());
     createModules();
     createCatalog(options);
     ensureDownloadsRoot();
+    if (m_restored)
+        forgetOtherDownloadsRoots();
     s_current = this;
     createBackends();
     wire();
@@ -153,6 +165,11 @@ Result<void> AppContext::init(Options &options)
     if (auto purged = m_books->purgeBinned(m_clock.nowUtc().addDays(-BinDays)); !purged)
         qCWarning(lcApp) << "Purging removed books failed:" << purged.error();
     m_recommendationService->refresh();
+    if (m_restored) {
+        m_appBackend->post(qmlenums::NoticeKind::Success, tr("Your backup is restored."));
+        // Covers are not part of a backup, and folders may have changed since.
+        m_scanner->start({}, true);
+    }
     releaseUnusedAccess();
     return ok();
 }
@@ -216,6 +233,7 @@ void AppContext::createBackends()
     m_recommendations = std::make_unique<RecommendationsBackend>(*this);
     m_catalog = std::make_unique<CatalogBackend>(*this);
     m_downloads = std::make_unique<DownloadsBackend>(*this);
+    m_backups = std::make_unique<BackupService>(*this);
 }
 
 void AppContext::wire()
@@ -332,6 +350,21 @@ void AppContext::releaseUnusedAccess()
     for (const LibraryRoot &root : roots.value())
         library.append(root.url);
     platform::retainFolderAccess(library, m_locationsInUse);
+}
+
+void AppContext::forgetOtherDownloadsRoots()
+{
+    // A backup from another computer or account names that one's folder.
+    for (const LibraryRoot &root : m_roots->list().valueOr({})) {
+        if (!root.managedDownloads || root.id == m_downloadsRoot)
+            continue;
+        QList<BookId> gone;
+        for (const Book &book : m_books->listByLibraryRoot(root.id).valueOr({}))
+            gone.append(book.id);
+        (void)m_books->setAvailability(gone, Availability::Missing);
+        if (auto removed = m_roots->remove(root.id); !removed)
+            qCWarning(lcApp) << "An old downloads folder stays listed:" << removed.error();
+    }
 }
 
 void AppContext::ensureDownloadsRoot()

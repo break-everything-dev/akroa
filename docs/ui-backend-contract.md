@@ -316,3 +316,6 @@ Instantiable: **`SimilarBooks { bookId }`** / **`SimilarBooks { providerId; book
   of the schema when Qt (< 6.8) cannot make a screen reader speak.
   `Router.openEditDetails` and the placeholder page are gone until the screen
   exists.
+* v9 — `App.dataDirectory` (text, shown in Settings). New actions
+  `data.restore` and `data.openFolder`; `data.backup` asks where to save. The
+  results arrive as notices; a finished restore offers "Close Akroa".

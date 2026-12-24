@@ -48,7 +48,9 @@ Q_SIGNALS:
 
 private:
     void clearHistory();
-    void backUp();
+    void onFilePicked(const QString &purpose, const QUrl &location);
+    void backUpTo(const QUrl &location);
+    void restoreFrom(const QUrl &location);
 
     AppContext &m_context;
 };

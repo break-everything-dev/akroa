@@ -15,6 +15,7 @@ QtObject {
     readonly property string version: "0.1.0 (mock backend)"
     readonly property string platform: MockScenario.argument("--platform=", "linux")
     readonly property bool canPickFolders: true
+    readonly property string dataDirectory: "/home/listener/.local/share/Akroa/Akroa"
     readonly property bool hasSystemMediaControls: true
     property bool firstRun: MockScenario.name === "empty"
     readonly property var notices: MockListModel {}

@@ -54,6 +54,8 @@ public:
     [[nodiscard]] QVariant value(const QString &key) const;
     [[nodiscard]] QVariant defaultValue(const QString &key) const;
     [[nodiscard]] bool isDefault(const QString &key) const;
+    /// Key → value of every setting that does not follow its default.
+    [[nodiscard]] QVariantMap changedValues() const;
 
     /// Validates and stores. `NotFound` for an unknown key, `InvalidArgument`
     /// for a value the schema does not allow; nothing changes then.

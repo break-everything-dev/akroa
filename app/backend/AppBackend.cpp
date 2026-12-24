@@ -7,12 +7,14 @@
 
 #include <QAccessible>
 #include <QDesktopServices>
+#include <QDir>
 #include <QEvent>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QInputDevice>
 #include <QJSEngine>
 #include <QPalette>
+#include <QStandardPaths>
 #include <QStyleHints>
 #include <QWindow>
 
@@ -54,7 +56,7 @@ AppBackend::AppBackend(AppContext &context, QObject *parent)
     if (QCoreApplication::instance())
         QCoreApplication::instance()->installEventFilter(this);
     if (platform::FolderPicker *picker = context.folderPicker()) {
-        connect(picker, &platform::FolderPicker::picked, this, &AppBackend::folderPicked);
+        connect(picker, &platform::FolderPicker::picked, this, &AppBackend::onPicked);
         connect(picker, &platform::FolderPicker::cancelled, this,
                 [this]() { m_context.releaseUnusedAccess(); });
     }
@@ -83,6 +85,11 @@ QString AppBackend::name() const
 QString AppBackend::version() const
 {
     return QString::fromUtf8(AKROA_VERSION);
+}
+
+QString AppBackend::dataDirectory() const
+{
+    return QDir::toNativeSeparators(m_context.dataDirectory());
 }
 
 QString AppBackend::platform() const
@@ -276,6 +283,69 @@ void AppBackend::pickFolder(const QString &purpose)
 #endif
     Q_UNUSED(purpose)
     post(qmlenums::NoticeKind::Info, tr("Choosing a folder is not available here yet."));
+}
+
+void AppBackend::onPicked(const QString &purpose, const QUrl &location)
+{
+    if (m_filePurposes.contains(purpose))
+        Q_EMIT filePicked(purpose, location);
+    else
+        Q_EMIT folderPicked(purpose, location);
+}
+
+void AppBackend::pickSaveLocation(const QString &purpose, const QString &suggestedName)
+{
+    if (platform::FolderPicker *picker = m_context.folderPicker()) {
+        m_filePurposes.insert(purpose);
+        picker->pick(purpose, platform::FolderPicker::Access::ReadWrite);
+        return;
+    }
+#if AKROA_HAS_WIDGETS
+    if (hasWidgets()) {
+        const QString folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+        auto *dialog =
+            new QFileDialog(nullptr, tr("Save as"), QDir(folder).filePath(suggestedName));
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->setAcceptMode(QFileDialog::AcceptSave);
+        dialog->setFileMode(QFileDialog::AnyFile);
+        dialog->setDefaultSuffix(QFileInfo(suggestedName).suffix());
+        dialog->setObjectName(u"akroaSaveDialog"_s);
+        connect(dialog, &QDialog::accepted, this, [this, dialog, purpose]() {
+            const QUrl url = dialog->selectedUrls().value(0);
+            if (url.isLocalFile())
+                Q_EMIT filePicked(purpose, url);
+        });
+        dialog->open();
+        return;
+    }
+#endif
+    Q_UNUSED(suggestedName)
+    post(qmlenums::NoticeKind::Info, tr("Choosing a file is not available here."));
+}
+
+void AppBackend::pickFile(const QString &purpose)
+{
+    if (platform::FolderPicker *picker = m_context.folderPicker()) {
+        m_filePurposes.insert(purpose);
+        picker->pickFile(purpose);
+        return;
+    }
+#if AKROA_HAS_WIDGETS
+    if (hasWidgets()) {
+        auto *dialog = new QFileDialog(nullptr, tr("Choose a file"));
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->setFileMode(QFileDialog::ExistingFile);
+        dialog->setObjectName(u"akroaOpenDialog"_s);
+        connect(dialog, &QDialog::accepted, this, [this, dialog, purpose]() {
+            const QUrl url = dialog->selectedUrls().value(0);
+            if (url.isValid() && !url.isEmpty())
+                Q_EMIT filePicked(purpose, url);
+        });
+        dialog->open();
+        return;
+    }
+#endif
+    post(qmlenums::NoticeKind::Info, tr("Choosing a file is not available here."));
 }
 
 void AppBackend::pickImage()

@@ -268,6 +268,16 @@ bool SettingsStore::isDefault(const QString &key) const
     return !m_storage->contains(storageKey(key)) || value(key) == defaultValue(key);
 }
 
+QVariantMap SettingsStore::changedValues() const
+{
+    QVariantMap values;
+    for (const QString &key : keys()) {
+        if (!isDefault(key))
+            values.insert(key, value(key));
+    }
+    return values;
+}
+
 Result<void> SettingsStore::setValue(const QString &key, const QVariant &newValue)
 {
     auto checked = validate(key, newValue);

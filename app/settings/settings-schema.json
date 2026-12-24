@@ -418,13 +418,20 @@
           "title": "Backup",
           "settings": [
             { "key": "data/backupNow", "type": "action", "action": "data.backup", "buttonText": "Back up",
-              "title": "Back up now", "description": "Saves positions, bookmarks and history to a file in Akroa’s data folder.", "advanced": false }
+              "title": "Back up now", "description": "Saves your library list, positions, bookmarks, history and settings to a file you choose. Audiobooks and covers are not included.", "advanced": false, "keywords": ["export", "copy"] },
+            { "key": "data/restore", "type": "action", "action": "data.restore", "buttonText": "Restore…",
+              "confirm": "Choose a backup to replace your library list, listening history and settings. It takes effect the next time Akroa starts. What you have now is kept as a copy in Akroa’s data folder, and your audiobook files are not touched.",
+              "title": "Restore a backup", "description": "From a file made with “Back up now” or by the weekly backup.", "advanced": false, "keywords": ["import"] },
+            { "key": "data/scheduledBackup", "type": "bool", "default": false,
+              "title": "Back up every week", "description": "Writes the same kind of file into Akroa’s data folder and keeps the last four. These copies go away when you remove Akroa’s data, so save one elsewhere now and then.", "advanced": false }
           ]
         },
         {
           "id": "storage",
           "title": "Storage",
           "settings": [
+            { "key": "data/folder", "type": "action", "action": "data.openFolder", "buttonText": "Open", "platforms": ["linux", "windows"],
+              "title": "Where Akroa keeps its data", "description": "Library list, history, covers, downloads and weekly backups.", "advanced": false, "keywords": ["location", "path", "uninstall"] },
             { "key": "data/resetSettings", "type": "action", "action": "settings.resetAll", "buttonText": "Reset…",
               "confirm": "Reset every setting to its default? Your library and listening history are kept.",
               "title": "Reset all settings", "description": "Your library, history and downloads stay.", "advanced": true }
