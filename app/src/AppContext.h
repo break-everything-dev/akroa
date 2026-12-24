@@ -130,6 +130,14 @@ public:
     [[nodiscard]] LibraryRootId downloadsRoot() const { return m_downloadsRoot; }
     [[nodiscard]] QString downloadsDirectory() const;
 
+    /// A picked folder or file that is in use (an export): its
+    /// access is kept until finishedWith(), and then given back unless the
+    /// library reads the same folder.
+    void startUsing(const QUrl &location);
+    void finishedWith(const QUrl &location);
+    /// Gives back access to picked folders that nothing uses (Android).
+    void releaseUnusedAccess();
+
     [[nodiscard]] RecommendationService &recommendations() { return *m_recommendationService; }
     [[nodiscard]] AppBackend *appBackend() const { return m_appBackend.get(); }
     [[nodiscard]] SettingsBackend *settingsBackend() const { return m_settingsBackend.get(); }
@@ -170,6 +178,7 @@ private:
 
     QString m_dataDirectory;
     QString m_startupNotice;
+    QList<QUrl> m_locationsInUse;
     SystemClock m_clock;
     QTimer m_changeTimer;
 

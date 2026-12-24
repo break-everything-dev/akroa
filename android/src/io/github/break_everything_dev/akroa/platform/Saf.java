@@ -2,6 +2,8 @@
 package io.github.break_everything_dev.akroa.platform;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
@@ -120,6 +122,31 @@ public final class Saf
         } catch (FileNotFoundException | RuntimeException e) {
             Log.w(TAG, "cannot delete a document: " + e);
             return false;
+        }
+    }
+
+    /** Rows of URI and access ("r", "w" or "rw") of every grant kept for the app. */
+    public static String[] persistedGrants(Context context)
+    {
+        final ArrayList<String> out = new ArrayList<>();
+        for (UriPermission grant : context.getContentResolver().getPersistedUriPermissions()) {
+            out.add(grant.getUri().toString());
+            out.add((grant.isReadPermission() ? "r" : "") + (grant.isWritePermission() ? "w" : ""));
+        }
+        return out.toArray(new String[0]);
+    }
+
+    /** Gives back what PickerActivity took with takePersistableUriPermission(). */
+    public static void releaseGrant(Context context, String uriString, boolean read,
+                                    boolean write)
+    {
+        final int flags = (read ? Intent.FLAG_GRANT_READ_URI_PERMISSION : 0)
+                | (write ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0);
+        try {
+            context.getContentResolver().releasePersistableUriPermission(Uri.parse(uriString),
+                                                                         flags);
+        } catch (SecurityException e) {
+            Log.w(TAG, "cannot give back access: " + e.getMessage());
         }
     }
 

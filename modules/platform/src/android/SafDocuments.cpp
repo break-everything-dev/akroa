@@ -178,4 +178,32 @@ Result<void> SafDocuments::remove(const QUrl &document)
     return ok();
 }
 
+QList<FolderGrant> SafDocuments::persistedGrants()
+{
+    // Rows of URI and access: "r", "w" or "rw".
+    QJniEnvironment env;
+    const QJniObject result = QJniObject::callStaticObjectMethod(
+        SafClass, "persistedGrants", "(Landroid/content/Context;)[Ljava/lang/String;",
+        androidContext().object());
+    if (clearException(env, "persistedGrants") || !result.isValid())
+        return {};
+    const QStringList fields = toStringList(env.jniEnv(), result.object<jobjectArray>());
+    QList<FolderGrant> grants;
+    for (qsizetype i = 0; i + 1 < fields.size(); i += 2)
+        grants.append(FolderGrant{fields.at(i), fields.at(i + 1).contains(u'r'),
+                                  fields.at(i + 1).contains(u'w')});
+    return grants;
+}
+
+void SafDocuments::releaseGrant(const FolderGrant &grant)
+{
+    QJniEnvironment env;
+    const QJniObject uri = QJniObject::fromString(grant.uri);
+    QJniObject::callStaticMethod<void>(SafClass, "releaseGrant",
+                                       "(Landroid/content/Context;Ljava/lang/String;ZZ)V",
+                                       androidContext().object(), uri.object<jstring>(),
+                                       jboolean(grant.read), jboolean(grant.write));
+    clearException(env, "releaseGrant");
+}
+
 } // namespace akroa::platform::android

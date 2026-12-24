@@ -3,6 +3,7 @@
 
 #include <akroa/core/Result.h>
 #include <akroa/core/ports/FileAccess.h>
+#include <akroa/platform/FolderAccess.h>
 
 #include <QIODevice>
 #include <QList>
@@ -33,6 +34,11 @@ public:
                                              const QString &mimeType);
     [[nodiscard]] static Result<std::unique_ptr<QIODevice>> openWrite(const QUrl &document);
     [[nodiscard]] static Result<void> remove(const QUrl &document);
+
+    /// Every grant the system keeps for this app; empty when it cannot say.
+    [[nodiscard]] static QList<FolderGrant> persistedGrants();
+    /// Gives back the parts named in @p grant.
+    static void releaseGrant(const FolderGrant &grant);
 };
 
 } // namespace akroa::platform::android

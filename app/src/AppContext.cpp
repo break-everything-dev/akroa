@@ -27,6 +27,7 @@
 #include <akroa/containers/LocalFileAccess.h>
 #include <akroa/core/ports/MediaSession.h>
 #include <akroa/library/CoverStore.h>
+#include <akroa/platform/FolderAccess.h>
 #include <akroa/platform/FolderPicker.h>
 #include <akroa/platform/NetworkMonitor.h>
 #include <akroa/platform/Platform.h>
@@ -152,6 +153,7 @@ Result<void> AppContext::init(Options &options)
     if (auto purged = m_books->purgeBinned(m_clock.nowUtc().addDays(-BinDays)); !purged)
         qCWarning(lcApp) << "Purging removed books failed:" << purged.error();
     m_recommendationService->refresh();
+    releaseUnusedAccess();
     return ok();
 }
 
@@ -306,6 +308,30 @@ void AppContext::createCatalog(Options &options)
         std::make_unique<catalog::DownloadManager>(*m_http, m_clock, std::move(config));
     if (auto restored = m_downloadManager->restore(); !restored)
         qCWarning(lcApp) << "The download queue could not be restored:" << restored.error();
+}
+
+void AppContext::startUsing(const QUrl &location)
+{
+    m_locationsInUse.append(location);
+}
+
+void AppContext::finishedWith(const QUrl &location)
+{
+    m_locationsInUse.removeOne(location);
+    releaseUnusedAccess();
+}
+
+void AppContext::releaseUnusedAccess()
+{
+    const auto roots = m_roots->list();
+    // While a picker is open its result may already be granted, but is not
+    // known here yet; the next occasion takes care of the rest.
+    if (!roots || (m_folderPicker && m_folderPicker->isBusy()))
+        return;
+    QList<QUrl> library;
+    for (const LibraryRoot &root : roots.value())
+        library.append(root.url);
+    platform::retainFolderAccess(library, m_locationsInUse);
 }
 
 void AppContext::ensureDownloadsRoot()

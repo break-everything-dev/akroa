@@ -53,8 +53,11 @@ AppBackend::AppBackend(AppContext &context, QObject *parent)
 {
     if (QCoreApplication::instance())
         QCoreApplication::instance()->installEventFilter(this);
-    if (platform::FolderPicker *picker = context.folderPicker())
+    if (platform::FolderPicker *picker = context.folderPicker()) {
         connect(picker, &platform::FolderPicker::picked, this, &AppBackend::folderPicked);
+        connect(picker, &platform::FolderPicker::cancelled, this,
+                [this]() { m_context.releaseUnusedAccess(); });
+    }
 }
 
 AppBackend::~AppBackend()

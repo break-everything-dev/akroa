@@ -170,6 +170,7 @@ void LibraryBackend::addRoot(const QUrl &location)
         : root.url.fileName();
     auto added = m_context.roots().add(root);
     if (!added) {
+        m_context.releaseUnusedAccess();
         if (added.error().code == ErrorCode::Conflict) {
             m_context.appBackend()->post(Notice::Info,
                                          tr("This folder is already in your library."));
@@ -191,6 +192,7 @@ void LibraryBackend::removeRoot(int rootId)
         qCWarning(lcApp) << "Removing a library folder failed:" << removed.error();
         return;
     }
+    m_context.releaseUnusedAccess();
     m_context.appBackend()->post(
         Notice::Info,
         tr("The folder was removed. Its books and your history stay until you remove them."));

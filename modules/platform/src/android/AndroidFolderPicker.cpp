@@ -56,6 +56,16 @@ AndroidFolderPicker::~AndroidFolderPicker()
 
 void AndroidFolderPicker::pick(const QString &purpose, Access access)
 {
+    start(purpose, access == Access::ReadWrite, false);
+}
+
+void AndroidFolderPicker::pickFile(const QString &purpose)
+{
+    start(purpose, false, true);
+}
+
+void AndroidFolderPicker::start(const QString &purpose, bool writable, bool file)
+{
     static const bool registered = registerPickerNatives();
     if (!registered) {
         Q_EMIT cancelled(purpose);
@@ -65,8 +75,8 @@ void AndroidFolderPicker::pick(const QString &purpose, Access access)
     m_pending.insert(request, purpose);
     QJniEnvironment env;
     QJniObject::callStaticMethod<void>(PickerActivityClass, "start",
-                                       "(Landroid/content/Context;IZ)V", androidContext().object(),
-                                       jint(request), jboolean(access == Access::ReadWrite));
+                                       "(Landroid/content/Context;IZZ)V", androidContext().object(),
+                                       jint(request), jboolean(writable), jboolean(file));
     if (clearException(env, "PickerActivity.start"))
         finish(request, {});
 }
@@ -83,7 +93,7 @@ void AndroidFolderPicker::finish(int request, const QString &uri)
         Q_EMIT cancelled(purpose);
         return;
     }
-    qCDebug(lcPlatform) << "Folder picked for" << purpose;
+    qCDebug(lcPlatform) << "Location picked for" << purpose;
     Q_EMIT picked(purpose, folder);
 }
 

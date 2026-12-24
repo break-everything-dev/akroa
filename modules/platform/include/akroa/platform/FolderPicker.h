@@ -11,7 +11,8 @@ namespace akroa::platform {
 ///
 /// The access the user grants is persisted, so the returned URL stays
 /// readable (or writable, for Access::ReadWrite) after a restart until the
-/// folder is moved or the user revokes it. Thread-confined to the GUI thread.
+/// folder is moved, the user revokes it or retainFolderAccess() gives it
+/// back. Thread-confined to the GUI thread.
 class FolderPicker : public QObject
 {
     Q_OBJECT
@@ -28,9 +29,13 @@ public:
     /// Shows the picker. Exactly one of picked() or cancelled() follows,
     /// asynchronously, with the same @p purpose.
     virtual void pick(const QString &purpose, Access access) = 0;
+    /// The same for one existing file, to read it (ACTION_OPEN_DOCUMENT).
+    virtual void pickFile(const QString &purpose) = 0;
+    /// A picker is open: its result has not been reported yet.
+    [[nodiscard]] virtual bool isBusy() const = 0;
 
 Q_SIGNALS:
-    void picked(const QString &purpose, const QUrl &folder);
+    void picked(const QString &purpose, const QUrl &location);
     void cancelled(const QString &purpose);
 };
 

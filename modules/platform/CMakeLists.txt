@@ -28,6 +28,7 @@ endif()
 akroa_add_module(platform
     PUBLIC_HEADERS
         include/akroa/platform/DocumentExport.h
+        include/akroa/platform/FolderAccess.h
         include/akroa/platform/FolderPicker.h
         include/akroa/platform/NetworkMonitor.h
         include/akroa/platform/Platform.h
@@ -35,6 +36,7 @@ akroa_add_module(platform
         src/ContentUrls.cpp
         src/ContentUrls.h
         src/DocumentExport.cpp
+        src/FolderAccess.cpp
         src/FolderPicker.cpp
         src/Logging.cpp
         src/Logging.h

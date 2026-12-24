@@ -11,11 +11,14 @@ only in the Android CI jobs. Decisions: ADR-026, ADR-027, **ADR-029** (framework
 | `createDocumentFileAccess()` | `ContentFileAccess` (`content://`, read-only) | `nullptr` |
 | `createFolderPicker()` | `AndroidFolderPicker` → `PickerActivity.java` | `nullptr` (app's dialog) |
 | `createNetworkMonitor()` | `AndroidNetworkMonitor` ⇄ `Connectivity.java` | always unmetered |
-| `DocumentExport` | new document in a picked tree (export only) | `Unsupported` |
+| `DocumentExport` | new document in a picked tree (export, backup) | `Unsupported` |
+| `retainFolderAccess()` | releases every persisted grant not named | nothing to release |
 
 App wiring (`AppContext::createModules/wire`): SAF access joins `CompositeFileAccess`, so the
 scanner, metadata and archive code read SAF trees unchanged; `App.pickFolder("library")` = read
-grant, `"export"` = read+write; `Downloads.metered` and the downloads gate (`wifiOnly`, "use mobile
+grant, `"export"`/`"backup"` = read+write, `pickFile("restore")` = one document. Grants are persisted by the
+picker (a plain one ends with its activity) and given back by `AppContext::releaseUnusedAccess()` at start, when
+a folder is removed and when an export or backup ends; library folders keep reading. `Downloads.metered` and the downloads gate (`wifiOnly`, "use mobile
 data now" lasts until the network is unmetered) and auto-downloads (`NetworkKind`) follow the
 monitor; `App.inset*` = `QWindow::safeAreaMargins()` (Qt ≥ 6.9 reports Android's system bars +
 display cutout; Qt owns the decor-view insets listener, so we must not install our own);

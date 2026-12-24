@@ -436,6 +436,7 @@ void DownloadsBackend::exportTo(const QString &downloadId, const QUrl &folderUrl
     const bool toDocuments = platform::DocumentExport::canExportTo(folderUrl);
     if (!info || info->state != catalog::DownloadState::Finished
         || (!folderUrl.isLocalFile() && !toDocuments)) {
+        m_context.releaseUnusedAccess();
         reportExport(downloadId, false, tr("Only finished downloads can be exported."));
         return;
     }
@@ -452,8 +453,10 @@ void DownloadsBackend::exportTo(const QString &downloadId, const QUrl &folderUrl
                                : catalog::Exporter::exportToFile(source, target, options);
     });
     m_exports.append(thread);
+    m_context.startUsing(folderUrl);
     connect(thread, &QThread::finished, this,
-            [this, thread, outcome, downloadId, target, name, toDocuments]() {
+            [this, thread, outcome, downloadId, folderUrl, target, name, toDocuments]() {
+                m_context.finishedWith(folderUrl);
                 m_exports.removeOne(thread);
                 thread->deleteLater();
                 const bool ok = outcome->has_value() && outcome->value().ok();

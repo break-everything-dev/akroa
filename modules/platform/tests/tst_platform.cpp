@@ -11,6 +11,7 @@
 #include <akroa/core/ports/FileAccess.h>
 #include <akroa/core/ports/MediaSession.h>
 #include <akroa/platform/DocumentExport.h>
+#include <akroa/platform/FolderAccess.h>
 #include <akroa/platform/FolderPicker.h>
 #include <akroa/platform/NetworkMonitor.h>
 #include <akroa/platform/Platform.h>
@@ -126,6 +127,39 @@ private Q_SLOTS:
         QVERIFY(policy.shouldPublish(s, SessionStatePolicy::RefreshIntervalMs));
         policy.reset();
         QVERIFY(policy.shouldPublish(s, SessionStatePolicy::RefreshIntervalMs + 1));
+    }
+
+    void onlyTheAccessInUseIsKept()
+    {
+        const QString books =
+            u"content://com.android.externalstorage.documents/tree/primary%3ABooks"_s;
+        const QString card =
+            u"content://com.android.externalstorage.documents/tree/1A2B%3AAudio%20books"_s;
+        const QString file = u"content://com.example.docs/document/backup.sqlite"_s;
+        const QList<FolderGrant> held{
+            {books, true, false}, {card, true, true}, {file, true, false}};
+
+        // The library reads one folder; an export writes into the other.
+        QCOMPARE(surplusGrants(held, {fromAndroidUri(books)}, {fromAndroidUri(card)}),
+                 (QList<FolderGrant>{{file, true, false}}));
+        // The export is over: its folder goes completely…
+        QCOMPARE(surplusGrants(held, {fromAndroidUri(books)}, {}),
+                 (QList<FolderGrant>{{card, true, true}, {file, true, false}}));
+        // …unless the library reads it too, then only writing goes.
+        QCOMPARE(surplusGrants(held, {fromAndroidUri(books), fromAndroidUri(card)}, {}),
+                 (QList<FolderGrant>{{card, false, true}, {file, true, false}}));
+        // Without a library nothing is kept.
+        QCOMPARE(surplusGrants(held, {}, {}).size(), 3);
+
+        // How a URL is written does not matter: a trailing slash, or a round
+        // trip through the database.
+        const QUrl stored(QUrl(fromAndroidUri(card).toString()));
+        QVERIFY(surplusGrants({{card, true, false}}, {stored}, {}).isEmpty());
+        QVERIFY(surplusGrants({{books, true, false}}, {QUrl(books + u'/')}, {}).isEmpty());
+        // A folder inside a library folder is a grant of its own.
+        QCOMPARE(
+            surplusGrants({{books + u"%2FNew"_s, true, false}}, {fromAndroidUri(books)}, {}).size(),
+            1);
     }
 
     void contentUrisKeepTheirEncodedDocumentIds()
