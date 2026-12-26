@@ -29,6 +29,7 @@ concurrency:
 env:
   QT_VERSION: '6.12.1'
   SCCACHE_GHA_ENABLED: 'true'
+  SCCACHE_GHA_VERSION: '2'   # raise it to start with an empty compiler cache
   SCCACHE_VERSION: 'v0.23.0'
 
 jobs:
