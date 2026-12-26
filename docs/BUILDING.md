@@ -147,6 +147,9 @@ keytool -genkeypair -keystore akroa.p12 -storetype PKCS12 -alias akroa \
   -keyalg RSA -keysize 3072 -validity 10950 -dname "CN=Akroa"
 ```
 
+With the secrets in place, start a build with *Actions › CI › Run workflow*;
+its APK is the first one signed with the key.
+
 Without the secrets (as in a fork or a pull request from one) CI makes a key
 for that one build, and the artefact's name ends in `-temporary-key`: to go
 from or to such an APK, Akroa has to be removed first, with all its data. An
